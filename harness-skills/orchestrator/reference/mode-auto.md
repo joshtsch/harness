@@ -106,11 +106,12 @@ that a child asks about, or a pre-existing problem a reviewer finds.
    (parent epic, board entry). A decision only the user can make is a
    `ready-for-human` sub-issue of the epic whose body names the issue it blocks
    and the options you see. A pre-existing problem is a `needs-triage` issue
-   under the epic it fits. If the user said not to file this run, record it in
-   the notes file as a proposed issue instead.
-3. Have the child finish the parts of its issue the question does not block,
-   and name the sub-issue, or the proposed question, in its PR body as an open
-   dependency. When nothing is left unblocked, hold that issue: its sessions
+   under the epic it fits. If no open epic fits, or the user said not to file
+   this run, record it in the notes file as a proposed issue instead: a new
+   epic is not covered.
+3. When the issue blocks the child's work, have the child finish the parts it
+   does not block, and name the issue, or the proposed issue, in its PR body as
+   an open dependency. When nothing is left unblocked, hold that issue: its sessions
    stop after a one-line report, and the run moves on to other ready work.
 4. Work that depends on the answer waits for the user: leave it out of later
    slices and list it in the final report.
@@ -148,8 +149,8 @@ slice. When no eligible epic work is left:
    same procedure and scope; the project's docs and the epic it fed say how it
    ran. Otherwise skip the audit and say so in the report.
 2. File what it finds as `needs-triage` issues under the epic each finding
-   belongs to, without asking. If the user said not to file this run, list the
-   drafts in the report instead.
+   belongs to, without asking. If no open epic fits a finding, or the user said
+   not to file this run, list the drafts in the report instead.
 
 Then send the final report:
 
