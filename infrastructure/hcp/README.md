@@ -239,7 +239,11 @@ plan and apply. Run it yourself, outside any agent session. It reads which
 inputs platform-bootstrap manages (names only, from Terraform state), asks for
 each value with the note's current value as the default, offers new inputs,
 refuses a map that leaves out a managed input, saves the note, and refuses to
-apply a plan that destroys or replaces anything.
+apply a plan that destroys or replaces anything. It clears any `TFE_TOKEN` in
+your shell. Its first stage can also replace the stored provider token, for when
+it expired or a plan fails with `unauthorized`. It checks that the new user token
+works and can reach the organization, then passes it to that run's plan and apply
+only. This follows [protected provider authentication](#protected-provider-authentication).
 
 To do it by hand, edit the note in Bitwarden, then pipe it in yourself, in a
 terminal outside any agent session. `--variables-file -` reads the map from standard input, so it

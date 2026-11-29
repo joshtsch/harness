@@ -285,9 +285,27 @@ else
   [[ -n "$TF_TOKEN_app_terraform_io" ]] || die "The token is empty."
   export TF_TOKEN_app_terraform_io
 fi
-# Never TFE_TOKEN: hcp:projects would store that as platform-bootstrap's provider credential.
+# hcp:projects stores TFE_TOKEN as platform-bootstrap's provider credential, so only
+# a token typed below for that purpose reaches it, never one left in the shell.
 unset TFE_TOKEN
 export TF_CLOUD_ORGANIZATION="$TF_ORG" TF_VAR_tfe_organization="$TF_ORG"
+PROVIDER_TOKEN=""
+say ""
+say "Remote runs authenticate with platform-bootstrap's stored provider token, not your login."
+note "Replace it when it expired or a plan here failed with \"unauthorized\"."
+if confirm "Replace the stored provider token?"; then
+  open_url "https://app.terraform.io/app/settings/tokens"
+  step "Create a user API token (Account settings → Tokens) with a long expiry."
+  step "Not an organization or team token, and not the one terraform login uses."
+  ask_value PROVIDER_TOKEN "Paste the new token (hidden):" "" yes
+  [[ -n "$PROVIDER_TOKEN" ]] || die "The token is empty."
+  # The header goes through stdin so the token never shows in the process list.
+  hcp_api() { curl -sf -H @- "https://app.terraform.io/api/v2/$1" <<<"Authorization: Bearer $PROVIDER_TOKEN"; }
+  token_user=$(hcp_api account/details | jq -r '.data.attributes.username // empty') \
+    && [[ -n "$token_user" ]] || die "HCP rejected that token. Check you copied a user token."
+  hcp_api "organizations/$TF_ORG" >/dev/null || die "$token_user can't access $TF_ORG. Add the account to its owners team first."
+  step "The token is $token_user's. The plan stores it as the provider credential."
+fi
 pause "Press Enter for stage 2."
 
 # ── 2 ─────────────────────────────────────────────────────────────────────
@@ -411,8 +429,12 @@ stage "Plan and apply"
 say "hcp:projects reads the map through a file descriptor; it never lands on disk"
 say "outside the run's temporary mode-0600 tfvars, which it removes afterwards."
 step "Planning (scripts/hcp-projects.ts plan)…"
-plan=$(node --import tsx scripts/hcp-projects.ts plan --variables-file <(printf '%s' "$MAP") 2>&1 | tee /dev/tty) \
-  || die "The plan failed; see its output above. The note is saved, so fix and re-run."
+# An empty TFE_TOKEN counts as unset, so the stored provider token stays.
+if ! plan=$(TFE_TOKEN="$PROVIDER_TOKEN" node --import tsx scripts/hcp-projects.ts plan --variables-file <(printf '%s' "$MAP") 2>&1 | tee /dev/tty); then
+  grep -q unauthorized <<<"$plan" && warn "HCP rejected the stored provider token. Re-run and replace it in stage 1."
+  die "The plan failed; see its output above. The note is saved, so fix and re-run."
+fi
+[[ -n "$PROVIDER_TOKEN" ]] && step "tfe_variable.provider_token[0] gets the new token; that update is expected."
 if grep -qE 'will be destroyed|must be replaced|prevent_destroy' <<<"$plan"; then
   die "The plan would destroy or replace something. Not applying; retiring inputs is a separate flow (infrastructure/hcp/README.md)."
 fi
@@ -426,9 +448,9 @@ if grep -q 'No changes\.' <<<"$plan"; then
   say "Nothing to apply: platform-bootstrap already matches the map."
 else
   confirm "Apply? (Terraform plans again and asks for yes)" || die "Not applied. The note is saved."
-  node --import tsx scripts/hcp-projects.ts apply --variables-file <(printf '%s' "$MAP") || die "The apply failed; see its output above."
+  TFE_TOKEN="$PROVIDER_TOKEN" node --import tsx scripts/hcp-projects.ts apply --variables-file <(printf '%s' "$MAP") || die "The apply failed; see its output above."
 fi
-MAP=""
+MAP="" PROVIDER_TOKEN=""
 
 finish
 note "Next: plan and apply each changed project workspace's own Terraform root."
