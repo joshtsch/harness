@@ -299,8 +299,8 @@ if confirm "Replace the stored provider token?"; then
   step "Not an organization or team token, and not the one terraform login uses."
   ask_value PROVIDER_TOKEN "Paste the new token (hidden):" "" yes
   [[ -n "$PROVIDER_TOKEN" ]] || die "The token is empty."
-  # The header goes through stdin so the token never shows in the process list.
-  hcp_api() { curl -sf -H @- "https://app.terraform.io/api/v2/$1" <<<"Authorization: Bearer $PROVIDER_TOKEN"; }
+  # Builtin printf pipes the header: no process-list entry, and no here-string temp file (bash 3.2).
+  hcp_api() { printf 'Authorization: Bearer %s\n' "$PROVIDER_TOKEN" | curl -sf -H @- "https://app.terraform.io/api/v2/$1"; }
   token_user=$(hcp_api account/details | jq -r '.data.attributes.username // empty') \
     && [[ -n "$token_user" ]] || die "HCP rejected that token. Check you copied a user token."
   hcp_api "organizations/$TF_ORG" >/dev/null || die "$token_user can't access $TF_ORG. Add the account to its owners team first."
