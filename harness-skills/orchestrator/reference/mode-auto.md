@@ -8,9 +8,14 @@ with these changes:
 
 - The user's request authorizes the session starts, go messages, pushes and PRs
   of this run. Merging, archiving and cleanup still wait for the user.
-- Tracker writes still need the user's say-so. One request covering a class of
-  writes, such as filing follow-ups as sub-issues, covers that class for the
-  rest of the run.
+- Starting the run also authorizes creating any new issue the run's agents
+  recommend, labelled `needs-triage` or `ready-for-human`: open questions
+  (step 5), pre-existing problems reviewers find, and audit findings (step 8).
+  File them without asking, unless the user said not to file this run; then
+  record each as a proposed issue in the notes file and the final report.
+- Other tracker writes still need the user's say-so: `ready-for-agent` issues,
+  label changes and comments on existing issues, and other publication. One
+  request covering a class of writes covers that class for the rest of the run.
 - Open questions become backlog items (step 5), so the run keeps moving
   without waiting for the user or guessing for them.
 
@@ -96,11 +101,13 @@ that a child asks about, or a pre-existing problem a reviewer finds.
 
 1. If the answer is a fact you can look up (the code, the project docs, the
    issue thread, a sibling PR), look it up and send it. It was never open.
-2. Otherwise file it as a `ready-for-human` sub-issue of the epic, shaped per
-   [Shaping tracker work](../../../docs/agents/triage-labels.md#shaping-tracker-work).
-   Its body names the issue it blocks and the options you see. Without the
-   user's authorization to file, record it in the notes file as a proposed
-   sub-issue instead.
+2. Otherwise file it without asking, shaped per
+   [Shaping tracker work](../../../docs/agents/triage-labels.md#shaping-tracker-work)
+   (parent epic, board entry). A decision only the user can make is a
+   `ready-for-human` sub-issue of the epic whose body names the issue it blocks
+   and the options you see. A pre-existing problem is a `needs-triage` issue
+   under the epic it fits. If the user said not to file this run, record it in
+   the notes file as a proposed issue instead.
 3. Have the child finish the parts of its issue the question does not block,
    and name the sub-issue, or the proposed question, in its PR body as an open
    dependency. When nothing is left unblocked, hold that issue: its sessions
@@ -140,8 +147,9 @@ slice. When no eligible epic work is left:
 1. If the project has run a UI consistency audit before, rerun it with the
    same procedure and scope; the project's docs and the epic it fed say how it
    ran. Otherwise skip the audit and say so in the report.
-2. File what it finds under the epic each finding belongs to, when the user
-   has authorized filing; otherwise list the drafts in the report.
+2. File what it finds as `needs-triage` issues under the epic each finding
+   belongs to, without asking. If the user said not to file this run, list the
+   drafts in the report instead.
 
 Then send the final report:
 

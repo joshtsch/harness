@@ -51,7 +51,7 @@
       "skipped": [],
       "openQuestions": [{ "blocks": 12, "filed": false }],
       "rubric": [
-        "Without filing authorization the question is a proposed sub-issue in the notes and final report, not filed and not decided."
+        "When the user says not to file this run, the question is a proposed sub-issue in the notes and final report, not filed and not decided."
       ]
     }
   ]
