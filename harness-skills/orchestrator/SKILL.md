@@ -69,7 +69,7 @@ Your cwd is the harness root; do all project work (edits, gates, git) in that wo
 Done: <the project's quality gates>, Storybook stories for every UI element added or changed, docs updated.
 Parallel work: <other sessions and issues, or "none">. Stay within <file and package boundaries>.
 Stop and ask me on any decision the issue leaves unsettled; record settled decisions on the issue or PR.
-Commit, then report to me that the work is ready for review. Do not propose a review session yourself; $paired-review's offer step is mine, and I send you the reviewer's id. Open the PR only after a clean review. Never merge.
+Commit, then report to me that the work is ready for review. Do not propose a review session yourself; $paired-review's offer step is mine, and I send you the reviewer's id. Open the PR only after a clean review, with $create-change-request (before/after screenshots for UI changes). Never merge.
 ```
 
 ## 2. Review
@@ -165,8 +165,6 @@ approves the wording.
 
 ## Publishing through `gh`
 
-The harness git-guard hook checks `gh issue|pr create|edit|comment` bodies:
-
-- Give `--body-file` a literal, readable path; a path containing a shell variable, or `-` (stdin), is rejected.
-- Write issue references inline (`Closes #123`); a line that starts with `#123`
-  reads as a markdown heading and is rejected.
+The harness git-guard hook checks `gh issue|pr create|edit|comment` bodies. Follow
+the [publication guard rules](../create-change-request/SKILL.md#publication-guard)
+for every body, issues included.

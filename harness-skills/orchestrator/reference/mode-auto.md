@@ -52,7 +52,7 @@ these changes:
 - Implementer: its last line becomes "Commit, then send the ready-for-review
   message to the reviewer whose id I send you, and tell me. Do not propose a
   review session yourself. Open the PR only after a clean review, against the
-  base I name. Never merge."
+  base I name, with $create-change-request. Never merge."
 - Reviewer: it names its implementer's `local_…` id and its Storybook port, and
   says "Start on my go message or on a ready-for-review message from your
   implementer."

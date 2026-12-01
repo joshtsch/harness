@@ -15,8 +15,9 @@ Use one role for each kind of work:
 - **`/implement`** manages the development loop from the requested change through
   verification.
 - **`/code-review`** determines whether the branch is ready for review. It runs the
-  two-axis standards/spec review and creates the GitHub change request after the
-  readiness gates in [contributing](contributing.md) pass.
+  two-axis standards/spec review. Once the readiness gates in
+  [contributing](contributing.md) pass, `create-change-request` opens the GitHub
+  change request.
 
 ## UI design routing
 
@@ -90,6 +91,14 @@ as or hearing from a paired review session, run
 [skill](../../harness-skills/paired-review/SKILL.md). Codex and Gemini are
 degraded because they cannot start or message sessions; they relay the review
 prompt and findings through the user.
+
+## Change request routing
+
+When opening a change request, or updating its body after a later push, run
+`pnpm capabilities route <provider> create-change-request` and read its
+[skill](../../harness-skills/create-change-request/SKILL.md). It holds the body
+template, the before/after screenshots that UI changes require, and the
+publication guard rules for `gh pr` bodies.
 
 ## Orchestrator routing
 

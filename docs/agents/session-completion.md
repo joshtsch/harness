@@ -103,7 +103,11 @@ Every change request must:
 - link its originating issue(s);
 - summarize the intended changes;
 - list verification evidence; and
-- identify material omissions or known unrelated gate failures.
+- identify material omissions or known unrelated gate failures; and
+- show before/after screenshots of every UI element the change adds or changes.
+
+The [`create-change-request` skill](../../harness-skills/create-change-request/SKILL.md)
+holds the body template and how to capture and attach the screenshots.
 
 A change request may also carry an optional **In Use** section that shows the
 change working: screenshots, calls and their responses, example data tables,
@@ -142,8 +146,10 @@ The review runs before the change request opens:
    sends the accepted findings with its reasons, so the review session treats
    them as resolved.
 4. When the review session reports no unresolved findings, the implementation
-   session opens the change request and records the review outcome in it: clean,
-   or the accepted findings with their reasons.
+   session opens the change request with the
+   [`create-change-request` skill](../../harness-skills/create-change-request/SKILL.md)
+   and records the review outcome in it: clean, or the accepted findings with
+   their reasons.
 5. After any later push to an open change request, the implementation session
    requests another review from the same review session and repeats steps 3–4,
    updating the recorded outcome.
