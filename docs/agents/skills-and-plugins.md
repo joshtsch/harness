@@ -86,7 +86,8 @@ scope must remain explicit:
 - The current `joshtsch/skills` entries `scope-router` and `save` depend on
   harness policy or workflows; migrate them to `harness-skills/` in a separate
   inventory change.
-  `agent-system-audit` is the broadly reusable entry in that source set.
+  `agent-system-audit` and `ui-consistency-audit` are the broadly reusable
+  entries in that source set.
 - `mattpocock/skills` is an approved external skill source, not a native Codex
   plugin. Install selected skills project-locally with `pnpm dlx skills`; keep it
   in `.codex/skill-sources.yml`, not `.codex/plugins.yml`, and use the manifest's
