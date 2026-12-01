@@ -125,12 +125,13 @@ Only on the user's say-so:
    blocker for step 7, and new work waits until `main` is green.
 6. Cleanup comes before new work. Right after the merge, offer the user one
    cleanup of the merged issue and act on their yes; finish it before you
-   propose or start any next issue, triage or slice. Offer only what you
-   manage: sessions you started and their side sessions (find them with `list_sessions` with
-   `linked: true`, skipping the session that started you and its other
-   children), previews you started (`preview_list` and your section 4
-   `launch.json` entries), local stacks your
-   children left running, and worktrees you created for your issues. Never offer to
+   propose or start any next issue, triage or slice. A step the user declines
+   or that fails counts as left; name it in step 7's report. Offer only what
+   you manage: sessions you started and their side sessions (find them with
+   `list_sessions` with `linked: true`, skipping the session that started you
+   and its other children), previews you started (`preview_list` and your
+   section 4 `launch.json` entries), containers and local stacks your
+   children started, and worktrees you created for your issues. Never offer to
    remove other sessions, servers or worktrees, even merged and clean ones; at
    most name them as out of scope.
    - Archive its implementation and review sessions and their side sessions.
