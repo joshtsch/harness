@@ -42,8 +42,9 @@ for the harness. Report unrelated triage failures separately; independently
 validate every proposed issue rather than treating a global failure as a pass.
 
 Check every eligible deliverable for stale scope. List change requests merged
-since the issue was last updated, for example with
-`gh pr list --state merged --search "merged:>=<date>"`, and compare their
+since the issue was created (`gh issue view <number> --json createdAt`), for
+example with `gh pr list --state merged --limit 1000 --search "merged:>=<date>"`,
+reading every page, and compare their
 changed files (`gh pr view <number> --json files`) with the files, lines, or
 behavior the issue names. When a merged change request already did part of an
 issue, cite it and recommend re-scoping before start; an issue whose scope is
@@ -98,7 +99,9 @@ root run `GH_REPO=<owner>/<repo> pnpm check:triage`, and treat its
 refuses those issues, so never recommend one as ready. List each failure as
 "needs Gherkin before start", with proposed `Scenario` wording that has
 `Given`, `When`, and `Then` steps drawn from the issue's own criteria, for the
-user to approve. Edit the issue only after approval.
+user to approve. Edit the issue only after approval. The check covers only
+issues labelled `ready-for-agent`; for any other proposed issue, read its body
+for `Scenario`, `Given`, `When`, and `Then` steps.
 
 Check dependency state and recent comments even when a readiness label exists.
 An unresolved prerequisite excludes a dependent from the current parallel slice.
@@ -168,7 +171,8 @@ ones it needs, and the rest go on the safe-in-parallel list. Keep the
 highest-ranked eligible anchor; leave out a lower-ranked compatible candidate
 only for a stated cohesion or minimality reason. A single issue is valid only
 when every other eligible issue is named as conflicting, dependent, or failing
-the shared-outcome bar. Return no ready slice if the anchor itself cannot be
+the shared-outcome bar, or listed as safe in parallel with a stated minimality
+reason. Return no ready slice if the anchor itself cannot be
 selected safely. Record each selected issue's work boundary and verification
 path.
 
