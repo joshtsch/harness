@@ -102,7 +102,7 @@ Every change request must:
 
 - link its originating issue(s);
 - summarize the intended changes;
-- list verification evidence; and
+- list verification evidence;
 - identify material omissions or known unrelated gate failures; and
 - show before/after screenshots of every UI element the change adds or changes.
 
