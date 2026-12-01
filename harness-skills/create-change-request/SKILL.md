@@ -30,7 +30,7 @@ reports no unresolved findings, or the user declined the review. The body meets
 
 <What changed and why, in two to four sentences.>
 
-Closes #<issue>
+Closes #<issue> (or a link to the issue when the project's tracker is not GitHub)
 
 ## Changes
 
@@ -79,6 +79,8 @@ The harness git guard checks `gh pr` and `gh issue` bodies before the call runs:
 - A list marker needs a following space, so a `---` divider is rejected. Use a
   heading instead of a divider.
 - Close every code fence and every link or image parenthesis.
+- The sensitive-content scan rejects a body with likely secrets or PII; remove
+  them rather than rewording around the scan.
 
 ## Screenshots
 
@@ -102,17 +104,35 @@ per changed story or screen. For a new element, write "New" in the Before cell.
   add `&globals=theme:dark` or the project's theme switch for dark. Use
   `--viewport-size=390,844` for phone width.
 - **Upload:** `gh` cannot attach images, so push them to a per-change-request
-  assets branch and link them by commit:
+  assets branch and link them by commit. Use plain file names without spaces,
+  and put `<tmp>` in the scratchpad or a temp folder outside the harness tree
+  and the project clones. The first upload creates the branch:
 
   ```sh
   git worktree add --orphan -b pr-assets/<branch> <tmp>
-  cp <screenshots> <tmp>/ && git -C <tmp> add . && git -C <tmp> commit -m "Screenshots for <branch>"
+  ```
+
+  A later upload, such as after a push that changes UI again, builds on it:
+
+  ```sh
+  git fetch origin pr-assets/<branch>
+  git worktree add -b pr-assets/<branch> <tmp> origin/pr-assets/<branch>
+  ```
+
+  Then, staging and committing as separate commands for the commit guard:
+
+  ```sh
+  cp <screenshots> <tmp>/
+  git -C <tmp> add .
+  git -C <tmp> commit -m "Screenshots for <branch>"
   git -C <tmp> push origin pr-assets/<branch>
   git -C <tmp> rev-parse HEAD   # <sha>
   git worktree remove <tmp>
+  git branch -D pr-assets/<branch>
   ```
 
-  Link each image as `https://github.com/<owner>/<repo>/blob/<sha>/<file>.png?raw=true`.
-  Keep the assets branch after merge so the change request keeps rendering.
+  Link each image as `https://github.com/<owner>/<repo>/blob/<sha>/<file>.png?raw=true`;
+  it renders for viewers with repository access. Keep the assets branch on the
+  remote after merge so the change request keeps rendering.
 - Stop every Storybook or app the capture started, per
   [Stop what testing started](../../docs/agents/session-completion.md#3a-stop-what-testing-started).
