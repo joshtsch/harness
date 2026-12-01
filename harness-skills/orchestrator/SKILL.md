@@ -123,20 +123,23 @@ Only on the user's say-so:
    infrastructure reasons, such as Docker failing to bind a port
    (`gh run rerun <run-id> --failed`) once; a repeat or any other failure is a
    blocker for step 7, and new work waits until `main` is green.
-6. Before proposing the next slice, offer the user one cleanup of the merged
-   issue, and act only on their yes. Offer only what you manage: sessions you
-   started and their side sessions (find them with `list_sessions` with
-   `linked: true`, skipping the session that started you and its other
-   children), previews you started (`preview_list` and your section 4
-   `launch.json` entries), local stacks your
-   children left running, and worktrees you created for your issues. Never offer to
+6. Cleanup comes before new work. Right after the merge, offer the user one
+   cleanup of the merged issue and act on their yes; finish it before you
+   propose or start any next issue, triage or slice. A step the user declines
+   or that fails counts as left; name it in step 7's report. Offer only what
+   you manage: sessions you started and their side sessions (find them with
+   `list_sessions` with `linked: true`, skipping the session that started you
+   and its other children), previews you started (`preview_list` and your
+   section 4 `launch.json` entries), containers and local stacks your
+   children started, and worktrees you created for your issues. Never offer to
    remove other sessions, servers or worktrees, even merged and clean ones; at
    most name them as out of scope.
    - Archive its implementation and review sessions and their side sessions.
      Archiving takes a session's side sessions along, so archive a parent only
-     when its side sessions have no work in flight.
-   - Stop its previews and any local stack it started, such as
-     `pnpm supabase:stop` in its worktree.
+     when its side sessions have no work in flight. Retry a session that was
+     busy once its turn ends.
+   - Stop its previews and any container or local stack its children started,
+     such as `pnpm supabase:stop` in its worktree.
    - Remove its harness-managed worktree and local branch per
      [session lifecycle](../../docs/agents/session-lifecycle.md): first run
      `git -C <worktree> fetch origin`, then confirm the branch is in
@@ -145,15 +148,17 @@ Only on the user's say-so:
      (`git -C <worktree> status --porcelain` is empty); preserve and report
      anything else. Flag any project worktree inside the harness's
      `.claude/worktrees/`.
-7. Report to the user without being asked: what was cleaned up and what is
-   left, the state of every session you manage (as scoped in step 6),
+7. Once cleanup is done, report to the user without being asked: first what
+   was cleaned up and what is left and why, then the state of every session
+   you manage (as scoped in step 6),
    its open PR and CI, and anything waiting on the user; then whether there is
    capacity and unblocked work, naming the next
    [backlog-select](../backlog-select/SKILL.md) candidate.
 
 ## 6. What's next
 
-Run [backlog-select](../backlog-select/SKILL.md) for the project and propose its
+Start only after section 5's cleanup and report for every merged issue. Run
+[backlog-select](../backlog-select/SKILL.md) for the project and propose its
 slice; start each issue through section 1 once the user picks. When top-ranked work
 is ineligible, offer to triage the epic. Write missing Gherkin only after the user
 approves the wording.
