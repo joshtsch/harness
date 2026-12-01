@@ -41,6 +41,14 @@ linked change requests, and current work before choosing. Validate applicable
 for the harness. Report unrelated triage failures separately; independently
 validate every proposed issue rather than treating a global failure as a pass.
 
+Check every eligible deliverable for stale scope. List change requests merged
+since the issue was last updated, for example with
+`gh pr list --state merged --search "merged:>=<date>"`, and compare their
+changed files (`gh pr view <number> --json files`) with the files, lines, or
+behavior the issue names. When a merged change request already did part of an
+issue, cite it and recommend re-scoping before start; an issue whose scope is
+already done is not ready.
+
 Use the Portfolio Backlog board, its priority scale and its manual-order rank
 as defined in
 [triage labels](../../docs/agents/triage-labels.md#priority-and-rank), filtered
@@ -82,6 +90,16 @@ exclude `needs-triage`, `ready-for-human`, epics, blocked or deferred work, and
 items already being implemented. Confirm actual status through linked work;
 an assignee alone does not prove active implementation.
 
+A readiness label does not prove the Gherkin is valid. Check every issue you
+would propose, anchor and partners alike, with the check session setup uses
+(`hasGherkinAcceptanceCriteria` in `src/triage-labels.ts`): from the harness
+root run `GH_REPO=<owner>/<repo> pnpm check:triage`, and treat its
+"must have Gherkin acceptance criteria" line for an issue as a failure. Setup
+refuses those issues, so never recommend one as ready. List each failure as
+"needs Gherkin before start", with proposed `Scenario` wording that has
+`Given`, `When`, and `Then` steps drawn from the issue's own criteria, for the
+user to approve. Edit the issue only after approval.
+
 Check dependency state and recent comments even when a readiness label exists.
 An unresolved prerequisite excludes a dependent from the current parallel slice.
 Unknown material dependencies, unclear acceptance criteria, or unavailable
@@ -114,28 +132,45 @@ ordering to standalone candidates. A supplied epic never falls back silently.
 
 Anchor the slice on the highest-ranked eligible deliverable in the chosen epic,
 or the standalone pool when using the missing-epic fallback.
-Consider remaining candidates in rank order. Include an item only when it
-contributes to the same concrete outcome, adds complementary value, and can
-proceed alongside every selected item on the current base. Shared theme alone
-is insufficient evidence of mutual benefit.
 
-Choose the smallest coherent group that delivers a useful combined outcome;
-there is no fixed issue-count limit. State that outcome before adding partners,
-and stop once it is covered. Add only the complementary issues needed for it,
-rather than every related parallel candidate. Keep the highest-ranked eligible
-anchor; skip lower-ranked partners only for a stated cohesion, compatibility, or
-minimality reason. A single issue is valid when no useful compatible partner
-exists; disclose that it offers no parallel work. Return no ready slice if the
-anchor itself cannot be selected safely.
+Read every eligible deliverable in that epic or pool, not just the top few by
+rank. For each, record its work boundary: the files, modules, routes, schemas,
+contracts, or environments it names, or that its approach implies in the code.
+Test every pair for competing edits, shared schema or contract changes,
+exclusive environments, and verification coupling: the anchor against each
+candidate, and each candidate against every other. A candidate that conflicts
+only with the anchor may still pair with the others. Check that the combined
+behavior stays compatible: an issue documenting the current contract may
+conflict with another changing it, even in separate files. Separate worktrees
+do not remove logical dependencies or integration conflicts. Two items that
+require one another's unmerged changes belong in successive slices. Name each
+issue left out for a conflict or dependency as "after <issue>", never drop it
+silently or label it parallel.
 
-Check issue scope and the relevant code/interface boundaries for competing edits,
-shared schema or contract changes, exclusive environments, and verification
-coupling. Record independent ownership boundaries and verification paths.
-Check that the combined behavior stays compatible: an issue documenting the
-current contract may conflict with another changing it, even in separate files.
-Separate worktrees do not remove logical dependencies or integration conflicts.
-Two items that require one another's unmerged changes belong in successive
-slices. Explain skipped incompatible items rather than labeling them parallel.
+Whenever the anchor changes, for example on user instruction or because it
+proves ineligible, redo the pairwise checks from the new anchor; never carry
+over partner decisions made against the old one.
+
+State the slice's shared outcome before adding partners. When the epic's own
+outcome covers the candidates (for example "every screen handles the same job
+the same way"), that outcome is the shared one: each candidate advancing it
+shares the outcome, even on a different screen or file. Shared theme alone,
+with no outcome in the epic or issues covering the candidates, is insufficient.
+Apply one bar to every candidate in a selection; never reject one as "theme
+only" under a bar you then relax for another.
+
+Include a candidate when it advances the shared outcome, adds complementary
+value, and can proceed alongside every selected item on the current base.
+Choose the smallest coherent group that covers the outcome; there is no fixed
+issue-count limit. Smallest does not mean one issue when in doubt: when the
+epic's outcome covers several compatible candidates, the slice includes the
+ones it needs, and the rest go on the safe-in-parallel list. Keep the
+highest-ranked eligible anchor; leave out a lower-ranked compatible candidate
+only for a stated cohesion or minimality reason. A single issue is valid only
+when every other eligible issue is named as conflicting, dependent, or failing
+the shared-outcome bar. Return no ready slice if the anchor itself cannot be
+selected safely. Record each selected issue's work boundary and verification
+path.
 
 ## Return the selection
 
@@ -147,6 +182,19 @@ reasons for excluded higher-ranked options, dependencies left for later, and
 uncertainties. Cite tracker/board evidence with the observation date; distinguish
 observed facts from estimates. Keep private board identifiers and source payloads
 out of tracked artifacts.
+
+Always return these lists beside the slice, saying "none" when one is empty:
+
+- **Safe in parallel:** every eligible issue outside the slice that could run
+  alongside every slice item without competing edits or dependencies,
+  including ones left out for cohesion or minimality, each with its work
+  boundary and the reason it was left out. Offer to widen the slice from it.
+- **After <issue>:** each issue left out for a conflict or dependency, naming
+  the issue it must follow.
+- **Needs Gherkin before start:** each issue that fails the Gherkin check, with
+  the proposed wording.
+- **Re-scope first:** each issue a merged change request already partly did,
+  citing that change request.
 
 Return a clear no-ready-slice result when nothing qualifies, or the smallest
 blocking question when evidence prevents selection. Selection alone authorizes
