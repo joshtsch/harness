@@ -138,8 +138,8 @@ When a slice's PRs are open with clean reviews, send go messages to the next
 slice. When no eligible epic work is left:
 
 1. If the project has run a UI consistency audit before, rerun it with the
-   same procedure and scope; the project's docs and the epic it fed say how it
-   ran. Otherwise skip the audit and say so in the report.
+   `ui-consistency-audit` skill and the same scope; the project's docs and the
+   epic it fed say how it ran. Otherwise skip the audit and say so in the report.
 2. File what it finds under the epic each finding belongs to, when the user
    has authorized filing; otherwise list the drafts in the report.
 

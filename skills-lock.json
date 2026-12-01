@@ -182,6 +182,12 @@
       "sourceType": "github",
       "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
       "computedHash": "ac2c94885f34ff8492dc12aa4543182f661f32ea1722b8d6b6c2c7045af33ae3"
+    },
+    "ui-consistency-audit": {
+      "source": "joshtsch/skills",
+      "sourceType": "github",
+      "skillPath": ".agents/skills/ui-consistency-audit/SKILL.md",
+      "computedHash": "d869eb34eea8d752b0c9c46b90e6214799093dc1d08632c2861747b03e09ee2c"
     }
   }
 }
