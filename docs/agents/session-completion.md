@@ -105,6 +105,12 @@ Every change request must:
 - list verification evidence; and
 - identify material omissions or known unrelated gate failures.
 
+A change request may also carry an optional **In Use** section that shows the
+change working: screenshots, calls and their responses, example data tables,
+diagrams, or interface examples. Include it when it helps a reviewer see what
+the change does; leave it out when there is nothing to show. Use made-up
+examples only, never real household or personal data.
+
 If a project change request has no issue link, create a redacted issue in that
 project's tracker and update the change request before merging.
 
