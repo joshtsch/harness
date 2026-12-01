@@ -25,8 +25,8 @@ the pre-PR `code-review` and routing review gates in [contributing](../../docs/a
    with their reasons. In Claude Code, use `SendMessage` with its `local_…` session
    id, never a new session.
 4. When the review session reports no unresolved findings, open the change request
-   and record the review outcome in it: clean, or the accepted findings with their
-   reasons.
+   with [`create-change-request`](../create-change-request/SKILL.md) and record the
+   review outcome in it: clean, or the accepted findings with their reasons.
 5. After any later push to the open change request, send the same review session a
    re-review request with the change request link and repeat steps 3–4.
 
