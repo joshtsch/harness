@@ -52,6 +52,10 @@ Closes #<issue> (or a link to the issue when the project's tracker is not GitHub
 | --- | --- | --- |
 | <story or screen, width, theme> | ![before](<url>) | ![after](<url>) |
 
+## In Use
+
+<Optional: the change working, such as calls and responses, example data, or diagrams; made-up data only. See In Use under change-request traceability.>
+
 ## Omissions and known failures
 
 <Optional: material omissions, unrelated gate failures, follow-up issues.>
@@ -62,6 +66,10 @@ Closes #<issue> (or a link to the issue when the project's tracker is not GitHub
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
+
+The optional In Use section is defined under
+[change-request traceability](../../docs/agents/session-completion.md#5-check-change-request-traceability);
+put before/after UI images under Screenshots, not In Use.
 
 Keep the attribution line your provider's instructions give; the line above is
 Claude Code's. Harness change requests also record the routing review outcomes
