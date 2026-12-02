@@ -27,7 +27,7 @@ describe("findSensitiveContent", () => {
   it("allows only whole domains reserved for documentation and testing", () => {
     const at = (domain: string) => `+email: ${["someone", domain].join("@")}`;
     const reserved = ["example.com", "mail.example.org", "EXAMPLE.NET", "box.test", "site.example", "host.invalid", "dev.localhost"];
-    const lookalikes = ["example.com.evil.org", "test.gmail.com", "myexample.com", "example.co", "attest.io"];
+    const lookalikes = ["example.com.evil.org", "test.gmail.com", "myexample.com", "example.co", "attest.io", "xn--exmple-cua.com"];
 
     expect(findSensitiveContent(reserved.map(at).join("\n"))).toEqual([]);
     expect(findSensitiveContent(lookalikes.map(at).join("\n")).map(({ kind }) => kind)).toEqual(lookalikes.map(() => "email"));
