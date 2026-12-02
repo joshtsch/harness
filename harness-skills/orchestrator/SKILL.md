@@ -123,7 +123,18 @@ or PR.
 Only on the user's say-so:
 
 1. Check `gh pr checks` and `gh pr view --json mergeable,mergeStateStatus,baseRefName`.
-2. Merge with a merge commit (`gh pr merge --merge`).
+2. Merge with a merge commit (`gh pr merge --merge`). If the user runs the
+   project from its main clone against a hosted database, don't `git pull`
+   that clone: a running dev server reloads the new code before its migrations
+   reach the database. Update it with the hosted update command in the
+   project's documentation, which applies `origin/main`'s migrations before it
+   fast-forwards. Run it in the app's Terminal panel (`run_in_terminal`) from
+   the main clone, as a dry run first. Show the user the migrations it lists,
+   and run it for real on their say-so, unless their merge approval already
+   named those migrations. If the project documents no such command, or the
+   update fails, stop and tell the user, and report it as left in step 7.
+   Until the clone is updated, don't pull it or run `setup:session` or
+   `pnpm start` for that project, since both fast-forward a clean main clone.
 3. Stacked PR: after its base merges, retarget it to `main`. Retargeting does not
    trigger `pull_request` CI, so step 5's `main` run is its only CI signal.
 4. Parallel PRs sharing an integration point: merge one; have the other session
