@@ -14,7 +14,7 @@ describe("session todos", () => {
   });
 
   it("rejects unsafe or malformed todo content", () => {
-    const email = ["person", "example.com"].join("@");
+    const email = ["person", "acme-mail.io"].join("@");
     expect(() => parseSessionTodos("not json")).toThrow("JSON array");
     expect(() => parseSessionTodos(JSON.stringify([{ id: "duplicate", title: "One", status: "open" }, { id: "duplicate", title: "Two", status: "open" }]))).toThrow("duplicated");
     expect(() => parseSessionTodos(JSON.stringify([{ id: "unsafe", title: `Contact ${email}`, status: "open" }]))).toThrow("likely credentials or personal information");

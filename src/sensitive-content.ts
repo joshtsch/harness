@@ -9,6 +9,8 @@ const credentialPattern = /(?:api[_-]?key|service[_-]?role[_-]?key|service[_-]?k
 const privateKeyPattern = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;
 const tokenPattern = /\bsb_secret_[A-Za-z0-9_-]{16,}\b|\b(?:ghp|github_pat|xox[baprs])-[_A-Za-z0-9-]{10,}\b|\bAKIA[0-9A-Z]{16}\b|\bsk-[A-Za-z0-9]{20,}\b|\beyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\b/;
 const emailPattern = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
+// Whole domains reserved for documentation and testing (RFC 2606, RFC 6761) can never receive mail.
+const reservedEmailDomainPattern = /(?:^|\.)(?:example\.(?:com|net|org)|example|test|invalid|localhost)$/i;
 // ISO dates (YYYY-MM-DD) are not phone numbers.
 const phonePattern = /(?<![\w-])(?!\d{4}-\d{2}-\d{2}(?!\d))(?:\+?\d[\d .()-]{8,}\d)(?![\w-])/g;
 // Versions of 3+ dot-only segments, one of 5+ digits (caniuse-lite lockfile versions), are not phone numbers.
@@ -29,7 +31,8 @@ export function findSensitiveContent(diff: string): SensitiveContentFinding[] {
     const token = line.match(tokenPattern);
     if (token) findings.push({ kind: "credential", match: token[0] });
     for (const email of line.matchAll(emailPattern)) {
-      if (email[0].toLowerCase() !== "git@github.com") findings.push({ kind: "email", match: email[0] });
+      const address = email[0].toLowerCase();
+      if (address !== "git@github.com" && !reservedEmailDomainPattern.test(address.slice(address.indexOf("@") + 1))) findings.push({ kind: "email", match: email[0] });
     }
     for (const phone of line.replace(viewBoxPattern, "").matchAll(phonePattern)) {
       if (!dottedVersionPattern.test(phone[0])) findings.push({ kind: "phone", match: phone[0] });

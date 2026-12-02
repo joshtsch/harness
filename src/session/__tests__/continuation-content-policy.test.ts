@@ -10,7 +10,7 @@ describe("continuation artifact content policy", () => {
     expect(() => assertSafeContinuationArtifact("api_key: abcdefghijklmnop")).toThrow("likely credentials or personal information");
     expect(() => assertSafeContinuationArtifact("service_role_key: fake-token.fake-token.fake-token.fake-token.")).toThrow("likely credentials or personal information");
     expect(() => assertSafeContinuationArtifact("Bearer eyJfakeheader.eyJfakepayload.fakesignature")).toThrow("likely credentials or personal information");
-    expect(() => assertSafeContinuationArtifact("Contact me at person@example.com")).toThrow("likely credentials or personal information");
+    expect(() => assertSafeContinuationArtifact(`Contact me at ${["person", "acme-mail.io"].join("@")}`)).toThrow("likely credentials or personal information");
   });
 
   it("rejects obvious provider conversation transcripts", () => {

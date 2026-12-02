@@ -19,7 +19,7 @@ describe("rule suggestions", () => {
   });
 
   it("rejects sensitive rule content", () => {
-    expect(() => createRuleSuggestion({ source: "agent", statement: "Use alice@example.com in the rule.", rationale: "test" })).toThrow("sensitive content");
+    expect(() => createRuleSuggestion({ source: "agent", statement: `Use ${["alice", "acme-mail.io"].join("@")} in the rule.`, rationale: "test" })).toThrow("sensitive content");
   });
 
   it("surfaces user and agent suggestions through session adaptation and persists a redacted artifact", async () => {
