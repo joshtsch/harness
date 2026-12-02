@@ -22,10 +22,12 @@ started from an issue the user approves.
 - **Redacted evidence.** Quote the assertion or error line only. Replace
   anything credential-shaped (connection strings, tokens, keys) with
   `<redacted>`, per [Secrets and PII safety](../../docs/agents/data-safety.md).
-- A local service the suite needs (such as a local database stack) may be
-  started with the target's documented start command. Resetting, seeding or
-  migrating it needs the user's say-so. Stop what this skill started before
-  reporting, per [Stop what testing started](../../docs/agents/session-completion.md#3a-stop-what-testing-started).
+- **Shared services stay up.** A local service the suite needs (such as a
+  local database stack) is often shared by every worktree of the project. If
+  it is already running, use it as it is: never stop, restart, reset, seed or
+  migrate it. If it is down, start it with the target's documented start
+  command, and stop only what this skill started, per
+  [Stop what testing started](../../docs/agents/session-completion.md#3a-stop-what-testing-started).
 
 ## 1. Pick the target and worktree
 
@@ -115,7 +117,7 @@ Return the report in chat and save it beside the run output:
 ## Flaky and slow tests: <target> @ <branch> <short-sha>, <date>
 
 Runs: <n> under load (<parallelism>), failures rerun <n>× alone. Suites skipped: <suite: reason>.
-Confounds: <other test runs or shared services observed, or none>. Worktree unchanged: <yes | files>.
+Confounds: <other test process count, or none>. Shared services: <each local service the tests use, whether this skill started it, and that other sessions may share it; or none>. Worktree unchanged: <yes | files>.
 
 ### Flaky and load-only
 | Test | Suite | Under load | Alone | Median / max under load | Alone | Category |
