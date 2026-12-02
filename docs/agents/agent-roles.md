@@ -100,6 +100,16 @@ When opening a change request, or updating its body after a later push, run
 template, the before/after screenshots that UI changes require, and the
 publication guard rules for `gh pr` bodies.
 
+## Google listing check routing
+
+When handed an accepted tsches.dev free Google listing check request, run
+`pnpm capabilities route <provider> google-listing-check` and read its
+[skill](../../harness-skills/google-listing-check/SKILL.md). It researches the
+listing from the public web and drafts the report, email and one matched offer
+under ignored `docs/.scratch/listing-checks/`; the user reviews and sends.
+Codex and Gemini are degraded: without a browser the harness configures for
+them, the Maps, profile and directory checks come back "not measured".
+
 ## Orchestrator routing
 
 When told to act as the orchestrator of a project's implementation and review

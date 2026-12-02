@@ -41,6 +41,7 @@ skills:
   scope-router: { capability: scope-router, state: canonical, codex: supported, gemini: supported, claude: supported }
   surgical-patch: { capability: surgical-patch, state: canonical, codex: supported, gemini: supported, claude: supported }
   verify-and-stop: { capability: verify-and-stop, state: canonical, codex: supported, gemini: supported, claude: supported }
+  google-listing-check: { capability: google-listing-check, state: canonical, codex: degraded, gemini: degraded, claude: supported }
   worktree-location: { capability: worktree-location, state: canonical, codex: supported, gemini: supported, claude: supported }
 companions:
   scope-router: [project-discovery]
