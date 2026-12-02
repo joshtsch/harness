@@ -39,6 +39,7 @@ async function check(reportText: string, emailText = email) {
   roots.push(root);
   await writeFile(join(root, "report.md"), reportText);
   await writeFile(join(root, "email.md"), emailText);
+  await writeFile(join(root, "checklist.md"), "- [ ] Review\n");
   const result = spawnSync(process.execPath, [script, root], { encoding: "utf8" });
   return { status: result.status, output: result.stdout + result.stderr };
 }
@@ -54,9 +55,26 @@ describe("google-listing-check self-check", () => {
     ["no Maps caveat", report.replace("vary by the searcher's location", "are exact"), "Maps-results-vary"],
     ["an unfilled placeholder", report.replace("**A**", "**{{fix}}**"), "placeholder"],
     ["incentivized-review wording", report.replace("an honest review.", "a review for 10% off."), "incentivized"],
+    ["a reviewer prize draw", report.replace("an honest review.", "an honest review.\nEnter reviewers into a draw for a $50 voucher."), "incentivized"],
+    ["an empty check row", report.replace("| Photos | ok |", "| Photos |  |"), "empty check row"],
+    ["an offer section naming no offer", report.replace("**Google listing fix: $350**", "**Fix package: $350**").replace("3. **C** – x.", "3. **C** – x. Our Google listing fix covers it."), "exactly one offer"],
+    ["the care plan as the offer", report.replace("Valid until", "Add the care plan at $150/month. Valid until"), "care plan"],
     ["four fixes", report.replace("5. **E** – x.\n", ""), "4 top fixes"],
   ])("fails on %s", async (_case, text, message) => {
     expect(await check(text)).toMatchObject({ status: 1, output: expect.stringContaining(message) });
+  });
+
+  it("passes a fix that names another service beside one offer", async () => {
+    expect((await check(report.replace("3. **C** – x.", "3. **C** – x. A new small business website can wait."))).status).toBe(0);
+  });
+
+  it("fails cleanly when the checklist is missing", async () => {
+    const root = await mkdtemp(join(tmpdir(), "listing-check-"));
+    roots.push(root);
+    await writeFile(join(root, "report.md"), report);
+    await writeFile(join(root, "email.md"), email);
+    const result = spawnSync(process.execPath, [script, root], { encoding: "utf8" });
+    expect(result).toMatchObject({ status: 1, stderr: "FAIL missing checklist.md\n" });
   });
 
   it("fails when a draft holds an email address", async () => {
