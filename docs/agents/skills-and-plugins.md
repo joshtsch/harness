@@ -108,10 +108,11 @@ scope must remain explicit:
   fails verification; reduce the inventory output before retrying. Command
   failures report status or availability without reproducing plugin output.
 - `.claude/settings.json` enables the same approved plugins for Claude Code:
-  `ponytail@ponytail` from the Ponytail marketplace it declares, and
-  `vercel@claude-plugins-official` and `supabase@claude-plugins-official` from
-  the official Claude marketplace. It also enables
-  `mattpocock-skills@claude-plugins-official` and `impeccable@impeccable` (from
+  `ponytail@ponytail` and `cloudflare@cloudflare` from the Ponytail and
+  Cloudflare marketplaces it declares, and `vercel@claude-plugins-official` and
+  `supabase@claude-plugins-official` from the official Claude marketplace. It
+  also enables `mattpocock-skills@claude-plugins-official` and
+  `impeccable@impeccable` (from
   the Impeccable marketplace it declares), which have no Codex counterpart.
   Keep the rest aligned with `.codex/plugins.yml`; a test compares the plugin
   names. Keep `enabledPlugins` in `projects/.claude/settings.json` in step.
@@ -124,10 +125,18 @@ scope must remain explicit:
 - `pnpm init:harness` restores external project skills, links tracked harness skills,
   removes links to harness skills deleted from `harness-skills/`, and verifies every skill in the combined capability inventory is installed at
   `.agents/skills/<name>/SKILL.md`.
-- Ponytail and Vercel are approved harness-level plugins and are listed in
-  `.codex/plugins.yml`. Vercel provides shared deployment, Next.js, and Vercel
-  workflow guidance; use its connected account only when the user places a
-  Vercel project in scope.
+- Ponytail, Vercel, and Cloudflare are approved harness-level plugins and are
+  listed in `.codex/plugins.yml`. Vercel provides shared deployment, Next.js, and
+  Vercel workflow guidance; use its connected account only when the user places
+  a Vercel project in scope. Cloudflare bundles platform skills and the remote
+  Cloudflare MCP server. Installing it grants no DNS or infrastructure write
+  access: the `read`, `write`, or `read_write` access of each
+  [`tool_mappings` target](project-configuration.md), such as a `dns`
+  mapping, and the
+  [Terraform coverage gate](infrastructure.md#terraform-coverage-gate) still
+  govern every write. Nothing mechanical gates the MCP server: it acts with
+  whatever its OAuth grant allows, so grant the narrowest scopes its consent
+  screen offers.
 
 The manifest records identity, source, and installation instructions; it does not
 contain credentials or plugin output.

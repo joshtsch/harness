@@ -31,13 +31,15 @@
   },
   "extraKnownMarketplaces": {
     "ponytail": { "source": { "source": "github", "repo": "DietrichGebert/ponytail" } },
-    "impeccable": { "source": { "source": "github", "repo": "pbakaus/impeccable" } }
+    "impeccable": { "source": { "source": "github", "repo": "pbakaus/impeccable" } },
+    "cloudflare": { "source": { "source": "github", "repo": "cloudflare/skills" } }
   },
   "enabledPlugins": {
     "ponytail@ponytail": true,
     "vercel@claude-plugins-official": true,
     "supabase@claude-plugins-official": true,
     "mattpocock-skills@claude-plugins-official": true,
-    "impeccable@impeccable": true
+    "impeccable@impeccable": true,
+    "cloudflare@cloudflare": true
   }
 }

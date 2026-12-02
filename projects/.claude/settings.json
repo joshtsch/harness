@@ -33,6 +33,7 @@
     "vercel@claude-plugins-official": true,
     "supabase@claude-plugins-official": true,
     "mattpocock-skills@claude-plugins-official": true,
-    "impeccable@impeccable": true
+    "impeccable@impeccable": true,
+    "cloudflare@cloudflare": true
   }
 }
