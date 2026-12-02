@@ -39,11 +39,14 @@ follows the first UI rather than the scaffold.
 When a project has Storybook, a change that adds or changes a UI element adds or
 updates stories that cover it and each of its meaningful states, as defined in
 [projects with a user interface](project-configuration.md#projects-with-a-user-interface).
-Interaction scenarios, such as submitting a form, opening a dialog or hitting
-a validation error, are tested with Storybook play functions on those stories
-rather than other UI interaction tests. Each play function asserts what the
-user sees after the interaction, and the project's `test-storybook` command
-runs it. Unit and database tests keep covering logic and data.
+Prefer Storybook play functions on those stories over other UI interaction tests
+for interaction scenarios, such as submitting a form, opening a dialog or
+hitting a validation error. Use another kind of UI test only for a scenario a
+story cannot render, such as a flow across pages. Each play function asserts
+what the user sees after the interaction, and the project's `test-storybook`
+command runs it; a project without that command adds it per [projects with a
+user interface](project-configuration.md#projects-with-a-user-interface). Unit
+and database tests keep covering logic and data.
 Implementation and review sessions both ask: stories added or updated for every
 UI element touched, with play functions for its interaction scenarios?
 
