@@ -39,9 +39,10 @@ the pre-PR `code-review` and routing review gates in [contributing](../../docs/a
    When the change adds or changes a UI element, also run the Impeccable
    critique per [UI critique](../../docs/agents/session-completion.md#ui-critique)
    and report its design findings with the code findings. In a project with
-   Storybook, also review the added or changed stories in a running Storybook
-   per [UI stories](../../docs/agents/session-completion.md#ui-stories), and
-   report what you looked at.
+   Storybook, also review the added or changed stories and their play
+   functions in a running Storybook per
+   [UI stories](../../docs/agents/session-completion.md#ui-stories), and report
+   what you looked at.
 2. Send findings to the originating implementation session without asking the
    user; in Claude Code, use `SendMessage` to the session that started you. Each
    finding names a location, the problem, and the expected fix. Treat
