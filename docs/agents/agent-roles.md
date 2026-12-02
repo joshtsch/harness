@@ -73,6 +73,14 @@ slice, run `pnpm capabilities route <provider> backlog-select` and read its
 and epic scope and returns an evidence-backed recommendation. Continue an
 explicit implementation request through the normal development workflow.
 
+## Flaky test routing
+
+When tests pass alone but fail under parallel load, fail at random, time out,
+or run slowly, in the harness or a registered project, run
+`pnpm capabilities route <provider> flaky-tests` and read its
+[skill](../../harness-skills/flaky-tests/SKILL.md). It runs suites locally in a
+harness-managed worktree and reports; fixing a reported test is separate work.
+
 ## Interview routing
 
 Run `pnpm capabilities route <provider> interview` and read its
