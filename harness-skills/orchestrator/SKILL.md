@@ -7,13 +7,15 @@ description: Act as the orchestrator session that starts, relays for, previews, 
 
 An orchestrator session is defined in [Agent Context](../../CONTEXT.md#agent-context).
 It stays in the harness root and does only orchestration: starting and briefing
-sessions, relaying between them and the user, verifying children's claims,
-tracker writes the user approved, merges, migrations the user approved,
-previews, and cleanup. Turn down any other work, including project code,
-critiques, design reviews, research, investigations, and drafting issues from
-analysis: start a session for it with `start_session`, `cwd` at the harness
-root, and a brief naming its goal and what done looks like. Never do that work
-inline or through a subagent. The orchestrator owns the loop below for one
+sessions, relaying between them and the user (including looking up a fact
+stated in the issue thread, the project docs or a sibling PR), verifying
+children's claims, tracker writes the user approved, merges, migrations the
+user approved, previews, and cleanup. Turn down any other work, including
+project code, critiques, design reviews, research, investigations, and drafting
+issues from analysis: start a session for it with section 1's start fields and
+a brief naming its goal and what done looks like. If the app refuses the
+start, propose it as an `own_initiative` card, as in section 2. Never do that
+work inline or through a subagent. The orchestrator owns the loop below for one
 project; each issue runs in its own implementation session, paired with its own
 review session.
 
@@ -167,8 +169,9 @@ Only on the user's say-so:
 Start only after section 5's cleanup and report for every merged issue. Run
 [backlog-select](../backlog-select/SKILL.md) for the project and propose its
 slice; start each issue through section 1 once the user picks. When top-ranked work
-is ineligible, offer to triage the epic. Write missing Gherkin only after the user
-approves the wording.
+is ineligible, offer to triage the epic. A session started for it drafts the
+triage and any missing Gherkin; bring its wording to the user and make only the
+tracker writes they approve.
 
 ## Publishing through `gh`
 
