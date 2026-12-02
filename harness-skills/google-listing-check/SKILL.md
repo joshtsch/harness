@@ -85,8 +85,17 @@ checklist. The whole agent run fits in about 15 minutes.
    node harness-skills/google-listing-check/check-report.mjs docs/.scratch/listing-checks/<folder>
    ```
 
-8. **Hand over.** Report the folder path, the matched offer, every
-   **not measured** item, and the checklist. Stop there.
+8. **Lead record.** Free-check requests and the lead log live in the user's
+   private Notion leads database. When the Notion connector is available and
+   the user has named that database, find this business's record and set its
+   status to check drafted, the matched offer, the offer's valid-until date and
+   a follow-up reminder 3 business days after the planned send date. Contact
+   details stay in Notion: read only the fields this step needs and write none
+   of them to files. With no connector or database, leave the lead to the
+   checklist. Done when the record is updated or the checklist line stays.
+9. **Hand over.** Report the folder path, the matched offer, every
+   **not measured** item, whether the lead record was updated, and the
+   checklist. Stop there.
 
 ## Offer matching
 
@@ -108,9 +117,9 @@ The offer is valid 14 days from sending; draft the date as today + 14. Payment:
 100% upfront for the listing fix and tune-up; 50% deposit and 50% at launch for
 a website. Footnote: "Prices in CAD, plus HST where applicable." Founding-client
 offer: 25% off one-time work for the first 5 paying clients or until
-March 31, 2027, in exchange for case-study permission; include its line while the
-date allows, written as "N of 5 spots left" for the user to fill. The $150/month care plan is
-never the matched offer.
+March 31, 2027, in exchange for case-study permission; include its line while
+the date allows, written as "N of 5 spots left" for the user to fill. The
+$150/month care plan is never the matched offer.
 
 The **setup** variant (no listing): check rows 2–5 read "no listing yet", the
 top 5 explain what setting up involves, and the offer is the listing fix.
@@ -125,4 +134,5 @@ top 5 explain what setting up involves, and the offer is the listing fix.
 - [ ] Record a ~5-min Loom walking through their listing (8 min).
 - [ ] Final read; fill in `[First name]`, the Loom link and the valid-until
       date if sending later; send from your tsches.dev address (5 min).
-- [ ] Log the lead; one follow-up after 3 business days, then stop.
+- [ ] Log the lead (unless the agent updated the Notion record); send one
+      follow-up after 3 business days, then stop.
