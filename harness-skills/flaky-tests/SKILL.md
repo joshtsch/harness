@@ -30,8 +30,8 @@ started from an issue the user approves.
   migrate it. If it is down, start it with the target's documented start
   command. Afterwards stop it, per
   [Stop what testing started](../../docs/agents/session-completion.md#3a-stop-what-testing-started),
-  only if no other session is using it by then; otherwise leave it running
-  and say so in the report.
+  only when step 2's check shows no other test process or worktree using it;
+  if any does, or you can't tell, leave it running and say why in the report.
 
 ## 1. Pick the target and worktree
 
@@ -112,8 +112,9 @@ and worked examples.
 
 ## 6. Clean up and report
 
-Stop each service and process this skill started, and confirm the worktree's
-`git status` matches the first record.
+Stop the test runners this skill started. Stop a shared service it started
+only as the guardrail above allows. Confirm the worktree's `git status`
+matches the first record.
 
 Return the report in chat and save it beside the run output:
 
@@ -121,7 +122,7 @@ Return the report in chat and save it beside the run output:
 ## Flaky and slow tests: <target> @ <branch> <short-sha>, <date>
 
 Runs: <n> under load (<parallelism>), failures rerun <n>× alone. Suites skipped: <suite: reason>.
-Confounds: <other test process count, or none>. Shared services: <each local service the tests use, whether this skill started it, and that other sessions may share it; or none>. Worktree unchanged: <yes | files>.
+Confounds: <other test process count, or none>. Shared services: <each local service the tests use, "already running", "started and stopped by this skill", or "started by this skill, left running because <reason>"; or none>. Worktree unchanged: <yes | files>.
 
 ### Flaky and load-only
 | Test | Suite | Under load | Alone | Median / max under load | Alone | Category |
