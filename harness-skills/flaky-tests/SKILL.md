@@ -16,7 +16,9 @@ started from an issue the user approves.
   suite, flag or variable that reaches a hosted environment (such as a
   `--hosted` flag), and list it as skipped in the report.
 - **Read-only on code.** Run with snapshot writing off: `CI=true` for Vitest
-  and `node --test`, `--update-snapshots=none` for Playwright. Record
+  and `node --test`, `--update-snapshots=none` for Playwright. If a suite
+  behaves differently under `CI=true` (skips tests, changes reporter), note it
+  in the report. Record
   `git status --porcelain` in the worktree before the first run and after the
   last; report any difference and leave it for the user.
 - **Redacted evidence.** Quote the assertion or error line only. Replace
@@ -26,8 +28,10 @@ started from an issue the user approves.
   local database stack) is often shared by every worktree of the project. If
   it is already running, use it as it is: never stop, restart, reset, seed or
   migrate it. If it is down, start it with the target's documented start
-  command, and stop only what this skill started, per
-  [Stop what testing started](../../docs/agents/session-completion.md#3a-stop-what-testing-started).
+  command. Afterwards stop it, per
+  [Stop what testing started](../../docs/agents/session-completion.md#3a-stop-what-testing-started),
+  only if no other session is using it by then; otherwise leave it running
+  and say so in the report.
 
 ## 1. Pick the target and worktree
 
