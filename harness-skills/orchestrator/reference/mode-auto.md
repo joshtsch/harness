@@ -137,11 +137,12 @@ Keep one notes file in the shared side-session notes folder, or under ignored
 When a slice's PRs are open with clean reviews, send go messages to the next
 slice. When no eligible epic work is left:
 
-1. If the project has run a UI consistency audit before, rerun it with the
-   `ui-consistency-audit` skill and the same scope; the project's docs and the
-   epic it fed say how it ran. Otherwise skip the audit and say so in the report.
-2. File what it finds under the epic each finding belongs to, when the user
-   has authorized filing; otherwise list the drafts in the report.
+1. If the project has run a UI consistency audit before, start a session that
+   reruns it with the `ui-consistency-audit` skill and the same scope, and
+   drafts its findings as issues; the project's docs and the epic it fed say
+   how it ran. Otherwise skip the audit and say so in the report.
+2. File the session's drafts under the epic each finding belongs to, when the
+   user has authorized filing; otherwise list the drafts in the report.
 
 Then send the final report:
 

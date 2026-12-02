@@ -6,9 +6,16 @@ description: Act as the orchestrator session that starts, relays for, previews, 
 # Orchestrate implementation and review sessions
 
 An orchestrator session is defined in [Agent Context](../../CONTEXT.md#agent-context).
-It stays in the harness root and writes no project code. It owns the loop below
-for one project; each issue runs in its own implementation session, paired with
-its own review session.
+It stays in the harness root and does only orchestration: starting and briefing
+sessions, relaying between them and the user, verifying children's claims,
+tracker writes the user approved, merges, migrations the user approved,
+previews, and cleanup. Turn down any other work, including project code,
+critiques, design reviews, research, investigations, and drafting issues from
+analysis: start a session for it with `start_session`, `cwd` at the harness
+root, and a brief naming its goal and what done looks like. Never do that work
+inline or through a subagent. The orchestrator owns the loop below for one
+project; each issue runs in its own implementation session, paired with its own
+review session.
 
 Claude Code only: the loop needs `start_session`, `SendMessage`,
 `preview_start` and session archiving. Start every child with `use_worktree: false`
@@ -20,7 +27,7 @@ Once your purpose is settled, rename this session `Orchestrator: <purpose>` with
 `set_session_title`, so it stands out from the sessions it starts.
 
 Approval gates: tracker writes (labels, comments, Gherkin, triage), publication,
-merges and archiving need the user's say-so in chat. A child's report is a claim:
+migrations, merges and archiving need the user's say-so in chat. A child's report is a claim:
 before telling the user something is done, check it with `git log`, `gh pr view`
 or `gh pr checks`.
 
