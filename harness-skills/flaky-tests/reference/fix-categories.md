@@ -15,7 +15,7 @@ other.
 
 ## Worked examples
 
-These come from real reports on 2026-12-02. They show how evidence maps to a
+These come from real reports on 2026-12-02 in the harness and a registered project. They show how evidence maps to a
 category; they are not fixed by this skill.
 
 ### Harness: vitest timeouts under parallel load
@@ -32,23 +32,20 @@ Rerun file by file, `tests/project-inventory.test.ts` passed 48 of 48, so it is
 spawn fewer processes per test, or give the spawning files a timeout matching
 their measured worst case. A rerun on a quiet host separates the two classes.
 
-### household-finance: Categories "Add Form Empty" Storybook story
+### A browser focus story under a full Storybook run
 
-The `AddFormEmpty` play function in `packages/web/stories/Categories.stories.tsx`
-clicks "Add category" and at once expects the Name field to have focus, then
-expects the button to regain focus after Cancel. It failed once in a full Storybook run (`pnpm test-storybook`,
-many browser pages at once) and passed when the reviewer reran the Categories
-stories. Evidence for **browser focus or timing**: a focus assertion, a
-browser runner, a failure seen only with many pages open. Rerun it alone with
-`vitest --project=storybook --run stories/Categories.stories.tsx -t "Add Form Empty"`
-from `packages/web`.
+A story's play function clicks "Add" and at once expects the new form's first
+field to have focus. It failed once in a full Storybook run (many browser pages
+at once) and passed when its story file was rerun alone. Evidence for
+**browser focus or timing**: a focus assertion, a browser runner, a failure
+seen only with many pages open. Rerun it alone with
+`vitest --project=storybook --run <story-file> -t "<story name>"`.
 
-### household-finance: add-account web tests under concurrency
+### Database-backed web tests under concurrency
 
-The `node --test` add-account tests (`packages/web/tests/add-account*.test.ts`) pass alone and
-fail when many test files run at once against the one local Supabase stack.
-Before choosing **shared local database**, rerun the suite with
-`NODE_TEST_CONCURRENCY=1`: passing serially but failing in parallel points to
-shared rows or households; a timeout instead points to **timeout under load**.
-Note in the report whether another worktree's tests used the same local stack
-during the runs.
+A web package's `node --test` tests for one form pass alone and fail when many
+test files run at once against one shared local database stack. Before
+choosing **shared local database**, rerun the suite with its file concurrency
+set to 1: passing serially but failing in parallel points to shared rows; a
+timeout instead points to **timeout under load**. Note in the report whether
+another worktree's tests used the same local stack during the runs.

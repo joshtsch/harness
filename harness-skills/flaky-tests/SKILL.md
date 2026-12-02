@@ -13,17 +13,19 @@ started from an issue the user approves.
 ## Guardrails
 
 - **Local only.** Run the commands the target documents as local. Skip any
-  suite, flag or variable that reaches a hosted environment (for example
-  household-finance's `--hosted`), and list it as skipped in the report.
-- **Read-only on code.** Record `git status --porcelain` in the worktree before
-  the first run and after the last. Report any difference; leave it for the
-  user.
+  suite, flag or variable that reaches a hosted environment (such as a
+  `--hosted` flag), and list it as skipped in the report.
+- **Read-only on code.** Run with snapshot writing off: `CI=true` for Vitest
+  and `node --test`, `--update-snapshots=none` for Playwright. Record
+  `git status --porcelain` in the worktree before the first run and after the
+  last; report any difference and leave it for the user.
 - **Redacted evidence.** Quote the assertion or error line only. Replace
   anything credential-shaped (connection strings, tokens, keys) with
   `<redacted>`, per [Secrets and PII safety](../../docs/agents/data-safety.md).
-- A local service the suite needs (such as a local Supabase stack) may be
+- A local service the suite needs (such as a local database stack) may be
   started with the target's documented start command. Resetting, seeding or
-  migrating it needs the user's say-so.
+  migrating it needs the user's say-so. Stop what this skill started before
+  reporting, per [Stop what testing started](../../docs/agents/session-completion.md#3a-stop-what-testing-started).
 
 ## 1. Pick the target and worktree
 
@@ -45,9 +47,10 @@ is listed as run or skipped-with-reason.
 ## 2. Run each suite under load
 
 Write all output under the harness's ignored `docs/.scratch/flaky-tests/<target>-<date>/`.
-Before each run, note other test processes on the host
-(`pgrep -fl "vitest|node --test|playwright"`) and other worktrees using the same
-local service; record them as **confounds**.
+Before each run, count other test processes on the host
+(`pgrep -f "vitest|node --test|playwright" | wc -l`; a count only, since full
+command lines can hold secrets) and note other worktrees using the same local
+service; record both as **confounds**.
 
 Run each suite `--runs` times at its normal parallelism with a machine-readable
 reporter and retries off, so a retry never hides a failure:
@@ -59,8 +62,9 @@ reporter and retries off, so a retry never hides a failure:
 | Playwright | `playwright test --retries=0` | `--reporter=json` |
 
 Done when each suite has `--runs` reporter files, or a recorded reason it
-could not run (setup failure, missing service). A suite that cannot start is a
-setup problem; report it and move on.
+could not run (setup failure, missing service). A suite that cannot start, or
+where most tests fail in every run, is a setup problem: report it, skip its
+reruns and move on.
 
 ## 3. Rerun every failure alone
 
@@ -68,7 +72,9 @@ For each test that failed in any run, rerun it alone `--runs` times, noting
 host load as in step 2: its file only, filtered to the test name (`vitest run
 <file> -t "<name>"`, `node --test --test-name-pattern="<name>" <file>` with
 concurrency 1, `playwright test <file> -g "<name>" --workers=1`). Record pass
-count and duration for each.
+count and duration for each. Above 10 failing tests in a suite, rerun each
+failing file whole instead, and say so in the report: the file runs alone
+while its own tests still share it.
 
 Classify:
 
@@ -78,6 +84,9 @@ Classify:
   separately.
 - **Host-bound:** timed out alone too, but only while confounds loaded the
   host. Its duration alone is the finding: report it as near timeout.
+- Any other mix (mixed results alone, or a non-timeout failure alone under
+  confounds) is **flaky**: report both counts and recommend a rerun on a quiet
+  host.
 
 Done when every failing test has an isolation result.
 
@@ -93,9 +102,12 @@ duration under load; the ratio shows how much load costs.
 
 Give each flaky or load-only test one category, citing the evidence that
 points to it. Use [fix categories](reference/fix-categories.md) for signatures
-and the worked examples from this harness and household-finance.
+and worked examples.
 
-## 6. Report
+## 6. Clean up and report
+
+Stop each service and process this skill started, and confirm the worktree's
+`git status` matches the first record.
 
 Return the report in chat and save it beside the run output:
 
