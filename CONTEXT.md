@@ -372,7 +372,7 @@ A session paired with one implementation session that reviews its branch, before
 _Avoid_: Reviewer agent, code-review run
 
 **Orchestrator session**:
-A session that coordinates one project's implementation and review sessions: it starts them, relays their questions to the user, previews their work, and merges and archives on the user's say-so. It writes no project code.
+A session that coordinates one project's implementation and review sessions: it starts them, relays their questions to the user, previews their work, and merges and archives on the user's say-so. It does only orchestration; other work, including project code, goes to a session it starts.
 _Avoid_: Supervisor, parent session (which names only the session-start relationship)
 
 **Skill**:

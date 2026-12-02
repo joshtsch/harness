@@ -94,11 +94,13 @@ From then on, wake each session with a `SendMessage` go message.
 The run never guesses. An open question is anything an issue leaves unsettled
 that a child asks about, or a pre-existing problem a reviewer finds.
 
-1. If the answer is a fact you can look up (the code, the project docs, the
-   issue thread, a sibling PR), look it up and send it. It was never open.
+1. If the answer is a fact stated in the issue thread, the project docs or a
+   sibling PR, look it up and send it. It was never open. A question that needs
+   reading code or other analysis goes back to the child to investigate.
 2. Otherwise file it as a `ready-for-human` sub-issue of the epic, shaped per
    [Shaping tracker work](../../../docs/agents/triage-labels.md#shaping-tracker-work).
-   Its body names the issue it blocks and the options you see. Without the
+   Its body names the issue it blocks and the options the child or reviewer
+   named; relay them, don't add your own analysis. Without the
    user's authorization to file, record it in the notes file as a proposed
    sub-issue instead.
 3. Have the child finish the parts of its issue the question does not block,
@@ -137,11 +139,12 @@ Keep one notes file in the shared side-session notes folder, or under ignored
 When a slice's PRs are open with clean reviews, send go messages to the next
 slice. When no eligible epic work is left:
 
-1. If the project has run a UI consistency audit before, rerun it with the
-   `ui-consistency-audit` skill and the same scope; the project's docs and the
-   epic it fed say how it ran. Otherwise skip the audit and say so in the report.
-2. File what it finds under the epic each finding belongs to, when the user
-   has authorized filing; otherwise list the drafts in the report.
+1. If the project has run a UI consistency audit before, start a session that
+   reruns it with the `ui-consistency-audit` skill and the same scope, and
+   drafts its findings as issues; the project's docs and the epic it fed say
+   how it ran. Otherwise skip the audit and say so in the report.
+2. File the session's drafts under the epic each finding belongs to, when the
+   user has authorized filing; otherwise list the drafts in the report.
 
 Then send the final report:
 
