@@ -31,21 +31,26 @@ async function run(command: string, args: string[], environment: NodeJS.ProcessE
 
 try {
   if (action !== "plan" && action !== "apply") {
-    throw new Error("Usage: pnpm hcp:projects <plan|apply> [--config-root <harness-path>] [--variables-file <path|->]");
+    throw new Error("Usage: pnpm hcp:projects <plan|apply> [--config-root <harness-path>] [--variables-file <path|->] [--provider-token-file <path>]");
   }
   let configRoot = resolve(".");
   let variablesFile: string | undefined;
+  let providerTokenFile: string | undefined;
   for (let index = 0; index < options.length; index += 2) {
     const [flag, value] = [options[index], options[index + 1]];
-    if (!value || (flag !== "--config-root" && flag !== "--variables-file")) {
-      throw new Error("Expected --config-root <harness-path> or --variables-file <path|->");
+    if (!value || !["--config-root", "--variables-file", "--provider-token-file"].includes(flag)) {
+      throw new Error("Expected --config-root <harness-path>, --variables-file <path|->, or --provider-token-file <path>");
     }
     if (flag === "--config-root") configRoot = resolve(value);
-    else variablesFile = value;
+    else if (flag === "--variables-file") variablesFile = value;
+    else providerTokenFile = value;
   }
   const organization = process.env.TF_VAR_tfe_organization;
   if (!organization) throw new Error("Set TF_VAR_tfe_organization for the existing HCP organization");
-  const providerCredential = process.env.TFE_TOKEN?.trim();
+  // A token file (a pipe from the wizard) keeps the token out of this process's environment.
+  const providerCredential = (providerTokenFile === undefined
+    ? process.env.TFE_TOKEN ?? ""
+    : readFileSync(providerTokenFile, "utf8")).trim();
 
   let contactMap: Record<string, string> | undefined;
   const suppliedContacts = process.env.TF_VAR_project_organization_admin_emails;
@@ -131,6 +136,8 @@ try {
     // The named cloud workspace is pinned in configuration. A CLI workspace
     // override breaks migration from the single-workspace remote backend.
     delete environment.TF_WORKSPACE;
+    // Terraform gets the token only through the tfvars; keep it out of every child's environment.
+    delete environment.TFE_TOKEN;
     await run("terraform", [`-chdir=${terraformRoot}`, "init", "-input=false"], environment);
     if (retirements.length > 0) {
       // A move whose source is absent is a silent no-op, so check state first.

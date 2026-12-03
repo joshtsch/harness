@@ -242,8 +242,9 @@ refuses a map that leaves out a managed input, saves the note, and refuses to
 apply a plan that destroys or replaces anything. It clears any `TFE_TOKEN` in
 your shell. Its first stage can also replace the stored provider token, for when
 it expired or a plan fails with `unauthorized`. It checks that the new user token
-works and can reach the organization, then passes it to that run's plan and apply
-only. This follows [protected provider authentication](#protected-provider-authentication).
+works and owns the `TF_VAR_tfe_organization` organization; the plan then checks
+the other managed organizations. It passes the token to that run's plan and apply
+only, on a file descriptor rather than in the environment. This follows [protected provider authentication](#protected-provider-authentication).
 
 To do it by hand, edit the note in Bitwarden, then pipe it in yourself, in a
 terminal outside any agent session. `--variables-file -` reads the map from standard input, so it

@@ -303,7 +303,8 @@ if confirm "Replace the stored provider token?"; then
   hcp_api() { printf 'Authorization: Bearer %s\n' "$PROVIDER_TOKEN" | curl -sf -H @- "https://app.terraform.io/api/v2/$1"; }
   token_user=$(hcp_api account/details | jq -r '.data.attributes.username // empty') \
     && [[ -n "$token_user" ]] || die "HCP rejected that token. Check you copied a user token."
-  hcp_api "organizations/$TF_ORG" >/dev/null || die "$token_user can't access $TF_ORG. Add the account to its owners team first."
+  hcp_api "organizations/$TF_ORG" | jq -e '.data.attributes.permissions."can-update" == true' >/dev/null \
+    || die "$token_user isn't an owner of $TF_ORG. Add the account to its owners team first."
   step "The token is $token_user's. The plan stores it as the provider credential."
 fi
 pause "Press Enter for stage 2."
@@ -429,9 +430,17 @@ stage "Plan and apply"
 say "hcp:projects reads the map through a file descriptor; it never lands on disk"
 say "outside the run's temporary mode-0600 tfvars, which it removes afterwards."
 step "Planning (scripts/hcp-projects.ts plan)…"
-# An empty TFE_TOKEN counts as unset, so the stored provider token stays.
-if ! plan=$(TFE_TOKEN="$PROVIDER_TOKEN" node --import tsx scripts/hcp-projects.ts plan --variables-file <(printf '%s' "$MAP") 2>&1 | tee /dev/tty); then
-  grep -q unauthorized <<<"$plan" && warn "HCP rejected the stored provider token. Re-run and replace it in stage 1."
+# The token goes over a pipe like the map, never through the environment. An
+# empty token counts as unset, so the stored provider token stays.
+if ! plan=$(node --import tsx scripts/hcp-projects.ts plan --variables-file <(printf '%s' "$MAP") \
+    --provider-token-file <(printf '%s' "$PROVIDER_TOKEN") 2>&1 | tee /dev/tty); then
+  if grep -q unauthorized <<<"$plan"; then
+    if [[ -n "$PROVIDER_TOKEN" ]]; then
+      warn "The new token can't reach one of the managed organizations. Add its account to each one's owners team."
+    else
+      warn "HCP rejected the stored provider token. Re-run and replace it in stage 1."
+    fi
+  fi
   die "The plan failed; see its output above. The note is saved, so fix and re-run."
 fi
 [[ -n "$PROVIDER_TOKEN" ]] && step "tfe_variable.provider_token[0] gets the new token; that update is expected."
@@ -448,7 +457,8 @@ if grep -q 'No changes\.' <<<"$plan"; then
   say "Nothing to apply: platform-bootstrap already matches the map."
 else
   confirm "Apply? (Terraform plans again and asks for yes)" || die "Not applied. The note is saved."
-  TFE_TOKEN="$PROVIDER_TOKEN" node --import tsx scripts/hcp-projects.ts apply --variables-file <(printf '%s' "$MAP") || die "The apply failed; see its output above."
+  node --import tsx scripts/hcp-projects.ts apply --variables-file <(printf '%s' "$MAP") \
+    --provider-token-file <(printf '%s' "$PROVIDER_TOKEN") || die "The apply failed; see its output above."
 fi
 MAP="" PROVIDER_TOKEN=""
 
