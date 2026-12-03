@@ -7,7 +7,11 @@ PR is ready for the user's review. The [main skill](../SKILL.md) still applies,
 with these changes:
 
 - The user's request authorizes the session starts, go messages, pushes and PRs
-  of this run. Merging, archiving and cleanup still wait for the user.
+  of this run: starting the already-filed, unblocked issues the user asked for,
+  starting reviewers, relaying, and the cleanup of section 5 step 6 after a
+  merge the user approved, done without offering it first.
+- Auto mode never covers a merge. Ask in chat before each one and merge only
+  on a yes for that PR, as in the main skill's approval gates and section 5.
 - Tracker writes still need the user's say-so. One request covering a class of
   writes, such as filing follow-ups as sub-issues, covers that class for the
   rest of the run.
