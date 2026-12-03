@@ -171,9 +171,10 @@ second argument.
 planning only: each case hands over a synthetic epic and the agent writes
 `plan.json` without starting sessions or running commands. `check` covers
 slices, stacked bases, skipped issues, one implementer and reviewer per issue
-in start order, parked briefs, distinct reviewer Storybook ports, and open
-questions recorded as `ready-for-human` sub-issues, filed only when authorized.
-Session messaging, CI and stacking at run time stay uncovered.
+in start order, parked briefs, no brief telling a child to merge, distinct
+reviewer Storybook ports, and open questions recorded as `ready-for-human`
+sub-issues, filed only when authorized. Session messaging, CI, stacking and
+asking before each merge at run time stay uncovered.
 
 ## Impeccable installation
 
