@@ -127,8 +127,9 @@ or PR.
 ## 5. Merge
 
 Only on the user's yes in chat for this PR. Ask for it once the PR has a clean
-review and green checks, naming the PR and any migrations it adds; never infer
-it from auto mode or from a yes to another PR.
+review and green checks, or passing documented local gates when the project's
+hosted CI is off, naming the PR and any migrations it adds; never infer it from
+auto mode or from a yes to another PR.
 
 1. Check `gh pr checks` and `gh pr view --json mergeable,mergeStateStatus,baseRefName`.
 2. Merge with a merge commit (`gh pr merge --merge`). If the user runs the
