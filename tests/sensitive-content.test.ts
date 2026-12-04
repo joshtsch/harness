@@ -45,6 +45,42 @@ describe("findSensitiveContent", () => {
     expect(findings.map(({ match }) => match)).toEqual([["416", "555", "0199"].join("-")]);
   });
 
+  it("does not treat dates, migration timestamps or UUIDs as phone numbers", () => {
+    const stamp = ["20261215", "120551"].join("");
+    const findings = findSensitiveContent([
+      `+${["2026", "11", "03"].join("-")},PAYPAL,12.00`,
+      `+${["11", "25", "2026"].join("-")}`,
+      `+${["25", "11", "2026"].join("-")},PAYPAL`,
+      `+due ${["03", "11", "2026"].join("/")} or ${["11", "25", "2026"].join("/")}`,
+      `+${stamp}`,
+      `+run \`${stamp}\` first`,
+      `+supabase/migrations/${stamp}_name.sql`,
+      `+select '${["a8d59e35", "2742", "4bad", "a2c3", "18c33ed077ce"].join("-")}';`,
+      `+select '${["00000000", "0000", "4000", "8000", `${"0".repeat(11)}1`].join("-")}'::uuid;`,
+      `+${["00000000", "0000", "4000", "8000", `${"0".repeat(11)}1`].join("-")}`,
+    ].join("\n"));
+
+    expect(findings).toEqual([]);
+  });
+
+  it("flags phone numbers on diff-added lines and beside dates", () => {
+    const phones = [
+      ["+1", "416", "555", "0199"].join(" "),
+      `(416) ${["555", "0199"].join("-")}`,
+      ["416", "555", "0199"].join("-"),
+      ["416", "555", "0199"].join("."),
+      ["+44", "20", "7946", "0958"].join(" "),
+    ];
+    const findings = findSensitiveContent([
+      ...phones.map((phone) => `+${phone}`),
+      `+${["2026", "11", "03"].join("-")},${phones[2]}`,
+      `+${["11", "25", "2026"].join("-")} ${phones[3]}`,
+    ].join("\n"));
+
+    // The match starts at the first digit, so "(416) ..." is reported without its "(".
+    expect(findings.map(({ match }) => match)).toEqual([...phones, phones[2], phones[3]].map((phone) => phone.replace(/^\(/, "")));
+  });
+
   it("does not treat dotted versions or SVG viewBox values as phone numbers", () => {
     const version = ["1", "0", "30001826"].join(".");
     const findings = findSensitiveContent([
