@@ -98,6 +98,26 @@ describe("findSensitiveContent", () => {
     expect(findings).toEqual([]);
   });
 
+  it("does not treat long decimals such as crypto quantities as phone numbers", () => {
+    const decimals = [`0.${"0".repeat(12)}123`, `-0.${"0".repeat(12)}123`, ["12345678", "12345678"].join("."), ["123456", "7890"].join(".")];
+    const findings = findSensitiveContent(decimals.map((decimal) => `+  quantity: ${decimal},`).join("\n"));
+
+    expect(findings).toEqual([]);
+  });
+
+  it("flags phone numbers that look like decimals", () => {
+    const phones = [
+      ["555", "123", "4567"].join("."),
+      ["+4930", "12345678"].join("."),
+      `+1 ${["415", "5550172"].join(".")}`,
+      `(415) ${["555", "01720"].join(".")}`,
+      ["0301", "2345678"].join("."),
+    ];
+    const findings = findSensitiveContent(phones.map((phone) => `+call ${phone}.`).join("\n"));
+
+    expect(findings.map(({ match }) => match)).toEqual(phones.map((phone) => phone.replace(/^\(/, "")));
+  });
+
   it("still flags common phone formats", () => {
     const phones = [
       `+1 (415) ${["555", "0172"].join("-")}`,
