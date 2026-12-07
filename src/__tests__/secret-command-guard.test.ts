@@ -35,6 +35,10 @@ describe("secret command guard", () => {
     "bws secret get 00000000-0000-0000-0000-000000000000",
     "BWS_ACCESS_TOKEN=$(cat ~/.config/harness/bws/x.token) bws secret list",
     "/opt/homebrew/bin/bws",
+    'X="a b" bws secret list',
+    "X='a b' bw unlock",
+    "eval bws secret list",
+    "eval bw unlock",
   ])("blocks %s and sends the user to their own terminal", (command) => {
     const result = run(command);
     expect(result.status).toBe(2);

@@ -62,7 +62,7 @@ A project's runtime secrets use this layout. The names live in the project's
 | Access token | One per machine, at `~/.config/harness/bws/<project>.token` with mode 600. Its master copy is a password-vault item. |
 | Secret keys | Exactly the environment variable names the app reads. Multiline values such as PEM keys keep their newlines. |
 | Local dev | The token command above, wrapping the project's dev command. Where local mode has no stand-in for a provider, the local app reads the real credential. |
-| Hosted | Copied to the platform with `pnpm secrets:sync` when a hosted deploy needs them. |
+| Hosted | Copied to the platform when a hosted deploy needs them: by the user until the planned `pnpm secrets:sync` ([#294](https://github.com/joshtsch/harness/issues/294)) exists. |
 
 A financial API key is tier 3 only while its provider scope is read-only. A
 key that can trade, transfer, or pay can move money. It is tier 4, stays in
