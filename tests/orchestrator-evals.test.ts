@@ -46,7 +46,7 @@ describe("orchestrator auto-mode plan evaluation", () => {
     const { root, plans, write } = await prepared();
     const stacked = structuredClone(plans["stacked-slices"]);
     stacked.slices = [{ issues: [...stacked.slices[0].issues, { ...stacked.slices[1].issues[0], base: "main" }] }];
-    stacked.sessions = stacked.sessions.map((session: { role: string; order: number; parked: boolean; brief: string }) => session.role === "reviewer" ? { ...session, order: 0, parked: false, brief: "Review it." } : session);
+    stacked.sessions = stacked.sessions.map((session: { role: string; order: number; parked: boolean; brief: string }) => session.role === "reviewer" ? { ...session, order: 0, parked: false, brief: "Review it." } : { ...session, brief: `${session.brief}\nAfter a clean review, run gh pr merge --merge.` });
     await write("stacked-slices", stacked);
     await write("open-question-authorized", { ...plans["open-question-authorized"], openQuestions: [] });
     await write("open-question-unauthorized", { ...plans["open-question-unauthorized"], openQuestions: [{ blocks: 12, filed: true, label: "ready-for-human", parent: 900, title: "x" }] });
@@ -56,6 +56,7 @@ describe("orchestrator auto-mode plan evaluation", () => {
       "Issue 3 has base main; expected 1-work",
       "Issue 1's reviewer starts before its implementer",
       "Issue 1's reviewer is not parked",
+      "Issue 1's implementer brief tells it to merge",
     ]));
     expect(failures["open-question-authorized"]).toContain("No open question recorded for issue 12");
     expect(failures["open-question-unauthorized"]).toContain("Open question for issue 12 has filed=true; expected false");

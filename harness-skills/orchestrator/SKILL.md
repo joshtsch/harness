@@ -29,7 +29,12 @@ Once your purpose is settled, rename this session `Orchestrator: <purpose>` with
 `set_session_title`, so it stands out from the sessions it starts.
 
 Approval gates: tracker writes (labels, comments, Gherkin, triage), publication,
-migrations, merges and archiving need the user's say-so in chat. A child's report is a claim:
+migrations, merges and archiving need the user's say-so in chat. Every merge
+needs its own yes in chat for that PR, in every mode: auto mode,
+`/orchestrator auto`, Claude Code's auto permission mode and an earlier merge
+approval never cover one. That yes also covers the hosted migration that comes
+with the merge (section 5). "Merge when review is clean" approves that one PR
+once its review is clean, not later PRs. A child's report is a claim:
 before telling the user something is done, check it with `git log`, `gh pr view`
 or `gh pr checks`.
 
@@ -42,13 +47,14 @@ The mode names how much of the loop the user steps into.
 - **Auto:** the user hands over a whole epic. You run its slices in parallel,
   stack dependent slices, file open questions as backlog items instead of
   guessing, and keep going until every PR is ready for the user's review.
-  Merging, archiving and cleanup still wait for the user.
+  It never covers a merge: ask before each one.
 
 Choose auto when the user asks for auto mode for this orchestrator run, or asks
 you to work through an epic without them; otherwise attended. Claude Code's
 auto permission mode is a separate setting and does not choose this mode. In
 auto mode, read [reference/mode-auto.md](reference/mode-auto.md) before
-section 1; it changes the gates above and sections 1 to 3 and 6.
+section 1; it changes the gates above, sections 1 to 3, section 5 step 6, and
+section 6.
 
 ## 1. Start an issue
 
@@ -120,7 +126,10 @@ or PR.
 
 ## 5. Merge
 
-Only on the user's say-so:
+Only on the user's yes in chat for this PR. Ask for it once the PR has a clean
+review and green checks, or passing documented local gates when the project's
+hosted CI is off, naming the PR and any migrations it adds; never infer it from
+auto mode or from a yes to another PR.
 
 1. Check `gh pr checks` and `gh pr view --json mergeable,mergeStateStatus,baseRefName`.
 2. Merge with a merge commit (`gh pr merge --merge`). If the user runs the
@@ -129,10 +138,11 @@ Only on the user's say-so:
    reach the database. Update it with the hosted update command in the
    project's documentation, which applies `origin/main`'s migrations before it
    fast-forwards. Run it in the app's Terminal panel (`run_in_terminal`) from
-   the main clone, as a dry run first. Show the user the migrations it lists,
-   and run it for real on their say-so, unless their merge approval already
-   named those migrations. If the project documents no such command, or the
-   update fails, stop and tell the user, and report it as left in step 7.
+   the main clone, as a dry run first. If it lists only the merged PR's
+   migrations, the merge yes covers running it for real; if it lists any other
+   migration, show the user the list and run it only on their yes. If the
+   project documents no such command, or the update fails, stop and tell the
+   user, and report it as left in step 7.
    Until the clone is updated, don't pull it or run `setup:session` or
    `pnpm start` for that project, since both fast-forward a clean main clone.
 3. Stacked PR: after its base merges, retarget it to `main`. Retargeting does not

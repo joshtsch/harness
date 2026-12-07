@@ -2,6 +2,7 @@
 
 **Status:** accepted
 **Date:** December 2, 2026
+**Amended:** December 7, 2026 (project runtime secrets and agent access)
 **Authors:** User and Claude
 **Tags:** security, secrets, infrastructure, providers
 **Builds on:** ADR-0011, ADR-0019
@@ -33,6 +34,41 @@ from it and remain what deploys read.
 The free tier allows 2 users, 3 projects, and 3 machine accounts. Reaching
 those limits is the trigger to revisit this decision, not to upgrade
 automatically.
+
+### Local runs and agents
+
+- `bws run` injects every secret the token can reach as environment variables
+  named by each secret's key, so a key must equal the variable name the app
+  reads. A machine account scoped to one project needs no `--project-id`.
+- Until `pnpm secrets:run` exists, the user or an agent runs
+  `BWS_ACCESS_TOKEN="$(cat ~/.config/harness/bws/<project>.token)" bws run -- <command>`.
+  The value never appears in the command text.
+- The secret guard blocks every `bws` subcommand except `run` and `project`,
+  so agents do not print values with `bws secret get` or `bws secret list`.
+  Values still reach any process `bws run` starts. That exposure is the
+  accepted tier 3 blast radius.
+- Users and the owner add and edit secret values in the Bitwarden web app.
+  Agents never create, read, or print them.
+
+### Project runtime secrets
+
+A project's runtime secrets use this layout. The names live in the project's
+`.env.example` and its ignored local configuration, not in the harness.
+
+| Item | Value |
+| --- | --- |
+| Secrets Manager project | One per workload, named after the harness project. |
+| Machine account | `<project>-read`: read-only, on that project only. |
+| Access token | One per machine, at `~/.config/harness/bws/<project>.token` with mode 600. Its master copy is a password-vault item. |
+| Secret keys | Exactly the environment variable names the app reads. Multiline values such as PEM keys keep their newlines. |
+| Local dev | The token command above, wrapping the project's dev command. Where local mode has no stand-in for a provider, the local app reads the real credential. |
+| Hosted | Copied to the platform with `pnpm secrets:sync` when a hosted deploy needs them. |
+
+A financial API key is tier 3 only while its provider scope is read-only. A
+key that can trade, transfer, or pay can move money. It is tier 4, stays in
+the password vault, and never enters Secrets Manager. Non-secret settings the
+same code reads, such as which account a key belongs to, may sit beside the
+secrets so one `bws run` supplies the whole configuration.
 
 ## Consequences
 

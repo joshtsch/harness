@@ -171,9 +171,10 @@ second argument.
 planning only: each case hands over a synthetic epic and the agent writes
 `plan.json` without starting sessions or running commands. `check` covers
 slices, stacked bases, skipped issues, one implementer and reviewer per issue
-in start order, parked briefs, distinct reviewer Storybook ports, and open
-questions recorded as `ready-for-human` sub-issues, filed only when authorized.
-Session messaging, CI and stacking at run time stay uncovered.
+in start order, parked briefs, no brief telling a child to merge, distinct
+reviewer Storybook ports, and open questions recorded as `ready-for-human`
+sub-issues, filed only when authorized. Session messaging, CI, stacking and
+asking before each merge at run time stay uncovered.
 
 ## Impeccable installation
 
@@ -247,6 +248,16 @@ sessions started in `projects/`.
   the body of `gh issue` and `gh pr` `create`, `edit`, and `comment` calls
   (inline `--body` or `--body-file`) with the markdown publication check and the
   sensitive-content scan; a body from standard input is blocked.
+- **Secret guard** (`scripts/claude-hooks/secret-command-guard.mjs`, Bash)
+  blocks the Bitwarden CLI (`bw`, except `status`, `--help` and `--version`),
+  `hcp:projects` runs and `scripts/hcp-inputs-note-wizard.sh`, which read tier
+  4 secrets, and the Secrets Manager CLI (`bws`) except `run`, `project`,
+  `--help` and `--version`, so agents do not print tier 3 values. It tells the
+  agent to
+  ask the user to run the command in their own terminal. It matches command
+  text, not a shell parse: `bw` counts where a command starts, including after
+  `$(` or a quote, so `sh -c "bw …"` is blocked and a mention in a commit
+  message is not.
 - **Default-clone guard** (`scripts/claude-hooks/default-clone-guard.mjs`, Edit,
   Write, NotebookEdit, and Bash) blocks writes inside `projects/<project>/` for
   configured projects and points to `pnpm worktree`. For Bash it sees only
