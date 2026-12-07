@@ -58,6 +58,23 @@ service work. Treat a sandbox failure as evidence about that execution context.
    check alone does not establish that a sync, download, or infrastructure
    operation completed.
 
+## Lean tool output
+
+Tool output stays in the context for the rest of the session. Start with the
+summary form and fetch full output only for what you need:
+
+- Git: run `git diff --stat` (or `--name-only`) before a full diff, then diff
+  only the files you need. Use `git log --oneline -n 20` and `git status -s`.
+- Search: list matching files first with `rg -l` or `grep -l`, or count matches
+  with `grep -c`, before printing matched lines.
+- Browser: read pages with `read_page`, `get_page_text`, or `find`. Take a
+  screenshot only to check layout or visuals, or to capture evidence. Use
+  `scale` (for example `0.5`) or `zoom` on a region when full resolution is not
+  needed.
+
+Full output is still right when the task needs it, such as a code review or
+reading a file slice before you edit it.
+
 ## Current tools
 
 - **Attio** — CRM context and relationship workflows through the hosted MCP server.
