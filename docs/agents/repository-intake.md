@@ -196,6 +196,8 @@ all generated content for publication suitability. Commands must use scripts or
 environment references rather than credentials or GitHub expressions. Existing
 custom workflows remain intact; adapt onboarding explicitly when the generated
 contract does not fit. No framework or tool is installed by this command.
+It runs on pushes to the default branch and on pull requests, once per commit:
+a newer push to the same ref cancels the older run.
 
 After local validation and authorized empty-remote creation, commit the reviewed
 scaffold, attach the exact registered remote as `origin`, and publish through:
@@ -227,6 +229,25 @@ validation nor session setup proves remote enforcement. Re-run `standards remote
 after changes to commands, CI, integration content, or protection. Keep missing
 provider access and unsupported protection explicit. Complete the Terraform
 coverage gate before any protection write; this verifier never writes settings.
+
+### Advisory and required CI
+
+CI is required when the default branch's protection requires its checks, as
+`standards remote` verifies. CI is advisory when it cannot be required: on
+GitHub's Free plan, private repositories' branch protection and rulesets APIs
+return 403, and any repository can simply have no required checks. Check with
+`gh api repos/<owner>/<repo>/branches/<branch>/protection`.
+
+- Required CI: merge once the paired review is clean and the required checks
+  pass.
+- Advisory CI: merge once the paired review is clean and the local gates
+  passed, without waiting for the PR's CI runs. The default-branch run after
+  the merge verifies it; a red run opens a fix-forward issue, and new work
+  waits until the default branch is green.
+
+In both cases read CI from `gh pr checks`. The combined commit status reads
+`pending` when a commit has check runs but no commit statuses, which is not a
+queued run.
 
 ## CI runners
 
