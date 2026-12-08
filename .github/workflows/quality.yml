@@ -5,11 +5,35 @@ on:
     branches: [main]
 permissions:
   contents: read
+  statuses: read
 jobs:
   quality:
     name: Harness quality
     runs-on: ubuntu-latest
     steps:
+      # Kept identical to the generated project step; see docs/agents/repository-intake.md#local-gate-proof.
+      - name: Local standards proof
+        id: proof
+        if: github.event_name == 'pull_request' && vars.LOCAL_GATES == 'allow'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS_URL: ${{ github.api_url }}/repos/${{ github.repository }}/commits/${{ github.event.pull_request.head.sha }}/status
+        run: |
+          node --input-type=module <<'EOF'
+          import { appendFileSync } from "node:fs";
+          for (let attempt = 0; attempt < 4; attempt += 1) {
+            if (attempt) await new Promise((resolve) => setTimeout(resolve, 5000));
+            const response = await fetch(process.env.STATUS_URL, { headers: { authorization: `Bearer ${process.env.GH_TOKEN}`, accept: "application/vnd.github+json" } });
+            if (!response.ok) break;
+            const { statuses = [] } = await response.json();
+            if (statuses.some((status) => status.context === "Local standards" && status.state === "success")) {
+              appendFileSync(process.env.GITHUB_OUTPUT, "attested=true\n");
+              console.log("Local standards passed on this commit; skipping repeated checks");
+              process.exit(0);
+            }
+          }
+          console.log("No local standards proof; running every check");
+          EOF
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -22,15 +46,21 @@ jobs:
           node-version: 22
           cache: pnpm
       - name: Install encryption test dependency
+        if: steps.proof.outputs.attested != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install --yes age
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test
-      - run: pnpm typecheck
-      - run: pnpm build
-      - run: pnpm check:docs
-      - run: pnpm capabilities check
+      - if: steps.proof.outputs.attested != 'true'
+        run: pnpm test
+      - if: steps.proof.outputs.attested != 'true'
+        run: pnpm typecheck
+      - if: steps.proof.outputs.attested != 'true'
+        run: pnpm build
+      - if: steps.proof.outputs.attested != 'true'
+        run: pnpm check:docs
+      - if: steps.proof.outputs.attested != 'true'
+        run: pnpm capabilities check
       - name: Check committed PR changes
         if: github.event_name == 'pull_request'
         env:

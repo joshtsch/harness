@@ -277,3 +277,39 @@ Terraform coverage: the GitHub provider has no resource for repository runner
 registration, so `pnpm ci-runner` is the scoped fallback. `CI_RUNNER` is covered
 by `github_actions_variable`; manage it in the project's Terraform root when it
 has one.
+
+## Local gate proof
+
+A pull request whose checks already passed locally can skip repeating them in
+CI. It is off by default: a repository opts in with the repository variable
+`LOCAL_GATES=allow`, and each commit still runs every check unless it was
+attested. From a clean, committed issue-bound worktree, run:
+
+```sh
+pnpm standards attest <project> <worktree-path>
+```
+
+It reruns `standards local` fresh (never a saved result), refuses uncommitted or
+untracked changes and checks that edit the tree, pushes `HEAD` to its branch on
+the registered `origin`, then posts a `Local standards` commit status on that
+SHA. The commit SHA fixes the tree, so any new commit needs a new attestation.
+
+The generated `standards.yml` starts with a `Local standards proof` step. On a
+pull request in an opted-in repository it reads the head commit's combined
+status, retrying for about 15 seconds because the status lands just after the
+push. A `success` skips setup and every check, and the `Project standards` job
+still reports success to branch protection. A missing, failed, or unreadable
+status runs every check. Pushes to the default branch always run every check, so
+`standards remote` still verifies real runs. Custom and security workflows are
+never touched. Strict branch protection keeps the attested head current with
+the base branch.
+
+The proof step still needs a runner for a few seconds; it saves the check time,
+not the queue wait. Posting a commit status needs repository write access or a
+token granted commit-status write, so treat any such token as able to skip
+these checks. Fork pull requests cannot post statuses to the base repository. Regenerate an existing `standards.yml` to
+adopt the step, then rerun `standards remote`. The harness's own
+`Harness quality` workflow uses the same step through `pnpm attest`; see
+[contribution workflow](contributing.md#executable-ci-and-required-checks).
+`LOCAL_GATES` is covered by `github_actions_variable`; manage it in the
+project's Terraform root when it has one.

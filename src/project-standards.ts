@@ -33,22 +33,56 @@ function shellCommand(command: WorkflowCommand): string {
   return [command.command, ...command.args].map((value) => `'${value.replaceAll("'", "'\\''")}'`).join(" ");
 }
 
+export const localStandardsContext = "Local standards";
+export const skipWhenAttested = "steps.proof.outputs.attested != 'true'";
+
+// Reads the commit status `standards attest` posts. Retries briefly because attest posts it right after its push.
+const proofScript = `node --input-type=module <<'EOF'
+import { appendFileSync } from "node:fs";
+for (let attempt = 0; attempt < 4; attempt += 1) {
+  if (attempt) await new Promise((resolve) => setTimeout(resolve, 5000));
+  const response = await fetch(process.env.STATUS_URL, { headers: { authorization: \`Bearer \${process.env.GH_TOKEN}\`, accept: "application/vnd.github+json" } });
+  if (!response.ok) break;
+  const { statuses = [] } = await response.json();
+  if (statuses.some((status) => status.context === "${localStandardsContext}" && status.state === "success")) {
+    appendFileSync(process.env.GITHUB_OUTPUT, "attested=true\\n");
+    console.log("Local standards passed on this commit; skipping repeated checks");
+    process.exit(0);
+  }
+}
+console.log("No local standards proof; running every check");
+EOF
+`;
+
+// Off unless the repository variable LOCAL_GATES is `allow`; pushes always run every check.
+export const localStandardsProofStep = {
+  name: "Local standards proof",
+  id: "proof",
+  if: "github.event_name == 'pull_request' && vars.LOCAL_GATES == 'allow'",
+  env: {
+    GH_TOKEN: "${{ github.token }}",
+    STATUS_URL: "${{ github.api_url }}/repos/${{ github.repository }}/commits/${{ github.event.pull_request.head.sha }}/status",
+  },
+  run: proofScript,
+};
+
 // A narrow generated contract makes it possible to verify what CI actually runs.
 // Existing custom workflows remain untouched and require separate onboarding.
 export function projectStandardsWorkflow(project: ProjectDefinition): string {
   const workflow = stringify({
     name: standardsCheckName,
     on: { push: { branches: [project.defaultBranch] }, pull_request: { branches: [project.defaultBranch] } },
-    permissions: { contents: "read" },
+    permissions: { contents: "read", statuses: "read" },
     jobs: { standards: {
       name: standardsCheckName,
       // Repository variable CI_RUNNER selects a self-hosted runner; unset falls back to hosted.
       "runs-on": "${{ vars.CI_RUNNER || 'ubuntu-latest' }}",
       env: { HARNESS_ROOT: "${{ github.workspace }}", HARNESS_PROJECT_NAME: project.name },
       steps: [
-        { uses: "actions/checkout@v4", with: { "persist-credentials": false } },
-        { name: "Project setup", run: shellCommand({ command: "bash", args: [project.setupScript, "bootstrap"], required: true }) },
-        ...checks(project).map((command, index) => ({ name: `Check ${index + 1}`, run: shellCommand(command), ...(command.required ? {} : { "continue-on-error": true }) })),
+        localStandardsProofStep,
+        { uses: "actions/checkout@v4", if: skipWhenAttested, with: { "persist-credentials": false } },
+        { name: "Project setup", if: skipWhenAttested, run: shellCommand({ command: "bash", args: [project.setupScript, "bootstrap"], required: true }) },
+        ...checks(project).map((command, index) => ({ name: `Check ${index + 1}`, if: skipWhenAttested, run: shellCommand(command), ...(command.required ? {} : { "continue-on-error": true }) })),
       ],
     } },
   });
@@ -238,3 +272,30 @@ export async function verifyRemoteStandards(project: ProjectDefinition, run: Set
     return blocked("provider verification unavailable or denied; no enforcement verified", "verify repository/Actions/protection read permissions and service availability; a 404 can mean missing protection or inaccessible resources");
   }
 }
+
+async function git(path: string, run: SetupCommandRunner, args: string[]): Promise<string> {
+  const result = await run("git", args, { cwd: path, env: process.env });
+  if (result.code !== 0) throw new Error(`git ${args[0]} failed; verify the worktree, branch, and origin access`);
+  return result.stdout.trim();
+}
+
+// Runs `validate` fresh on a clean committed HEAD, pushes it, then records the pass as a commit status CI can read.
+export async function attestLocalGates(options: { path: string; validate: () => Promise<number>; run?: SetupCommandRunner }): Promise<{ sha: string; checks: number }> {
+  const run = options.run ?? runStandardsCommand;
+  const clean = async () => { if (await git(options.path, run, ["status", "--porcelain", "--untracked-files=all"])) throw new Error("commit or remove every change before attesting; the proof covers only the committed tree"); };
+  const branch = await git(options.path, run, ["symbolic-ref", "--short", "HEAD"]);
+  const repository = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(await git(options.path, run, ["remote", "get-url", "origin"]))?.[1];
+  if (!repository) throw new Error("origin is not a GitHub repository; local attestation supports GitHub only");
+  await clean();
+  const sha = await git(options.path, run, ["rev-parse", "--verify", "HEAD"]);
+  const checks = await options.validate(); // Never consume saved success evidence.
+  await clean();
+  if (await git(options.path, run, ["rev-parse", "--verify", "HEAD"]) !== sha) throw new Error("commit changed during validation; attest again");
+  await git(options.path, run, ["push", "origin", `${sha}:refs/heads/${branch}`]);
+  const status = await run("gh", ["api", "--method", "POST", `repos/${repository}/statuses/${sha}`, "-f", "state=success", "-f", `context=${localStandardsContext}`, "-f", `description=${checks} checks passed locally`], { cwd: options.path, env: process.env });
+  if (status.code !== 0) throw new Error("pushed, but the commit status could not be posted; CI will run every check");
+  return { sha, checks };
+}
+
+// The harness's own checks that `Harness quality` may skip; sensitive-content scanning is never listed here.
+export const harnessLocalGates: string[][] = [["pnpm", "test"], ["pnpm", "typecheck"], ["pnpm", "build"], ["pnpm", "check:docs"], ["pnpm", "capabilities", "check"]];

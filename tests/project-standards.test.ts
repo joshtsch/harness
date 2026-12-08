@@ -1,11 +1,12 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parse, stringify } from "yaml";
-import { missingStorybookWarning, projectStandardsWorkflow, publishBootstrap, standardsCheckName, validateLocalStandards, verifyRemoteStandards } from "../src/project-standards.js";
+import { attestLocalGates, harnessLocalGates, localStandardsProofStep, missingStorybookWarning, projectStandardsWorkflow, runStandardsCommand, skipWhenAttested, publishBootstrap, standardsCheckName, validateLocalStandards, verifyRemoteStandards } from "../src/project-standards.js";
 import type { ProjectDefinition } from "../src/project-config.js";
 import type { SetupCommandRunner } from "../src/session/project-setup.js";
 
@@ -216,4 +217,79 @@ it("prepares and validates a registered project without resolving unrelated prov
   const result = await exec(process.execPath, ["--import", loader, script, "bootstrap", "fixture", path], { cwd: root });
   expect(result.stdout).toContain("locally-validated: 2 checks executed");
   expect((await exec("git", ["remote"], { cwd: path })).stdout).toBe("");
+});
+
+describe("local gate proof", () => {
+  it("lets a pull request skip every generated project step except the proof", () => {
+    const workflow = parse(projectStandardsWorkflow(project));
+    const [proof, ...rest] = workflow.jobs.standards.steps;
+    expect(workflow.permissions).toEqual({ contents: "read", statuses: "read" });
+    expect(proof).toEqual(localStandardsProofStep);
+    expect(proof.if).toBe("github.event_name == 'pull_request' && vars.LOCAL_GATES == 'allow'");
+    expect(rest.every((step: { if?: string }) => step.if === skipWhenAttested)).toBe(true);
+  });
+  it("keeps the harness proof identical and never skips sensitive-content scanning", async () => {
+    const workflow = parse(await readFile(resolve(".github/workflows/quality.yml"), "utf8"));
+    const steps: { if?: string; run?: string }[] = workflow.jobs.quality.steps;
+    expect(workflow.permissions.statuses).toBe("read");
+    expect(steps[0]).toEqual(localStandardsProofStep);
+    for (const gate of harnessLocalGates) expect(steps.find((step) => step.run === gate.join(" "))?.if).toBe(skipWhenAttested);
+    const scan = steps.find((step) => step.run?.includes("check:sensitive"));
+    expect(scan?.if).toBe("github.event_name == 'pull_request'");
+  });
+  it("reports attested only for a successful Local standards status", async () => {
+    const root = await mkdtemp(join(tmpdir(), "proof-"));
+    roots.push(root);
+    const bodies: Record<string, unknown> = {
+      "/passed": { statuses: [{ context: "other", state: "success" }, { context: "Local standards", state: "success" }] },
+    };
+    const server = createServer((request, response) => {
+      const body = bodies[request.url ?? ""];
+      response.writeHead(body ? 200 : 404).end(JSON.stringify(body ?? {}));
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const port = (server.address() as { port: number }).port;
+    try {
+      for (const [path, expected] of [["/passed", "attested=true\n"], ["/missing", ""]]) {
+        const output = join(root, `output${path.slice(1)}`);
+        await writeFile(output, "");
+        await exec("bash", ["-c", localStandardsProofStep.run], { env: { ...process.env, STATUS_URL: `http://127.0.0.1:${port}${path}`, GH_TOKEN: "fixture", GITHUB_OUTPUT: output } });
+        expect(await readFile(output, "utf8")).toBe(expected);
+      }
+    } finally {
+      server.close();
+    }
+  });
+  async function attestFixture() {
+    const path = await repository();
+    const remote = join(path, "..", `${path.split("/").at(-1)}-remote.git`);
+    roots.push(remote);
+    await exec("git", ["init", "--bare", remote]);
+    await exec("git", ["remote", "add", "origin", remote], { cwd: path });
+    await commit(path);
+    const posted: string[][] = [];
+    const run: SetupCommandRunner = async (command, args, options) => {
+      if (command === "gh") { posted.push(args); return { code: 0, stdout: "{}", stderr: "" }; }
+      if (args[0] === "remote") return { code: 0, stdout: "git@github.com:example/fixture.git\n", stderr: "" };
+      return runStandardsCommand(command, args, options);
+    };
+    return { path, remote, posted, run };
+  }
+  it("pushes a freshly validated clean commit and posts its Local standards status", async () => {
+    const { path, remote, posted, run } = await attestFixture();
+    const sha = (await exec("git", ["rev-parse", "HEAD"], { cwd: path })).stdout.trim();
+    await expect(attestLocalGates({ path, run, validate: async () => 2 })).resolves.toEqual({ sha, checks: 2 });
+    expect((await exec("git", ["rev-parse", "main"], { cwd: remote })).stdout.trim()).toBe(sha);
+    expect(posted).toEqual([["api", "--method", "POST", `repos/example/fixture/statuses/${sha}`, "-f", "state=success", "-f", "context=Local standards", "-f", "description=2 checks passed locally"]]);
+  });
+  it("posts nothing for uncommitted changes, failing checks, or checks that edit the tree", async () => {
+    const { path, remote, posted, run } = await attestFixture();
+    await writeFile(join(path, "draft.txt"), "uncommitted");
+    await expect(attestLocalGates({ path, run, validate: async () => 2 })).rejects.toThrow("commit or remove every change");
+    await rm(join(path, "draft.txt"));
+    await expect(attestLocalGates({ path, run, validate: async () => { throw new Error("check failed"); } })).rejects.toThrow("check failed");
+    await expect(attestLocalGates({ path, run, validate: async () => { await writeFile(join(path, "generated.txt"), "x"); return 2; } })).rejects.toThrow("commit or remove every change");
+    expect(posted).toEqual([]);
+    expect((await exec("git", ["branch", "--list"], { cwd: remote })).stdout).toBe("");
+  });
 });
