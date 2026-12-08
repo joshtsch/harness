@@ -197,7 +197,8 @@ environment references rather than credentials or GitHub expressions. Existing
 custom workflows remain intact; adapt onboarding explicitly when the generated
 contract does not fit. No framework or tool is installed by this command.
 It runs on pushes to the default branch and on pull requests, once per commit:
-a newer push to the same ref cancels the older run.
+a newer push to a pull request branch cancels its older run. Default-branch
+runs are never cancelled, because they verify merges where CI is advisory.
 
 After local validation and authorized empty-remote creation, commit the reviewed
 scaffold, attach the exact registered remote as `origin`, and publish through:
