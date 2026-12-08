@@ -160,6 +160,12 @@ describe("remote standards", () => {
     const workflow = parse(projectStandardsWorkflow({ ...project, name: "logical-fixture" }));
     expect(workflow.jobs.standards.env.HARNESS_PROJECT_NAME).toBe("logical-fixture");
   });
+  it("runs once per pull request commit and never cancels default-branch runs", () => {
+    const workflow = parse(projectStandardsWorkflow(project));
+    expect(workflow.on).toEqual({ push: { branches: ["main"] }, pull_request: { branches: ["main"] } });
+    expect(workflow.concurrency).toEqual({ group: "${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}", "cancel-in-progress": true });
+    expect(workflow.jobs.standards.steps[0].id).toBe("proof");
+  });
   it("selects the runner from the CI_RUNNER repository variable with a hosted fallback", () => {
     expect(parse(projectStandardsWorkflow(project)).jobs.standards["runs-on"]).toBe("${{ vars.CI_RUNNER || 'ubuntu-latest' }}");
   });

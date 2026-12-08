@@ -78,6 +78,9 @@ export function projectStandardsWorkflow(project: ProjectDefinition): string {
   const workflow = stringify({
     name: standardsCheckName,
     on: { push: { branches: [project.defaultBranch] }, pull_request: { branches: [project.defaultBranch] } },
+    // One run per PR commit: a newer push cancels the older run. Default-branch runs verify merges, so each
+    // commit gets its own group; a shared group would still cancel a pending run.
+    concurrency: { group: "${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}", "cancel-in-progress": true },
     permissions: { contents: "read", statuses: "read" },
     jobs: { standards: {
       name: standardsCheckName,

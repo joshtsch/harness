@@ -24,7 +24,10 @@ checks where available. Then run the required two-axis review against the
 current target `main`.
 
 Do not merge while actionable review findings remain. Record accepted findings
-and user approval when an exception is necessary.
+and user approval when an exception is necessary. Read CI from `gh pr checks`;
+where CI is [advisory](repository-intake.md#advisory-and-required-ci), clean
+review and passing local gates are enough to ask for the merge, and the
+default-branch run after it verifies the merge.
 
 ### UI stories
 
