@@ -41,9 +41,14 @@ const proofScript = `node --input-type=module <<'EOF'
 import { appendFileSync } from "node:fs";
 for (let attempt = 0; attempt < 4; attempt += 1) {
   if (attempt) await new Promise((resolve) => setTimeout(resolve, 5000));
-  const response = await fetch(process.env.STATUS_URL, { headers: { authorization: \`Bearer \${process.env.GH_TOKEN}\`, accept: "application/vnd.github+json" } });
-  if (!response.ok) break;
-  const { statuses = [] } = await response.json();
+  let statuses = [];
+  try {
+    const response = await fetch(process.env.STATUS_URL, { headers: { authorization: \`Bearer \${process.env.GH_TOKEN}\`, accept: "application/vnd.github+json" } });
+    if (!response.ok) break;
+    statuses = (await response.json()).statuses ?? [];
+  } catch {
+    break;
+  }
   if (statuses.some((status) => status.context === "${localStandardsContext}" && status.state === "success")) {
     appendFileSync(process.env.GITHUB_OUTPUT, "attested=true\\n");
     console.log("Local standards passed on this commit; skipping repeated checks");
@@ -58,7 +63,8 @@ EOF
 export const localStandardsProofStep = {
   name: "Local standards proof",
   id: "proof",
-  if: "github.event_name == 'pull_request' && vars.LOCAL_GATES == 'allow'",
+  // Fork pull requests always run every check.
+  if: "github.event_name == 'pull_request' && vars.LOCAL_GATES == 'allow' && github.event.pull_request.head.repo.full_name == github.repository",
   env: {
     GH_TOKEN: "${{ github.token }}",
     STATUS_URL: "${{ github.api_url }}/repos/${{ github.repository }}/commits/${{ github.event.pull_request.head.sha }}/status",
@@ -280,10 +286,11 @@ async function git(path: string, run: SetupCommandRunner, args: string[]): Promi
 }
 
 // Runs `validate` fresh on a clean committed HEAD, pushes it, then records the pass as a commit status CI can read.
-export async function attestLocalGates(options: { path: string; validate: () => Promise<number>; run?: SetupCommandRunner }): Promise<{ sha: string; checks: number }> {
+export async function attestLocalGates(options: { path: string; defaultBranch: string; validate: () => Promise<number>; run?: SetupCommandRunner }): Promise<{ sha: string; checks: number }> {
   const run = options.run ?? runStandardsCommand;
   const clean = async () => { if (await git(options.path, run, ["status", "--porcelain", "--untracked-files=all"])) throw new Error("commit or remove every change before attesting; the proof covers only the committed tree"); };
   const branch = await git(options.path, run, ["symbolic-ref", "--short", "HEAD"]);
+  if (branch === options.defaultBranch) throw new Error("attest a feature branch; pushes to the default branch always run every check");
   const repository = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(await git(options.path, run, ["remote", "get-url", "origin"]))?.[1];
   if (!repository) throw new Error("origin is not a GitHub repository; local attestation supports GitHub only");
   await clean();

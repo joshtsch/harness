@@ -37,7 +37,7 @@ try {
   } else if (operation === "attest") {
     const origin = await runStandardsCommand("git", ["remote", "get-url", "origin"], { cwd: path, env: process.env });
     if (origin.stdout.trim() !== project.remote) throw new Error("origin does not match the registered remote");
-    const result = await attestLocalGates({ path, validate: async () => (await validateLocalStandards({ project, path })).checks });
+    const result = await attestLocalGates({ path, defaultBranch: project.defaultBranch, validate: async () => (await validateLocalStandards({ project, path })).checks });
     console.log(`attested: ${result.checks} checks passed locally on ${result.sha}; pull request CI skips them when LOCAL_GATES=allow`);
   } else if (operation === "publish") {
     await publishBootstrap({ project, path });

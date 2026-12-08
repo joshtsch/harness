@@ -5,6 +5,7 @@ try {
   const path = process.cwd();
   const result = await attestLocalGates({
     path,
+    defaultBranch: "main",
     validate: async () => {
       for (const [command, ...args] of harnessLocalGates) {
         if ((await runStandardsCommand(command, args, { cwd: path, env: process.env })).code !== 0) throw new Error(`${[command, ...args].join(" ")} failed; fix it before attesting`);

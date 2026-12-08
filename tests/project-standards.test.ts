@@ -225,7 +225,7 @@ describe("local gate proof", () => {
     const [proof, ...rest] = workflow.jobs.standards.steps;
     expect(workflow.permissions).toEqual({ contents: "read", statuses: "read" });
     expect(proof).toEqual(localStandardsProofStep);
-    expect(proof.if).toBe("github.event_name == 'pull_request' && vars.LOCAL_GATES == 'allow'");
+    expect(proof.if).toBe("github.event_name == 'pull_request' && vars.LOCAL_GATES == 'allow' && github.event.pull_request.head.repo.full_name == github.repository");
     expect(rest.every((step: { if?: string }) => step.if === skipWhenAttested)).toBe(true);
   });
   it("keeps the harness proof identical and never skips sensitive-content scanning", async () => {
@@ -256,6 +256,11 @@ describe("local gate proof", () => {
         await exec("bash", ["-c", localStandardsProofStep.run], { env: { ...process.env, STATUS_URL: `http://127.0.0.1:${port}${path}`, GH_TOKEN: "fixture", GITHUB_OUTPUT: output } });
         expect(await readFile(output, "utf8")).toBe(expected);
       }
+      server.close();
+      const output = join(root, "output-closed");
+      await writeFile(output, "");
+      await exec("bash", ["-c", localStandardsProofStep.run], { env: { ...process.env, STATUS_URL: `http://127.0.0.1:${port}/closed`, GH_TOKEN: "fixture", GITHUB_OUTPUT: output } });
+      expect(await readFile(output, "utf8")).toBe("");
     } finally {
       server.close();
     }
@@ -278,17 +283,18 @@ describe("local gate proof", () => {
   it("pushes a freshly validated clean commit and posts its Local standards status", async () => {
     const { path, remote, posted, run } = await attestFixture();
     const sha = (await exec("git", ["rev-parse", "HEAD"], { cwd: path })).stdout.trim();
-    await expect(attestLocalGates({ path, run, validate: async () => 2 })).resolves.toEqual({ sha, checks: 2 });
+    await expect(attestLocalGates({ path, run, defaultBranch: "trunk", validate: async () => 2 })).resolves.toEqual({ sha, checks: 2 });
     expect((await exec("git", ["rev-parse", "main"], { cwd: remote })).stdout.trim()).toBe(sha);
     expect(posted).toEqual([["api", "--method", "POST", `repos/example/fixture/statuses/${sha}`, "-f", "state=success", "-f", "context=Local standards", "-f", "description=2 checks passed locally"]]);
   });
   it("posts nothing for uncommitted changes, failing checks, or checks that edit the tree", async () => {
     const { path, remote, posted, run } = await attestFixture();
     await writeFile(join(path, "draft.txt"), "uncommitted");
-    await expect(attestLocalGates({ path, run, validate: async () => 2 })).rejects.toThrow("commit or remove every change");
+    await expect(attestLocalGates({ path, run, defaultBranch: "trunk", validate: async () => 2 })).rejects.toThrow("commit or remove every change");
     await rm(join(path, "draft.txt"));
-    await expect(attestLocalGates({ path, run, validate: async () => { throw new Error("check failed"); } })).rejects.toThrow("check failed");
-    await expect(attestLocalGates({ path, run, validate: async () => { await writeFile(join(path, "generated.txt"), "x"); return 2; } })).rejects.toThrow("commit or remove every change");
+    await expect(attestLocalGates({ path, run, defaultBranch: "trunk", validate: async () => { throw new Error("check failed"); } })).rejects.toThrow("check failed");
+    await expect(attestLocalGates({ path, run, defaultBranch: "trunk", validate: async () => { await writeFile(join(path, "generated.txt"), "x"); return 2; } })).rejects.toThrow("commit or remove every change");
+    await expect(attestLocalGates({ path, run, defaultBranch: "main", validate: async () => 2 })).rejects.toThrow("attest a feature branch");
     expect(posted).toEqual([]);
     expect((await exec("git", ["branch", "--list"], { cwd: remote })).stdout).toBe("");
   });
