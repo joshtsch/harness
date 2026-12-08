@@ -87,6 +87,12 @@ fits and the operation needs client-side cryptography or input validation.
 If a needed credential is unavailable to the agent, report the limitation; do
 not search for the value.
 
+Application runtime secrets that a machine may read live in Bitwarden Secrets
+Manager ([ADR-0020](../adr/0020-bitwarden-secrets-manager-for-deployments.md)).
+Run the app with `bws run` and the project's token file. Never read values with
+`bws secret`, and never ask the user for a value: they add it in the Bitwarden
+web app.
+
 Never run a command that reads or unlocks tier 4 secrets, such as `bw` or
 `hcp:projects`, even when asked. Give the user the command to run in their own
 terminal, outside any agent session, and ask only for the outcome. The

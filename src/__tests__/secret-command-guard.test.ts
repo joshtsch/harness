@@ -31,6 +31,14 @@ describe("secret command guard", () => {
     "echo ` bw unlock`",
     "bash scripts/hcp-inputs-note-wizard.sh",
     'sh -c "scripts/hcp-inputs-note-wizard.sh"',
+    "bws secret list",
+    "bws secret get 00000000-0000-0000-0000-000000000000",
+    "BWS_ACCESS_TOKEN=$(cat ~/.config/harness/bws/x.token) bws secret list",
+    "/opt/homebrew/bin/bws",
+    'X="a b" bws secret list',
+    "X='a b' bw unlock",
+    "eval bws secret list",
+    "eval bw unlock",
   ])("blocks %s and sends the user to their own terminal", (command) => {
     const result = run(command);
     expect(result.status).toBe(2);
@@ -50,6 +58,9 @@ describe("secret command guard", () => {
     "sed -n '1,5p' scripts/hcp-inputs-note-wizard.sh",
     "git show HEAD -- . ':!scripts/hcp-inputs-note-wizard.sh'",
     "vitest run src/__tests__/hcp-projects-cli.test.ts",
+    "bws run --project-id 00000000-0000-0000-0000-000000000000 -- pnpm dev",
+    "bws project list",
+    "bws --version",
   ])(
     "allows %s",
     (command) => expect(run(command).status).toBe(0),

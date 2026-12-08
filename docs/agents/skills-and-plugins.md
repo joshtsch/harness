@@ -251,7 +251,9 @@ sessions started in `projects/`.
 - **Secret guard** (`scripts/claude-hooks/secret-command-guard.mjs`, Bash)
   blocks the Bitwarden CLI (`bw`, except `status`, `--help` and `--version`),
   `hcp:projects` runs and `scripts/hcp-inputs-note-wizard.sh`, which read tier
-  4 secrets, and tells the agent to
+  4 secrets, and the Secrets Manager CLI (`bws`) except `run`, `project`,
+  `--help` and `--version`, so agents do not print tier 3 values. It tells the
+  agent to
   ask the user to run the command in their own terminal. It matches command
   text, not a shell parse: `bw` counts where a command starts, including after
   `$(` or a quote, so `sh -c "bw …"` is blocked and a mention in a commit
