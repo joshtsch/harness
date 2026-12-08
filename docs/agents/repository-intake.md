@@ -197,8 +197,11 @@ environment references rather than credentials or GitHub expressions. Existing
 custom workflows remain intact; adapt onboarding explicitly when the generated
 contract does not fit. No framework or tool is installed by this command.
 It runs on pushes to the default branch and on pull requests, once per commit:
-a newer push to a pull request branch cancels its older run. Default-branch
-runs are never cancelled, because they verify merges where CI is advisory.
+a newer push to a pull request branch cancels its older run. Each
+default-branch commit gets its own concurrency group, so its run is never
+cancelled, because it verifies the merge where CI is advisory. Changing the
+generated workflow means regenerating it in onboarded projects; see
+[Local gate proof](#local-gate-proof).
 
 After local validation and authorized empty-remote creation, commit the reviewed
 scaffold, attach the exact registered remote as `origin`, and publish through:
@@ -237,7 +240,9 @@ CI is required when the default branch's protection requires its checks, as
 `standards remote` verifies. CI is advisory when it cannot be required: on
 GitHub's Free plan, private repositories' branch protection and rulesets APIs
 return 403, and any repository can simply have no required checks. Check with
-`gh api repos/<owner>/<repo>/branches/<branch>/protection`.
+`gh api repos/<owner>/<repo>/branches/<branch>/protection`: a 403, a 404
+"Branch not protected", or a response without `required_status_checks`
+contexts means advisory; required contexts present means required.
 
 - Required CI: merge once the paired review is clean and the required checks
   pass.

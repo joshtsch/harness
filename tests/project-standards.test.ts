@@ -163,7 +163,7 @@ describe("remote standards", () => {
   it("runs once per pull request commit and never cancels default-branch runs", () => {
     const workflow = parse(projectStandardsWorkflow(project));
     expect(workflow.on).toEqual({ push: { branches: ["main"] }, pull_request: { branches: ["main"] } });
-    expect(workflow.concurrency).toEqual({ group: "${{ github.workflow }}-${{ github.ref }}", "cancel-in-progress": "${{ github.ref != 'refs/heads/main' }}" });
+    expect(workflow.concurrency).toEqual({ group: "${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}", "cancel-in-progress": true });
     expect(workflow.jobs.standards.steps[0].id).toBe("proof");
   });
   it("selects the runner from the CI_RUNNER repository variable with a hosted fallback", () => {
