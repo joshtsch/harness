@@ -12,12 +12,12 @@ const emailPattern = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 // Whole domains reserved for documentation and testing (RFC 2606, RFC 6761) can never receive mail.
 const reservedEmailDomainPattern = /(?:^|\.)(?:example\.(?:com|net|org)|example|test|invalid|localhost)$/i;
 const phonePattern = /(?<![\w-])(?:\+?\d[\d .()-]{8,}\d)(?![\w-])/g;
-// Dates (YYYY-MM-DD, DD-MM-YYYY or MM-DD-YYYY with - or /), 14-digit migration timestamps and UUIDs are not phone numbers.
-const notPhonePattern = /(?<![\w-])(?:\d{4}-\d{2}-\d{2}|(?:0?[1-9]|[12]\d|3[01])([-/])(?:0?[1-9]|[12]\d|3[01])\1(?:19|20)\d{2}|(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?:[01]\d|2[0-3])[0-5]\d[0-5]\d|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![\w-])/gi;
-// Versions of 3+ dot-only segments, one of 5+ digits (caniuse-lite lockfile versions), are not phone numbers.
-const dottedVersionPattern = /^\+?(?=[\d.]*\d{5})\d+(?:\.\d+){2,}$/;
-// SVG viewBox values (attribute, JSX, or object form, possibly JSON-escaped) are not phone numbers.
-const viewBoxPattern = /viewBox\s*[=:]\s*\{?\\?["'][^"'\\]*/gi;
+// Dates (YYYY-MM-DD, DD-MM-YYYY or MM-DD-YYYY with - or /), 14-digit migration timestamps, 13-digit epoch-millisecond timestamps (2001-2286) and UUIDs are not phone numbers.
+const notPhonePattern = /(?<![\w-])(?:1\d{12}|\d{4}-\d{2}-\d{2}|(?:0?[1-9]|[12]\d|3[01])([-/])(?:0?[1-9]|[12]\d|3[01])\1(?:19|20)\d{2}|(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?:[01]\d|2[0-3])[0-5]\d[0-5]\d|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![\w-])/gi;
+// Versions of 3+ dot-only segments, one of 5+ digits (caniuse-lite lockfile versions), and semver with a numeric prerelease and a one-digit minor or patch (phone groups are 2+ digits) are not phone numbers.
+const dottedVersionPattern = /^\+?(?:(?=[\d.]*\d{5})\d+(?:\.\d+){2,}|\d+\.(?:\d\.\d+|\d+\.\d)-\d+(?:\.\d+)*)$/;
+// SVG viewBox values (attribute, JSX, or object form) and path data d="..." inside a tag (attribute or JSX form), possibly JSON-escaped, are not phone numbers.
+const svgAttributePattern = /(?:viewBox\s*[=:]|(?<=<\w[^<>]*\s)d\s*=)\s*\{?\\?["'][^"'\\]*/gi;
 
 // Drops the diff marker so it cannot join the line's first token, such as a date read as "+2026-...".
 function addedLines(diff: string): string[] {
@@ -36,7 +36,7 @@ export function findSensitiveContent(diff: string): SensitiveContentFinding[] {
       const address = email[0].toLowerCase();
       if (address !== "git@github.com" && !reservedEmailDomainPattern.test(address.slice(address.indexOf("@") + 1))) findings.push({ kind: "email", match: email[0] });
     }
-    for (const phone of line.replace(viewBoxPattern, "").replace(notPhonePattern, "_").matchAll(phonePattern)) {
+    for (const phone of line.replace(svgAttributePattern, "").replace(notPhonePattern, "_").matchAll(phonePattern)) {
       if (!dottedVersionPattern.test(phone[0])) findings.push({ kind: "phone", match: phone[0] });
     }
   }
