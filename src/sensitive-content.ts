@@ -14,9 +14,10 @@ const reservedEmailDomainPattern = /(?:^|\.)(?:example\.(?:com|net|org)|example|
 const phonePattern = /(?<![\w-])(?:\+?\d[\d .()-]{8,}\d)(?![\w-])/g;
 // Dates (YYYY-MM-DD, DD-MM-YYYY or MM-DD-YYYY with - or /), 14-digit migration timestamps, 13-digit epoch-millisecond timestamps (2001-2286) and UUIDs are not phone numbers.
 const notPhonePattern = /(?<![\w-])(?:1\d{12}|\d{4}-\d{2}-\d{2}|(?:0?[1-9]|[12]\d|3[01])([-/])(?:0?[1-9]|[12]\d|3[01])\1(?:19|20)\d{2}|(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?:[01]\d|2[0-3])[0-5]\d[0-5]\d|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![\w-])/gi;
-// Versions of 3+ dot-only segments, one of 5+ digits (caniuse-lite lockfile versions), and semver with a numeric prerelease and a one-digit minor or patch (phone groups are 2+ digits) are not phone numbers.
-const dottedVersionPattern = /^\+?(?:(?=[\d.]*\d{5})\d+(?:\.\d+){2,}|\d+\.(?:\d\.\d+|\d+\.\d)-\d+(?:\.\d+)*)$/;
-// SVG viewBox values (attribute, JSX, or object form) and path data d="..." inside a tag (attribute or JSX form), possibly JSON-escaped, are not phone numbers.
+// Versions of 3+ dot-only segments, one of 5+ digits (caniuse-lite lockfile versions), and Chrome-style X.0.Y-N prereleases without a leading "+" are not phone numbers.
+// shortcut: a bare dotted phone whose second group is 0 and that has an extension is missed; add context (such as a preceding "@") if one turns up.
+const dottedVersionPattern = /^(?:\+?(?=[\d.]*\d{5})\d+(?:\.\d+){2,}|\d+\.0\.\d+-\d+(?:\.\d+)*)$/;
+// SVG viewBox values (attribute, JSX, or object form) and path data d="..." inside a tag on the same line (attribute or JSX form), possibly JSON-escaped, are not phone numbers.
 const svgAttributePattern = /(?:viewBox\s*[=:]|(?<=<\w[^<>]*\s)d\s*=)\s*\{?\\?["'][^"'\\]*/gi;
 
 // Drops the diff marker so it cannot join the line's first token, such as a date read as "+2026-...".
