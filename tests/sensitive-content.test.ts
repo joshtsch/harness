@@ -98,6 +98,55 @@ describe("findSensitiveContent", () => {
     expect(findings).toEqual([]);
   });
 
+  it("does not treat prerelease versions, SVG path data or epoch-millisecond timestamps as phone numbers", () => {
+    const prerelease = ["157", "0", "8090"].join(".") + "-0";
+    const pathData = ["M12.5", "47.5Q12.5", "52", "30.5", "84.1Q33.1", "71.3", "26.3", "71.3Z"].join(" ");
+    const when = ["1765", "300", "000", "000"].join("");
+    const findings = findSensitiveContent([
+      `+  example-bidi@${prerelease}(example-protocol@${["0", "0", "1534754"].join(".")}):`,
+      `+    version: ${prerelease}`,
+      `+<svg viewBox="0 0 100 100"><path fill="#000" d="${pathData}"/></svg>`,
+      `+<path d = '${pathData}' />`,
+      `+<path d={"${pathData}"} />`,
+      `+${JSON.stringify(`<path d="${pathData}"/>`)}`,
+      `+      "when": ${when},`,
+      `+${when}`,
+    ].join("\n"));
+
+    expect(findings).toEqual([]);
+  });
+
+  it("flags phone numbers beside prerelease versions, SVG path data and epoch-millisecond timestamps", () => {
+    const phone = ["415", "555", "0172"].join("-");
+    const findings = findSensitiveContent([
+      `+  example-bidi@${["157", "0", "8090"].join(".")}-0 call ${phone}`,
+      `+<path d="${["M9", "61", "40.5", "62"].join(" ")}"/><text>${phone}</text>`,
+      `+      "when": ${["1765", "300", "000", "000"].join("")}, "phone": "${phone}",`,
+      `+${["415", "555", "0172"].join(".")}-1`,
+      `+${["1", "415", "555"].join(".")}-0172`,
+      `+Tel ${["+43", "1", "58801"].join(".")}-0`,
+      `+Tel ${["+33", "1", "4567"].join(".")}-8901`,
+      `+Tel ${["43", "1", "58801"].join(".")}-12`,
+      `+id="${phone}"`,
+      `+const d = "${phone}";`,
+      `+${["4", "1765", "300", "000", "000"].join("")}`,
+    ].join("\n"));
+
+    expect(findings.map(({ match }) => match)).toEqual([
+      phone,
+      phone,
+      phone,
+      `${["415", "555", "0172"].join(".")}-1`,
+      `${["1", "415", "555"].join(".")}-0172`,
+      `${["+43", "1", "58801"].join(".")}-0`,
+      `${["+33", "1", "4567"].join(".")}-8901`,
+      `${["43", "1", "58801"].join(".")}-12`,
+      phone,
+      phone,
+      ["4", "1765", "300", "000", "000"].join(""),
+    ]);
+  });
+
   it("still flags common phone formats", () => {
     const phones = [
       `+1 (415) ${["555", "0172"].join("-")}`,
