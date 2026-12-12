@@ -99,7 +99,7 @@ describe("findSensitiveContent", () => {
   });
 
   it("does not treat long decimals such as crypto quantities as phone numbers", () => {
-    const decimals = [`0.${"0".repeat(12)}123`, `-0.${"0".repeat(12)}123`, ["12345678", "12345678"].join("."), ["123456", "7890"].join(".")];
+    const decimals = [`0.${"0".repeat(12)}123`, `-0.${"0".repeat(12)}123`, ["12345678", "12345678"].join("."), ["123456", "7890"].join("."), `0.${"0".repeat(12)}123 0.${"0".repeat(12)}456`, [["52", "5200066"].join("."), ["13", "4049540"].join(".")].join(" "), `1.5 0.${"0".repeat(12)}123`];
     const findings = findSensitiveContent(decimals.map((decimal) => `+  quantity: ${decimal},`).join("\n"));
 
     expect(findings).toEqual([]);

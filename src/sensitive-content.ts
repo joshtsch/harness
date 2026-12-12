@@ -15,8 +15,8 @@ const phonePattern = /(?<![\w-])(?:\+?\d[\d .()-]{8,}\d)(?![\w-])/g;
 // Dates (YYYY-MM-DD, DD-MM-YYYY or MM-DD-YYYY with - or /), 14-digit migration timestamps and UUIDs are not phone numbers.
 const notPhonePattern = /(?<![\w-])(?:\d{4}-\d{2}-\d{2}|(?:0?[1-9]|[12]\d|3[01])([-/])(?:0?[1-9]|[12]\d|3[01])\1(?:19|20)\d{2}|(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?:[01]\d|2[0-3])[0-5]\d[0-5]\d|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![\w-])/gi;
 // Decimals with one dot, no leading-zero integer part and 4+ fraction digits (such as exact crypto quantities) are not phone
-// numbers; the lookbehind keeps "+", dotted groups and a number after a digit group or ")" flagged.
-const decimalPattern = /(?<![\w+.()-]|[\d)] )-?(?:0|[1-9]\d*)\.\d{4,}(?![\w-]|\.\d)/g;
+// numbers; the lookbehind keeps "+", dotted groups and a number after a dotless digit group or ")" flagged.
+const decimalPattern = /(?<![\w+.()-]|(?<![\d.])\d+ |\) )-?(?:0|[1-9]\d*)\.\d{4,}(?![\w-]|\.\d)/g;
 // Versions of 3+ dot-only segments, one of 5+ digits (caniuse-lite lockfile versions), are not phone numbers.
 const dottedVersionPattern = /^\+?(?=[\d.]*\d{5})\d+(?:\.\d+){2,}$/;
 // SVG viewBox values (attribute, JSX, or object form, possibly JSON-escaped) are not phone numbers.
