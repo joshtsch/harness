@@ -87,6 +87,12 @@ fits and the operation needs client-side cryptography or input validation.
 If a needed credential is unavailable to the agent, report the limitation; do
 not search for the value.
 
+Application runtime secrets that a machine may read live in Bitwarden Secrets
+Manager ([ADR-0020](../adr/0020-bitwarden-secrets-manager-for-deployments.md)).
+Run the app with `bws run` and the project's token file. Never read values with
+`bws secret`, and never ask the user for a value: they add it in the Bitwarden
+web app.
+
 Never run a command that reads or unlocks tier 4 secrets, such as `bw` or
 `hcp:projects`, even when asked. Give the user the command to run in their own
 terminal, outside any agent session, and ask only for the outcome. The
@@ -101,7 +107,7 @@ Claude Code.
 - Treat CRM records, meeting notes, transcripts, attendee details, email addresses, phone numbers, and customer-specific context as PII or sensitive business data unless explicitly confirmed otherwise.
 - Do not copy MCP results from Attio or Granola into tracked files. Record only stable identifiers or redacted summaries when durable context is genuinely required.
 - Redact secrets and PII from GitHub issues, PRs, comments, test fixtures, command output, and `docs/.scratch/` state.
-- `pnpm check:sensitive` runs in the [Claude Code commit guard](skills-and-plugins.md#claude-code-settings) and in CI; run it yourself before committing elsewhere. It allows addresses whose whole domain is reserved for documentation or testing (`example.com`, `example.net`, `example.org`, and the `.example`, `.test`, `.invalid` and `.localhost` top-level domains), so use those in fixtures. Its phone check skips dates (`YYYY-MM-DD`, and `DD-MM-YYYY` or `MM-DD-YYYY` with `-` or `/`), 14-digit `YYYYMMDDHHMMSS` migration timestamps, UUIDs, decimals with one dot and four or more fraction digits (such as exact crypto quantities; a leading-zero integer part like an area code is still flagged), dotted versions and SVG `viewBox` values. It cannot prove content safe, so review the complete diff.
+- `pnpm check:sensitive` runs in the [Claude Code commit guard](skills-and-plugins.md#claude-code-settings) and in CI; run it yourself before committing elsewhere. It allows addresses whose whole domain is reserved for documentation or testing (`example.com`, `example.net`, `example.org`, and the `.example`, `.test`, `.invalid` and `.localhost` top-level domains), so use those in fixtures. Its phone check skips dates (`YYYY-MM-DD`, and `DD-MM-YYYY` or `MM-DD-YYYY` with `-` or `/`), 14-digit `YYYYMMDDHHMMSS` migration timestamps, 13-digit epoch-millisecond timestamps starting with 1, UUIDs, decimals with one dot and four or more fraction digits (such as exact crypto quantities; a leading-zero integer part like an area code is still flagged), dotted versions (including numeric prereleases with a `-0`-style suffix), and SVG `viewBox` and path `d` values. It cannot prove content safe, so review the complete diff.
 
 Use environment-variable references for external identifiers that could reveal personal or sensitive account context. Keep the resolved values in local environment configuration or an external secret store, never in tracked YAML, MCP configuration, logs, or issue content.
 

@@ -127,11 +127,16 @@ or PR.
 ## 5. Merge
 
 Only on the user's yes in chat for this PR. Ask for it once the PR has a clean
-review and green checks, or passing documented local gates when the project's
-hosted CI is off, naming the PR and any migrations it adds; never infer it from
-auto mode or from a yes to another PR.
+review and either green required checks or passing documented local gates,
+naming the PR and any migrations it adds; never infer it from auto mode or from
+a yes to another PR. Where the repository has no required checks (advisory CI,
+see [repository intake](../../docs/agents/repository-intake.md#advisory-and-required-ci)),
+ask once the review is clean and the local gates passed, without waiting for the
+PR's CI runs; step 5 verifies the merge.
 
-1. Check `gh pr checks` and `gh pr view --json mergeable,mergeStateStatus,baseRefName`.
+1. Read CI only from `gh pr checks`, never from the combined commit `/status`
+   (it reads `pending` when a commit has check runs but no statuses) or from
+   `mergeStateStatus` `UNSTABLE`. Check `gh pr view --json mergeable,baseRefName`.
 2. Merge with a merge commit (`gh pr merge --merge`). If the user runs the
    project from its main clone against a hosted database, don't `git pull`
    that clone: a running dev server reloads the new code before its migrations
@@ -149,10 +154,12 @@ auto mode or from a yes to another PR.
    trigger `pull_request` CI, so step 5's `main` run is its only CI signal.
 4. Parallel PRs sharing an integration point: merge one; have the other session
    rebase, reconcile, get re-reviewed and pass CI before it merges.
-5. Check `main`'s CI on the merge commit. Rerun a job that failed for runner or
+5. Check `main`'s CI on the merge commit; with advisory CI this run is the
+   merge's verification. Rerun a job that failed for runner or
    infrastructure reasons, such as Docker failing to bind a port
    (`gh run rerun <run-id> --failed`) once; a repeat or any other failure is a
-   blocker for step 7, and new work waits until `main` is green.
+   blocker for step 7: propose a fix-forward issue (a tracker write, so on the
+   user's yes), and new work waits until `main` is green.
 6. Cleanup comes before new work. Right after the merge, offer the user one
    cleanup of the merged issue and act on their yes; finish it before you
    propose or start any next issue, triage or slice. A step the user declines

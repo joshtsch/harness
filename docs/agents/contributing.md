@@ -31,6 +31,13 @@ changed Markdown validation, the capability inventory check, and
 sensitive-content scanning on committed PR changes. The runner installs `age` for the existing encryption integration tests. Required failures fail the job. CI uses the PR base and head commits;
 it never treats an empty staging area as evidence that PR changes were scanned.
 
+When the harness repository sets `LOCAL_GATES=allow`, `pnpm attest` on a clean
+committed feature branch reruns tests, typecheck, build, documentation policy,
+and the capability check, pushes the branch, and posts a `Local standards`
+commit status. The PR run then skips those steps; sensitive-content scanning and
+changed Markdown validation always run, and pushes to `main` run everything. See
+[Local gate proof](repository-intake.md#local-gate-proof).
+
 Portfolio `check:triage` and host `check:prereqs` stay separate from code-quality
 CI: disclose unrelated triage failures during completion. Branch protection is
 managed by `infrastructure/branch-protection.tf` in the existing harness HCP

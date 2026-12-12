@@ -24,7 +24,10 @@ checks where available. Then run the required two-axis review against the
 current target `main`.
 
 Do not merge while actionable review findings remain. Record accepted findings
-and user approval when an exception is necessary.
+and user approval when an exception is necessary. Read CI from `gh pr checks`;
+where CI is [advisory](repository-intake.md#advisory-and-required-ci), clean
+review and passing local gates are enough to ask for the merge, and the
+default-branch run after it verifies the merge.
 
 ### UI stories
 
@@ -198,7 +201,9 @@ Report fresh local check results separately from verified remote enforcement.
 For onboarded projects, run `pnpm standards remote <project>` after the integration
 commit and CI are available. For bootstrap publication, use the independent
 `standards publish` gate described in [intake](repository-intake.md#local-scaffold-and-remote-standards-gates).
-Never reuse old validation after changing source or configuration. A blocked or
+Never reuse old validation after changing source or configuration. A
+[local gate proof](repository-intake.md#local-gate-proof) is optional and covers
+only the attested commit. A blocked or
 unsupported provider result must include its next action; do not mark protection
 active merely because workflow or Terraform files exist. Verify the harness's
 `Harness quality` PR job and required branch check through GitHub after changes.
