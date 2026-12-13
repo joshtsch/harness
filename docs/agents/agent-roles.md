@@ -135,17 +135,27 @@ change-request handoff.
 
 ## Codebase architecture review
 
-For a read-only survey of architectural deepening opportunities, route the
-`codebase-architecture` capability before invoking its canonical skill:
+`codebase-design` is the one route for module design and for read-only surveys
+of architectural deepening opportunities:
 
 ```sh
-pnpm capabilities route codex codebase-architecture
+pnpm capabilities route codex codebase-design
 ```
 
-The review produces an HTML report and candidate list. It does not implement a
-candidate. Its required `codebase-design` skill supplies the shared architecture
-vocabulary and design method. Take a selected opportunity through the design and
-implementation workflow.
+A survey lists ranked candidates in its vocabulary and implements none of them.
+Settle the selected candidate's open decisions with `interview`, then take it
+through the design and implementation workflow. `improve-codebase-architecture`
+is retired; Claude Code's `mattpocock-skills` plugin still bundles a copy, so
+do not invoke it.
+
+## Diagnosis routing
+
+`diagnosing-bugs` is the one route for diagnosing a failure before editing:
+unknown causes, intermittent behavior, and performance regressions. Its
+work-shape capability is `diagnosis`. Run its feedback-loop, reproduction,
+hypothesis, and instrumentation phases; run the fix and cleanup phases only
+when the task authorizes implementation, otherwise report the cause and proof.
+`investigate-first` is retired.
 
 ## Precedence
 

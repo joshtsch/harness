@@ -5,6 +5,14 @@ name = "initialize-llm-wiki"
 enabled = false
 
 [[skills.config]]
+name = "improve-codebase-architecture"
+enabled = false
+
+[[skills.config]]
+name = "investigate-first"
+enabled = false
+
+[[skills.config]]
 name = "orchestrator"
 enabled = false
 

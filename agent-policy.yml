@@ -4,7 +4,7 @@ skills:
   backlog-select: { capability: backlog-select, state: canonical, codex: supported, gemini: supported, claude: supported }
   agent-system-audit: { capability: agent-system-audit, state: canonical, codex: supported, gemini: supported, claude: supported }
   codebase-design: { capability: codebase-design, state: canonical, codex: supported, gemini: supported, claude: supported }
-  improve-codebase-architecture: { capability: codebase-architecture, state: canonical, requires: [codebase-design], codex: supported, gemini: supported, claude: supported }
+  improve-codebase-architecture: { capability: codebase-design, state: retired, codex: unavailable, gemini: unavailable, claude: unavailable }
   cavecrew: { capability: cavecrew, state: canonical, codex: degraded, gemini: unavailable, claude: supported }
   caveman: { capability: caveman, state: canonical, codex: supported, gemini: supported, claude: supported }
   caveman-commit: { capability: caveman-commit, state: canonical, codex: supported, gemini: supported, claude: supported }
@@ -33,7 +33,8 @@ skills:
   flaky-tests: { capability: flaky-tests, state: canonical, codex: supported, gemini: supported, claude: supported }
   enforcement-routing: { capability: enforcement-routing, state: canonical, codex: supported, gemini: supported, claude: supported }
   knowledge-routing: { capability: knowledge-routing, state: canonical, codex: supported, gemini: supported, claude: supported }
-  investigate-first: { capability: investigate-first, state: canonical, codex: supported, gemini: supported, claude: supported }
+  diagnosing-bugs: { capability: diagnosis, state: canonical, codex: supported, gemini: supported, claude: supported }
+  investigate-first: { capability: diagnosis, state: retired, codex: unavailable, gemini: unavailable, claude: unavailable }
   lean-build: { capability: lean-build, state: canonical, codex: supported, gemini: supported, claude: supported }
   migration: { capability: migration, state: canonical, codex: supported, gemini: supported, claude: supported }
   safe-refactor: { capability: safe-refactor, state: canonical, codex: supported, gemini: supported, claude: supported }
@@ -47,7 +48,7 @@ companions:
   scope-router: [project-discovery]
   harness-memory: [knowledge-routing]
   interview: [scope-router]
-  investigate-first: [cavecrew]
+  diagnosis: [cavecrew]
   lean-build: [cavecrew, caveman-explore, ui-design]
   migration: [cavecrew]
   safe-refactor: [cavecrew]
