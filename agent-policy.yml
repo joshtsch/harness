@@ -4,6 +4,7 @@ skills:
   backlog-select: { capability: backlog-select, state: canonical, codex: supported, gemini: supported, claude: supported }
   agent-system-audit: { capability: agent-system-audit, state: canonical, codex: supported, gemini: supported, claude: supported }
   codebase-design: { capability: codebase-design, state: canonical, codex: supported, gemini: supported, claude: supported }
+  improve-codebase-architecture: { capability: codebase-architecture, state: canonical, requires: [codebase-design], codex: supported, gemini: supported, claude: supported }
   cavecrew: { capability: cavecrew, state: canonical, codex: degraded, gemini: unavailable, claude: supported }
   caveman: { capability: caveman, state: canonical, codex: supported, gemini: supported, claude: supported }
   caveman-commit: { capability: caveman-commit, state: canonical, codex: supported, gemini: supported, claude: supported }

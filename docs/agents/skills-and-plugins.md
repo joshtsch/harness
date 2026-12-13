@@ -95,13 +95,14 @@ scope must remain explicit:
   `mattpocock-skills@claude-plugins-official` plugin instead; initialization
   stops linking the locked copies for Claude once that plugin is installed at
   user scope or for the harness root.
-- `codebase-design` and `diagnosing-bugs` are the canonical routes for module
-  design and failure diagnosis; see [codebase architecture review](agent-roles.md#codebase-architecture-review)
-  and [diagnosis routing](agent-roles.md#diagnosis-routing).
-  `improve-codebase-architecture` and `investigate-first` are removed from the
-  lock and policy. Initialization never deletes installed copies, so
-  `.codex/config.toml` and `.gemini/settings.json` keep excluding them; delete
-  `.agents/skills/<name>/` for each in an existing checkout.
+- `diagnosing-bugs` is the canonical route for failure diagnosis; see
+  [diagnosis routing](agent-roles.md#diagnosis-routing). `codebase-design` and
+  `improve-codebase-architecture` keep separate routes; see
+  [codebase architecture review](agent-roles.md#codebase-architecture-review).
+  `investigate-first` is removed from the lock and policy. Initialization never
+  deletes installed copies, so `.codex/config.toml` and `.gemini/settings.json`
+  keep excluding it; delete `.agents/skills/investigate-first/` in an existing
+  checkout.
 - During local development of a skill in another repository, use a symlink into
   `.agents/skills/` so the harness loads the working copy without copying unpushed
   changes. Keep that target outside this repository; never commit the symlink.
