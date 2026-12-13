@@ -175,7 +175,7 @@ slices, stacked bases, skipped issues, one implementer and reviewer per issue
 in start order, parked briefs, no brief telling a child to merge, distinct
 reviewer Storybook ports, and open questions recorded as `ready-for-human`
 sub-issues, filed only when authorized. Session messaging, CI, stacking and
-asking before each merge at run time stay uncovered.
+the manual review gate before each merge at run time stay uncovered.
 
 ## Impeccable installation
 

@@ -108,6 +108,13 @@ When opening a change request, or updating its body after a later push, run
 template, the before/after screenshots that UI changes require, and the
 publication guard rules for `gh pr` bodies.
 
+## Manual review routing
+
+Before merging any change request, when the user says they reviewed one, and
+after a push to a reviewed change request, run
+`pnpm capabilities route <provider> manual-review` and read its
+[skill](../../harness-skills/manual-review/SKILL.md).
+
 ## Orchestrator routing
 
 When told to act as the orchestrator of a project's implementation and review
