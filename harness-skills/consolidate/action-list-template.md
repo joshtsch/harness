@@ -9,9 +9,13 @@ Ordering rules, applied top to bottom:
 1. Anything that blocks agent work (a command only the user may run, an
    approval card, a credential) comes first, because every minute it waits
    idles a session.
-2. Then PR reviews, stack bottom first, then by what each unblocks. Each is
-   "Review #<n> at <short sha>", never "Merge #<n>": the user's manual
-   review at that head is the merge approval, and a later commit voids it.
+2. Then PR reviews, in review-queue order. Each is "Review #<n> at <short
+   sha>", never "Merge #<n>", with its state from the
+   [manual-review](../manual-review/SKILL.md) list. It links to the PR's
+   "How to review" section (from the
+   [create-change-request](../create-change-request/SKILL.md) template) with
+   its rough review time. If a PR lacks that section, ask the PR's session to
+   add it before listing the PR.
 3. Then scope approvals (`needs-triage` issues), then open product decisions.
 4. One action per item. If an item needs two actions, split it.
 5. Each item says what happens next once it is done, so the user sees why
@@ -28,8 +32,8 @@ Ordering rules, applied top to bottom:
        How: `<command>` | [<PR or issue #>](<url>) | answer in chat
        Unblocks: <what starts or finishes once this is done>.
 2. [ ] **Review #<n> at <short sha>**: <one line on what it changes>.
-       How: [#<n>](<url>), then tell me in chat
-       Manual review: not reviewed | approved at `<sha>` | voided by `<sha>`
+       How: [How to review](<PR url>) (about <minutes> min), then tell me in chat
+       Review state: not reviewed | approved at `<sha>` | voided by `<sha>`
        Unblocks: I merge it once you've reviewed it.
 
 ## Decide when you can

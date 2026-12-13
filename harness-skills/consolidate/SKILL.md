@@ -45,15 +45,15 @@ bucket and say why.
 
 ## Build the review queue
 
-For buckets 3 and 4, order PRs so the user reviews each once:
+For buckets 3 and 4, read the running review list kept by
+[manual-review](../manual-review/SKILL.md) (open PRs, head commits, review
+states) and order it so the user reviews each PR once:
 
 - Stacked PRs (one's base is another's head) go together, bottom first.
 - Then by what each unblocks (tracker dependencies, epic order), then age.
-- For each PR: **Review #<n> at <short sha>** (its head commit), link, one
-  line on what it changes, paired-review status, CI result, open review
-  threads, and its manual-review state: not reviewed, approved at `<sha>`, or
-  voided by `<sha>`. The user's manual review at that head is the merge
-  approval; a later commit voids it, and a paired review does not count.
+- For each PR: **Review #<n> at <short sha>**, link, one line on what it
+  changes, its review state from that list, paired-review status, CI result,
+  and open review threads.
 
 ## Write the handoff
 
@@ -106,7 +106,7 @@ the harness root per [AGENTS.md](../../AGENTS.md). Its brief is the handoff:
 the file path, its Focus-first list, the review queue and the open questions.
 It tells the session to send the filled action list as its first message and
 to re-send it, updated, whenever an item is done or a new one appears,
-including each PR's head commit and manual-review state.
+following the template's rules for PR items.
 It owns the project from there: an orchestrator via
 [`$orchestrator`](../orchestrator/SKILL.md) when the queue has PRs or ready
 issues; for new work after the queue is clear, it runs
