@@ -97,12 +97,6 @@
       "skillPath": "skills/engineering/domain-modeling/SKILL.md",
       "computedHash": "b3eb40152b81f0c98fd2095a023c019452dbdce56f7540cc67fece2972db8369"
     },
-    "grill-with-docs": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
-      "skillPath": "skills/engineering/grill-with-docs/SKILL.md",
-      "computedHash": "35e62aa423aaeab6a414bcac273f56dfb17802ef2334b41b6a3b00f28196c8cf"
-    },
     "grilling": {
       "source": "mattpocock/skills",
       "sourceType": "github",
@@ -114,12 +108,6 @@
       "sourceType": "github",
       "skillPath": ".agents/skills/impeccable/SKILL.md",
       "computedHash": "63f6fa8e8033e7555c6f8eb91f4049eb82b134053a1ebe749a6d014988a4156c"
-    },
-    "initialize-llm-wiki": {
-      "source": "joshtsch/skills",
-      "sourceType": "github",
-      "skillPath": ".agents/skills/initialize-llm-wiki/SKILL.md",
-      "computedHash": "af4d21757112841fe501d38ad0c064c769566cb7f669e5c7e610fbf0708cc438"
     },
     "lean-build": {
       "source": "JuliusBrussee/caveman",

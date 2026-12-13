@@ -88,8 +88,10 @@ Run `pnpm capabilities route <provider> interview` and read its
 interviewed, or interrogated; when triaging an underspecified issue or request;
 or when work depends on two or more linked decisions only the user can make.
 When only one question is open, ask it directly. Look up facts rather than
-asking for them. `interview` is the canonical design interview; upstream
-`grilling` and `grill-with-docs` stay installed but no longer route.
+asking for them. `interview` is the only interview route. Upstream `grilling`
+stays installed only because `improve-codebase-architecture` calls it; never run
+it directly, including the `mattpocock-skills:grilling` copy that Claude Code
+lists from the plugin. Use `interview` instead.
 
 ## Paired review routing
 
@@ -151,7 +153,7 @@ Two skills share the deep-module vocabulary; each has one route.
 - `improve-codebase-architecture` surveys a whole codebase for deepening
   opportunities and writes a human-readable HTML report of ranked candidates
   for the user. Use it when the user wants to read and choose among
-  opportunities. It requires `codebase-design`.
+  opportunities. It requires `codebase-design`, `grilling` and `domain-modeling`.
 
 ```sh
 pnpm capabilities route codex codebase-design
