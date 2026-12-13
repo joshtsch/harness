@@ -14,10 +14,10 @@ Use one role for each kind of work:
   tests, typecheck, build, and review gates.
 - **`/implement`** manages the development loop from the requested change through
   verification.
-- **`code-review`** determines whether the branch is ready for review. It runs the
-  two-axis standards/spec review; see [Review routing](#review-routing). Once the
-  readiness gates in [contributing](contributing.md) pass, `create-change-request`
-  opens the GitHub change request.
+- **`code-review`** determines whether the branch is ready; see
+  [Review routing](#review-routing). Once the readiness gates in
+  [contributing](contributing.md) pass, `create-change-request` opens the GitHub
+  change request.
 
 ## Review routing
 

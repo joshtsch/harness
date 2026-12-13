@@ -10,7 +10,7 @@ Harness changes are developed on feature branches, never directly on `main`.
 3. Fetch `origin/main`, then fast-forward the local `main` to it. Stop if the local branch has diverged or contains uncommitted changes.
 4. Create a feature branch using the repository's provider prefix, `codex/` through Codex or `claude/` through Claude Code, and include the issue number when the provider supports it.
 5. Implement the change and run the [completion checks](session-completion.md#3-verify-and-review).
-6. Run the [`code-review` route](agent-roles.md#review-routing) against `main`. The review must cover both documented standards and the originating GitHub issue or specification.
+6. The paired review in step 9 runs the [`code-review` route](agent-roles.md#review-routing) against `main`, covering both documented standards and the originating GitHub issue or specification. If the user declines the paired review, run that route yourself before opening the change request.
 7. Review the diff with the [`knowledge-routing`](../../harness-skills/knowledge-routing/SKILL.md) skill (is each fact or rule in its authoritative source?) and the [`enforcement-routing`](../../harness-skills/enforcement-routing/SKILL.md) skill (is each new or changed rule enforced at the right level?).
 8. Resolve or explicitly accept review findings.
 9. Commit on the feature branch and run the [paired review loop](session-completion.md#5a-run-the-paired-review-loop) against the local branch until the review session reports no unresolved findings, or the user declines it.
