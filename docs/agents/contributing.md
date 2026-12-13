@@ -19,7 +19,7 @@ Harness changes are developed on feature branches, never directly on `main`.
 If an issue tracker outage prevents issue creation, record a redacted outage handoff under `docs/.scratch/` with the intended title, attempted operation, timestamp, and exact blocker. Mark the branch provisional; do not push or open a merge request until the issue is created and linked. A local commit is allowed only when the user explicitly authorizes a provisional commit, and it must not be presented as review-ready.
 
 Do not open a merge request before the review is complete. It merges only
-after the user's [manual review](session-completion.md#manual-review-gate). Do not push directly to `main` or use the harness CLI to manage the harness repository itself.
+after the user's [manual review](../../harness-skills/manual-review/SKILL.md). Do not push directly to `main` or use the harness CLI to manage the harness repository itself.
 
 ## Completion rule
 

@@ -11,7 +11,7 @@ with these changes:
   starting reviewers, relaying, and the cleanup of section 5 step 6 after a
   merge the user approved, done without offering it first.
 - Auto mode never covers a merge. Each PR merges only after the user's manual
-  review of its head commit, as in the main skill's approval gates and section 5.
+  review of its head commit, per [`manual-review`](../../manual-review/SKILL.md).
 - Tracker writes still need the user's say-so. One request covering a class of
   writes, such as filing follow-ups as sub-issues, covers that class for the
   rest of the run.

@@ -9,6 +9,9 @@ Open the change request only after the
 [paired review loop](../../docs/agents/session-completion.md#5a-run-the-paired-review-loop)
 reports no unresolved findings, or the user declined the review. The body meets
 [change-request traceability](../../docs/agents/session-completion.md#5-check-change-request-traceability).
+Every change request then waits for the user's
+[manual review](../manual-review/SKILL.md) before it merges; tell the user it
+needs one and link it.
 
 ## Steps
 
@@ -20,8 +23,8 @@ reports no unresolved findings, or the user declined the review. The body meets
    own ignored scratch folder. Fill every required section; delete each optional
    section that does not apply, heading included.
 4. Run `gh pr create --base <base> --head <branch> --title "<title>" --body-file <path>`
-   with the literal path. After later pushes, update the body with
-   `gh pr edit <number> --body-file <path>`.
+   with the literal path. After later pushes, update the body, How to review
+   included, with `gh pr edit <number> --body-file <path>`.
 
 ## Template
 
@@ -60,12 +63,33 @@ Closes #<issue> (or a link to the issue when the project's tracker is not GitHub
 
 <Optional: material omissions, unrelated gate failures, follow-up issues.>
 
-## Notes for reviewers
+## How to review
 
-<Optional: where to start, risky areas, decisions taken.>
+Describes `<head sha>`.
+
+<Required; see How to review below.>
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 ```
+
+## How to review
+
+Required in every change request: what the user needs to finish their
+[manual review](../manual-review/SKILL.md) in a few minutes from the change
+request page alone. Name the head commit it describes, and update both after
+every push. Keep it short and point to Verification, Review, Screenshots and
+In Use rather than repeating them.
+
+- **Where to look:** the app route and click path, the API endpoint with a
+  ready-to-run request, the table or migration with a query to run, or the CLI
+  command. Name the local or preview environment and cite the project's own
+  run instructions (its docs or `.claude/launch.json` entry) and local-testing
+  rules for starting it; never a hosted service unless the project says so.
+- **Steps:** numbered, each with its expected result.
+- **What to try:** edge cases, the likely ways it could break, and what should
+  not have changed.
+- **Gaps:** what agents could not verify, so the user's time goes there;
+  Verification and Review already list what they did.
 
 The optional In Use section is defined under
 [change-request traceability](../../docs/agents/session-completion.md#5-check-change-request-traceability);

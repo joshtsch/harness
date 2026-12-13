@@ -30,7 +30,7 @@ Once your purpose is settled, rename this session `Orchestrator: <purpose>` with
 
 Approval gates: tracker writes (labels, comments, Gherkin, triage), publication,
 migrations and archiving need the user's say-so in chat. Every merge passes the
-[manual review gate](../../docs/agents/session-completion.md#manual-review-gate),
+[`manual-review`](../manual-review/SKILL.md) gate,
 in every mode: the user's chat review of a PR at its head commit is that PR's
 merge approval, and nothing else is. It also covers the hosted migration that
 comes with the merge (section 5). A child's report is a claim:
@@ -120,12 +120,14 @@ or PR.
    directory under your scratchpad, run against the worktree:
    `"runtimeExecutable": "env"`, `"runtimeArgs": ["PORT=<port>", "<DB var>=<scratchpad path>", …, "pnpm", "--dir", "<worktree>", "<dev script>"]`.
 2. Start it with `preview_start`, sanity-check that the changed page loads, then
-   give the user concrete click-through steps for each scenario.
-3. Name the scenarios only automated tests cover.
+   point the user at the PR's
+   [How to review](../create-change-request/SKILL.md#how-to-review) section
+   and the running preview. Have the implementation session fix that section
+   if its steps don't match the preview.
 
 ## 5. Merge
 
-Only under the [manual review gate](../../docs/agents/session-completion.md#manual-review-gate).
+Only under the [`manual-review`](../manual-review/SKILL.md) gate.
 Put a PR on your review list for the user once it has a clean paired review and
 either green required checks or passing documented local gates, naming its head
 commit and any migrations it adds. Where the repository has no required checks
