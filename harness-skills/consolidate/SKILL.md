@@ -56,8 +56,8 @@ For buckets 3 and 4, order PRs so the user reviews each once:
 
 Write `docs/.scratch/consolidate/<project>-<YYYY-MM-DD>.md`:
 
-1. **Focus first**: at most five items across all buckets, ranked by what
-   unblocks the most work, each with the single action it needs.
+1. **Focus first**: the action list, filled in and ordered from
+   [the action list template](action-list-template.md).
 2. **Questions waiting on you**: bucket 2, verbatim question, session link.
 3. **Review queue**: as built above.
 4. **Unfinished work**: bucket 5, enough to resume without the session:
@@ -72,7 +72,8 @@ excerpts. No secrets or raw MCP output; follow
 ## Archive and roll forward
 
 Archive only after the handoff is written and the user approves the list.
-Show the sessions to archive and those kept, then ask once.
+Show the sessions to archive and those kept, then ask once; say that the
+yes also starts the new session that takes over (see Roll forward).
 
 Archive with the same checks as the
 [orchestrator's cleanup](../orchestrator/SKILL.md#5-merge) (step 6: side
@@ -80,6 +81,10 @@ sessions, uncommitted or unpushed worktree work), applied to every in-scope
 session rather than only an orchestrator's children. Also keep any session
 that is working, has an unanswered approval or question card, is pinned
 (unless the user names it), or is an orchestrator with running children.
+Because the new session takes over, also archive sessions kept open only to
+hold context, such as an orchestrator mid-flow with no running children,
+unless they are working or waiting on an approval card; list them in the
+approval question.
 Consolidation removes no worktrees or branches: unfinished ones are in the
 handoff, and merged ones are the orchestrator's cleanup.
 
@@ -90,7 +95,16 @@ archived, what was kept, and the handoff path.
 
 Store the handoff durably with `$save`: the handoff file
 as `--handoff`, questions waiting on the user as open questions in
-`--decisions`. Keep the scratch file as the readable copy. The user then starts
-one session from it (an orchestrator for multi-PR work) instead of reopening
-the old ones; for new work after the queue is clear, that session runs
-[backlog-select](../backlog-select/SKILL.md).
+`--decisions`. Keep the scratch file as the readable copy.
+
+Then start one new session with `start_session`: `initiation` `user_asked`
+(the user's approval of the consolidation covers it), `context` `fresh`, `cwd`
+the harness root per [AGENTS.md](../../AGENTS.md). Its brief is the handoff:
+the file path, its Focus-first list, the review queue and the open questions.
+It tells the session to send the filled action list as its first message and
+to re-send it, updated, whenever an item is done or a new one appears.
+It owns the project from there: an orchestrator via
+[`$orchestrator`](../orchestrator/SKILL.md) when the queue has PRs or ready
+issues; for new work after the queue is clear, it runs
+[backlog-select](../backlog-select/SKILL.md). Report the new session's link
+last.

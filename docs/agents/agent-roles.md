@@ -124,7 +124,8 @@ When the user is falling behind across parallel sessions, asks what needs
 them, or asks to consolidate or start fresh, run
 `pnpm capabilities route claude consolidate` and read its
 [skill](../../harness-skills/consolidate/SKILL.md). It writes one ranked
-handoff of a project's open sessions and archives them on the user's approval.
+handoff of a project's open sessions, archives them on the user's approval,
+and starts one fresh session from the handoff.
 It is Claude Code only for the same reason as the orchestrator.
 
 ## Research destination routing
