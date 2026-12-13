@@ -45,15 +45,18 @@ bucket and say why.
 
 ## Build the review queue
 
-For buckets 3 and 4, read the running review list kept by
-[manual-review](../manual-review/SKILL.md) (open PRs, head commits, review
-states) and order it so the user reviews each PR once:
+For buckets 3 and 4, start from the
+[manual-review](../manual-review/SKILL.md#review-list) review list in the
+newest orchestrator status report or session report that shows it (read with
+`list_events`). When there is none, or a row's head commit no longer matches
+`gh pr view <n> --json headRefOid`, rebuild those rows in that table from `gh`
+and the paired-review state. Order the list so the user reviews each PR once:
 
 - Stacked PRs (one's base is another's head) go together, bottom first.
 - Then by what each unblocks (tracker dependencies, epic order), then age.
-- For each PR: **Review #<n> at <short sha>**, link, one line on what it
-  changes, its review state from that list, paired-review status, CI result,
-  and open review threads.
+- For each PR add one line on what it changes, the CI result and open review
+  threads; the handoff's items follow the
+  [action list template](action-list-template.md).
 
 ## Write the handoff
 
@@ -78,12 +81,12 @@ Archive only after the handoff is written and the user approves the list.
 Show the sessions to archive and those kept, then ask once; say that the
 yes also starts the new session that takes over (see Roll forward).
 
-Archive with the same checks as the
-[orchestrator's cleanup](../orchestrator/SKILL.md#5-merge) (step 6: side
-sessions, uncommitted or unpushed worktree work), applied to every in-scope
-session rather than only an orchestrator's children. Also keep any session
-that is working, has an unanswered approval or question card, is pinned
-(unless the user names it), or is an orchestrator with running children.
+Archive a session whose open work the handoff records (for bucket 5: branch,
+worktree path and next step); its worktree stays. Follow the side-session rule
+of the [orchestrator's cleanup](../orchestrator/SKILL.md#5-merge) (step 6):
+archive a parent only when its side sessions have no work in flight. Keep any
+session that is working, has an unanswered approval or question card, is
+pinned (unless the user names it), or is an orchestrator with running children.
 Because the new session takes over, also archive sessions kept open only to
 hold context, such as an orchestrator mid-flow with no running children,
 unless they are working or waiting on an approval card; list them in the
@@ -96,9 +99,9 @@ archived, what was kept, and the handoff path.
 
 ## Roll forward
 
-Store the handoff durably with `$save`: the handoff file
-as `--handoff`, questions waiting on the user as open questions in
-`--decisions`. Keep the scratch file as the readable copy.
+Store the handoff durably with `$save`: pass the handoff file as
+`--handoff`, and write the questions waiting on the user, marked open, to a
+decisions file passed as `--decisions`. Keep the scratch file as the readable copy.
 
 Then start one new session with `start_session`: `initiation` `user_asked`
 (the user's approval of the consolidation covers it), `context` `fresh`, `cwd`
