@@ -180,7 +180,6 @@ prompt and relay findings manually.
   isolated from it.
 - Re-run a lightweight status check after synchronization.
 
-
 ## 7. Report completion evidence
 
 The final report should state:

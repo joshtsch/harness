@@ -31,8 +31,7 @@ Once your purpose is settled, rename this session `Orchestrator: <purpose>` with
 Approval gates: tracker writes (labels, comments, Gherkin, triage), publication,
 migrations and archiving need the user's say-so in chat. Every merge passes the
 [`manual-review`](../manual-review/SKILL.md) gate,
-in every mode: the user's chat review of a PR at its head commit is that PR's
-merge approval, and nothing else is. It also covers the hosted migration that
+in every mode; the user's review also covers the hosted migration that
 comes with the merge (section 5). A child's report is a claim:
 before telling the user something is done, check it with `git log`, `gh pr view`
 or `gh pr checks`.
@@ -133,9 +132,9 @@ either green required checks or passing documented local gates, naming its head
 commit and any migrations it adds. Where the repository has no required checks
 (advisory CI, see [repository intake](../../docs/agents/repository-intake.md#advisory-and-required-ci)),
 list it once the review is clean and the local gates passed, without waiting
-for the PR's CI runs; step 5 verifies the merge. When the user reviews it in
-chat, check the head is still that commit and merge without asking again; a
-newer head puts it back on the list.
+for the PR's CI runs; step 5 verifies the merge. When the user reviews it,
+record the review per [`manual-review`](../manual-review/SKILL.md#record-the-review),
+then:
 
 1. Read CI only from `gh pr checks`, never from the combined commit `/status`
    (it reads `pending` when a commit has check runs but no statuses) or from

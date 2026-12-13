@@ -10,8 +10,7 @@ Open the change request only after the
 reports no unresolved findings, or the user declined the review. The body meets
 [change-request traceability](../../docs/agents/session-completion.md#5-check-change-request-traceability).
 Every change request then waits for the user's
-[manual review](../manual-review/SKILL.md) before it merges; tell the user it
-needs one and link it.
+[manual review](../manual-review/SKILL.md) before it merges.
 
 ## Steps
 
