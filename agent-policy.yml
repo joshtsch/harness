@@ -34,7 +34,7 @@ skills:
   flaky-tests: { capability: flaky-tests, state: canonical, codex: supported, gemini: supported, claude: supported }
   enforcement-routing: { capability: enforcement-routing, state: canonical, codex: supported, gemini: supported, claude: supported }
   knowledge-routing: { capability: knowledge-routing, state: canonical, codex: supported, gemini: supported, claude: supported }
-  investigate-first: { capability: investigate-first, state: canonical, codex: supported, gemini: supported, claude: supported }
+  diagnosing-bugs: { capability: diagnosis, state: canonical, codex: supported, gemini: supported, claude: supported }
   lean-build: { capability: lean-build, state: canonical, codex: supported, gemini: supported, claude: supported }
   migration: { capability: migration, state: canonical, codex: supported, gemini: supported, claude: supported }
   safe-refactor: { capability: safe-refactor, state: canonical, codex: supported, gemini: supported, claude: supported }
@@ -48,7 +48,7 @@ companions:
   scope-router: [project-discovery]
   harness-memory: [knowledge-routing]
   interview: [scope-router]
-  investigate-first: [cavecrew]
+  diagnosis: [cavecrew]
   lean-build: [cavecrew, caveman-explore, ui-design]
   migration: [cavecrew]
   safe-refactor: [cavecrew]
