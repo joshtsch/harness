@@ -60,10 +60,18 @@ launcher, hook-free operation, and fallback.
 When a task's owning project is unclear, route `project-discovery` and inspect
 `pnpm projects --json` before repository intake. Use
 `pnpm capabilities route codex project-discovery` (or `gemini` or `claude`) for the skill.
-It supplies project evidence for broader scope decisions; `scope-router` may
-compose it as a companion. Discovery recommends ownership without registration
+It also decides where a new capability belongs: an existing or new project, or
+the harness as code, a skill, a plugin, or an automation. Discovery recommends ownership without registration
 or provisioning. Missing project metadata remains uncertainty, not a new-project
 signal.
+
+## Session retrospective routing
+
+To review a finished session, or the agent setup before a new workflow, for
+improvements to skills, instructions, checks, tools, or configuration, run
+`pnpm capabilities route <provider> agent-system-audit`. It is the only routed
+retrospective. The `retro` skill bundled in the `mattpocock-skills` Claude
+plugin covers the same ground and is not routed; do not use it.
 
 ## Backlog selection routing
 
