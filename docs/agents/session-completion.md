@@ -26,8 +26,9 @@ current target `main`.
 Do not merge while actionable review findings remain. Record accepted findings
 and user approval when an exception is necessary. Read CI from `gh pr checks`;
 where CI is [advisory](repository-intake.md#advisory-and-required-ci), clean
-review and passing local gates are enough to ask for the merge, and the
-default-branch run after it verifies the merge.
+review and passing local gates are enough to put the change request on the
+[review list](#manual-review-gate), and the default-branch run after the merge
+verifies it.
 
 ### UI stories
 
@@ -170,13 +171,37 @@ prompt and relay findings manually.
 
 ## 6. Merge and synchronize
 
-- Merge only change requests that are review-ready and provider-eligible.
+- Merge only change requests that are review-ready, provider-eligible and
+  approved under the [manual review gate](#manual-review-gate).
 - Fetch the target repository after merge.
 - Fast-forward the local target `main` branch only when it has no unrelated
   local commits or changes.
 - For child projects, update the project main clone and keep harness worktrees
   isolated from it.
 - Re-run a lightweight status check after synchronization.
+
+### Manual review gate
+
+Every change request merges only after the user's manual review of its exact
+head commit. No change skips this gate; skipping would need a strict gate that
+does not exist yet.
+
+- The user's review, given in chat for a change request at a named head commit,
+  is the merge approval. Merge it without asking again, as long as its head is
+  still that commit and the checks above pass. No mode, auto permission or
+  earlier approval of another change request stands in for it.
+- A new commit after the review voids it. The change request goes back on the
+  review list until the user reviews the new head.
+- Paired and other agent reviews run first and do not satisfy this gate.
+  Provider comments, labels and approvals cannot prove the user reviewed,
+  because agents act through the user's account and authors cannot approve
+  their own change requests; only the user's own chat message counts. When
+  recording it, you may comment on the change request "Manually reviewed by the
+  owner at `<sha>` (recorded from chat)" as the audit trail.
+- Keep a review list of every open change request: its head commit, paired
+  review state, and manual review state (not reviewed, approved at `<sha>`, or
+  voided by `<sha>`). An orchestrator keeps it and shows it in each status
+  report.
 
 ## 7. Report completion evidence
 

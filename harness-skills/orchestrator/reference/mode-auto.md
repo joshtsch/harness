@@ -10,8 +10,8 @@ with these changes:
   of this run: starting the already-filed, unblocked issues the user asked for,
   starting reviewers, relaying, and the cleanup of section 5 step 6 after a
   merge the user approved, done without offering it first.
-- Auto mode never covers a merge. Ask in chat before each one and merge only
-  on a yes for that PR, as in the main skill's approval gates and section 5.
+- Auto mode never covers a merge. Each PR merges only after the user's manual
+  review of its head commit, as in the main skill's approval gates and section 5.
 - Tracker writes still need the user's say-so. One request covering a class of
   writes, such as filing follow-ups as sub-issues, covers that class for the
   rest of the run.
@@ -152,7 +152,7 @@ slice. When no eligible epic work is left:
 
 Then send the final report:
 
-- each PR: link, base, the PR it stacks on, review status and CI state
+- each PR: link, base, the PR it stacks on, head commit, paired and manual review state, and CI state
 - open questions and follow-ups: each one filed or proposed, and what it blocks
 - skipped issues and why
 - blockers, such as a stuck runner, a refused start or a failing check
