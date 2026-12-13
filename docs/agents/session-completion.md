@@ -26,8 +26,9 @@ current target `main`.
 Do not merge while actionable review findings remain. Record accepted findings
 and user approval when an exception is necessary. Read CI from `gh pr checks`;
 where CI is [advisory](repository-intake.md#advisory-and-required-ci), clean
-review and passing local gates are enough to ask for the merge, and the
-default-branch run after it verifies the merge.
+review and passing local gates are enough to put the change request on the
+[review list](../../harness-skills/manual-review/SKILL.md#review-list), and the default-branch run after the merge
+verifies it.
 
 ### UI stories
 
@@ -170,7 +171,8 @@ prompt and relay findings manually.
 
 ## 6. Merge and synchronize
 
-- Merge only change requests that are review-ready and provider-eligible.
+- Merge only change requests that are review-ready, provider-eligible and
+  approved under the [`manual-review`](../../harness-skills/manual-review/SKILL.md) gate.
 - Fetch the target repository after merge.
 - Fast-forward the local target `main` branch only when it has no unrelated
   local commits or changes.
