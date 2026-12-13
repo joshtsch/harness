@@ -84,8 +84,9 @@ scope must remain explicit:
   Keep existing installations intact until each skill is reviewed for ownership
   and migrated deliberately.
 - The current `joshtsch/skills` entry `save` depends on harness workflows;
-  migrate it to `harness-skills/` in a separate inventory change. The former
-  `scope-router` entry is removed: `project-discovery` decides where a task or
+  migrate it to `harness-skills/` in a separate inventory change. `scope-router`
+  is removed from this harness's skill lock (it remains in `joshtsch/skills`):
+  `project-discovery` decides where a task or
   capability belongs, and `knowledge-routing` places durable knowledge.
   `agent-system-audit` and `ui-consistency-audit` are the broadly reusable
   entries in that source set.
