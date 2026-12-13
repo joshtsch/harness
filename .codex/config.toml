@@ -5,6 +5,10 @@ name = "initialize-llm-wiki"
 enabled = false
 
 [[skills.config]]
+name = "consolidate"
+enabled = false
+
+[[skills.config]]
 name = "orchestrator"
 enabled = false
 
