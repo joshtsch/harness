@@ -145,8 +145,9 @@ pnpm capabilities route codex codebase-design
 A survey lists ranked candidates in its vocabulary and implements none of them.
 Settle the selected candidate's open decisions with `interview`, then take it
 through the design and implementation workflow. `improve-codebase-architecture`
-is retired; Claude Code's `mattpocock-skills` plugin still bundles a copy, so
-do not invoke it.
+is no longer locked. Claude Code still lists
+`mattpocock-skills:improve-codebase-architecture` because the plugin bundles it;
+do not use it.
 
 ## Diagnosis routing
 
@@ -155,7 +156,7 @@ unknown causes, intermittent behavior, and performance regressions. Its
 work-shape capability is `diagnosis`. Run its feedback-loop, reproduction,
 hypothesis, and instrumentation phases; run the fix and cleanup phases only
 when the task authorizes implementation, otherwise report the cause and proof.
-`investigate-first` is retired.
+`investigate-first` is no longer locked.
 
 ## Precedence
 
