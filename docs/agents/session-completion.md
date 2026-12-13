@@ -22,7 +22,9 @@ Run the relevant repository gates, including tests, typecheck, build,
 documentation, markdown, sensitive-content, prerequisite, and issue-tracker
 checks where available. Then run the required two-axis
 [`code-review` route](agent-roles.md#review-routing) against the current
-target `main`.
+target `main`. The [paired review session](#5a-run-the-paired-review-loop)
+runs it; the implementation session runs it itself only when the user
+declines the paired review.
 
 Do not merge while actionable review findings remain. Record accepted findings
 and user approval when an exception is necessary. Read CI from `gh pr checks`;
