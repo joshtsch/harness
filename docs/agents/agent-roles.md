@@ -14,10 +14,27 @@ Use one role for each kind of work:
   tests, typecheck, build, and review gates.
 - **`/implement`** manages the development loop from the requested change through
   verification.
-- **`/code-review`** determines whether the branch is ready for review. It runs the
-  two-axis standards/spec review. Once the readiness gates in
-  [contributing](contributing.md) pass, `create-change-request` opens the GitHub
-  change request.
+- **`code-review`** determines whether the branch is ready for review. It runs the
+  two-axis standards/spec review; see [Review routing](#review-routing). Once the
+  readiness gates in [contributing](contributing.md) pass, `create-change-request`
+  opens the GitHub change request.
+
+## Review routing
+
+Each kind of review has one route. Several installed skills match "review this
+PR"; use the route below, not whichever skill a phrase triggers.
+
+| Purpose | Route |
+| --- | --- |
+| Readiness review of a branch: repository standards and the originating issue | `code-review` from `mattpocock/skills`. In Claude Code invoke `mattpocock-skills:code-review`; `/code-review` there is the built-in correctness review. Codex and Gemini have no locked copy, so they review both axes by hand per [architecture](architecture.md). |
+| Pre-change-request loop between an implementation and a review session | [`paired-review`](../../harness-skills/paired-review/SKILL.md). Its review session runs the readiness review above. |
+| Wording of review findings | `caveman-review`, the `paired-review` companion: one line per finding with location, problem and fix. |
+| Whole-repository quality audit | `ponytail-audit` from the Ponytail plugin. |
+
+The built-in Claude Code `/code-review` (correctness bugs only) and
+`ponytail-review` (correctness, safety, load, tests and leanness of a change)
+are not routes for any harness gate. Run them only when the user asks for one
+by name; their findings do not replace the readiness review.
 
 ## UI design routing
 
@@ -32,7 +49,7 @@ pnpm capabilities route gemini surgical-patch ui-design
 ```
 
 Impeccable supplies design direction and quality checks. Ponytail governs code
-generation, while `/implement` and `/code-review` retain the development gates.
+generation, while `/implement` and `code-review` retain the development gates.
 Use Product Design for image exploration and Stitch for design references.
 Honor an explicit user tool choice; ask when the intent remains ambiguous.
 Backend-only work does not use `ui-design`. Paired review of any change that
@@ -130,7 +147,7 @@ repositories. Ambiguous ownership needs a user decision before capture.
 
 These roles complement each other: `/implement` coordinates the loop, Ponytail
 produces code during implementation, Caveman shapes conversational prose, Humanizer
-polishes human-facing prose, and `/code-review` owns the final readiness and
+polishes human-facing prose, and `code-review` owns the final readiness and
 change-request handoff.
 
 ## Codebase architecture review

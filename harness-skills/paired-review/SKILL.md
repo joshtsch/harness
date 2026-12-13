@@ -32,10 +32,10 @@ the pre-PR `code-review` and routing review gates in [contributing](../../docs/a
 
 ## As the review session
 
-1. Review the branch or change request on both [review axes](../../docs/agents/architecture.md):
-   repository standards and the originating issue or specification. Read the linked
-   code, not only the diff. For an unpushed branch, read it from the worktree path
-   with `git diff main...HEAD`. Do not edit the implementation branch.
+1. Review the branch or change request with the two-axis
+   [`code-review` route](../../docs/agents/agent-roles.md#review-routing) against
+   `main`. Read the linked code, not only the diff. For an unpushed branch, run it
+   in the worktree path. Do not edit the implementation branch.
    When the change adds or changes a UI element, also run the Impeccable
    critique per [UI critique](../../docs/agents/session-completion.md#ui-critique)
    and report its design findings with the code findings. In a project with
@@ -44,8 +44,8 @@ the pre-PR `code-review` and routing review gates in [contributing](../../docs/a
    [UI stories](../../docs/agents/session-completion.md#ui-stories), and report
    what you looked at.
 2. Send findings to the originating implementation session without asking the
-   user; in Claude Code, use `SendMessage` to the session that started you. Each
-   finding names a location, the problem, and the expected fix. Treat
+   user; in Claude Code, use `SendMessage` to the session that started you. Write
+   each finding in the `caveman-review` format, its companion route. Treat
    findings the implementation session accepted with reasons as resolved.
 3. On each re-review request, review the new head and send only unresolved
    findings, or state that none remain.
@@ -62,7 +62,7 @@ Run $paired-review as the review session.
 Branch: <branch name> at <worktree path> (review with `git diff main...HEAD`)
 Change request: <link, or "not opened yet">
 Originating issue: <link>
-Standards: repository standards (docs/agents/architecture.md) and the issue's acceptance criteria.
+Review with: the two-axis code-review route (docs/agents/agent-roles.md#review-routing); findings in caveman-review format.
 UI change: <"yes — run the Impeccable critique, review changed stories in Storybook if the project has it, and report both", or "no">
 Send findings to: <"the session that started you", a local_… session id, or "relay to the user">
 ```

@@ -50,5 +50,6 @@ companions:
   investigate-first: [cavecrew]
   lean-build: [cavecrew, caveman-explore, ui-design]
   migration: [cavecrew]
+  paired-review: [caveman-review]
   safe-refactor: [cavecrew]
   surgical-patch: [cavecrew, ui-design]

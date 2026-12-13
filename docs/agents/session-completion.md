@@ -20,8 +20,9 @@ Use this workflow before reporting a harness or project session complete.
 
 Run the relevant repository gates, including tests, typecheck, build,
 documentation, markdown, sensitive-content, prerequisite, and issue-tracker
-checks where available. Then run the required two-axis review against the
-current target `main`.
+checks where available. Then run the required two-axis
+[`code-review` route](agent-roles.md#review-routing) against the current
+target `main`.
 
 Do not merge while actionable review findings remain. Record accepted findings
 and user approval when an exception is necessary. Read CI from `gh pr checks`;

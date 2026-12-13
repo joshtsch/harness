@@ -126,7 +126,8 @@ scope must remain explicit:
   removes links to harness skills deleted from `harness-skills/`, and verifies every skill in the combined capability inventory is installed at
   `.agents/skills/<name>/SKILL.md`.
 - Ponytail, Vercel, and Cloudflare are approved harness-level plugins and are
-  listed in `.codex/plugins.yml`. Vercel provides shared deployment, Next.js, and
+  listed in `.codex/plugins.yml`. Ponytail's review skills follow
+  [Review routing](agent-roles.md#review-routing). Vercel provides shared deployment, Next.js, and
   Vercel workflow guidance; use its connected account only when the user places
   a Vercel project in scope. Cloudflare bundles platform skills and the remote
   Cloudflare MCP server. Installing it grants no DNS or infrastructure write

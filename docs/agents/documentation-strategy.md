@@ -84,7 +84,7 @@ without widening any source's grants or authorizing writes between them.
 legacy root wiki paths. Retained in-harness wiki pages must declare their historical
 status and point to registered-vault discovery. Their local links and reachability
 remain checked; public CI does not require a private vault checkout.
-`/code-review` checks new decision-bearing files against this
+The [`code-review` route](agent-roles.md#review-routing) checks new decision-bearing files against this
 strategy and reports misplaced, duplicated, or missing documentation.
 
 When a hook, CLI check, or CI job enforces a rule, keep one line stating the
