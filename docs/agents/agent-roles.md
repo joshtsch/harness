@@ -56,7 +56,17 @@ Impeccable supplies design direction and quality checks. Ponytail governs code
 generation, while `/implement` and `/code-review` retain the development gates.
 Use Product Design for image exploration and Stitch for design references.
 Honor an explicit user tool choice; ask when the intent remains ambiguous.
-Backend-only work does not use `ui-design`. Paired review of any change that
+Backend-only work does not use `ui-design`.
+
+`ui-consistency-audit` overlaps Impeccable's audit but has a different output
+and method. It changes nothing: it measures a frontend codebase against that
+project's own tokens, shared components, and design docs, and reports each
+inconsistency with optional draft tracker issues. Route it with
+`pnpm capabilities route <provider> ui-consistency-audit` when the user wants a
+list of drift to triage. Use `ui-design` to judge or improve the interface
+itself.
+
+Paired review of any change that
 adds or changes a UI element includes an Impeccable critique; see
 [UI critique](session-completion.md#ui-critique).
 
@@ -226,7 +236,9 @@ Use one primary route for each task. For work-shape requests, run
 `pnpm capabilities list`, then run `pnpm capabilities route <provider>
 <capability>`. Add declared companions to the same route call. Route session modes
 with `pnpm capabilities mode <provider> <mode>`. Ask the user when routing reports
-overlapping or unmatched intent; unsupported routes fail closed.
+overlapping or unmatched intent; unsupported routes fail closed. Skills that
+overlap in purpose each keep a route only under the
+[overlapping skills](skills-and-plugins.md#overlapping-skills) rule.
 
 Bug-fix selection requires a requested repair action (`fix`, `patch`, `repair`,
 or `resolve`) at the start of the request, after optional polite wording, plus a
