@@ -115,7 +115,7 @@ describe("capability policy", () => {
       "do not fix the bug", "there is a bug in login",
     ]) expect(() => decideCapability(configured, task), task).toThrow("no match");
     for (const [task, expected] of [
-      ["diagnose an intermittent bug", "investigate-first"],
+      ["diagnose an intermittent bug", "diagnosis"], ["debug the slow import", "diagnosis"],
       ["build a new feature", "lean-build"], ["migrate the schema", "migration"],
       ["refactor the parser", "safe-refactor"], ["verify the bug fix", "verify-and-stop"],
     ]) expect(decideCapability(configured, task!), task).toBe(expected);

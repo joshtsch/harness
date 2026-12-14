@@ -29,12 +29,10 @@ Once your purpose is settled, rename this session `Orchestrator: <purpose>` with
 `set_session_title`, so it stands out from the sessions it starts.
 
 Approval gates: tracker writes (labels, comments, Gherkin, triage), publication,
-migrations, merges and archiving need the user's say-so in chat. Every merge
-needs its own yes in chat for that PR, in every mode: auto mode,
-`/orchestrator auto`, Claude Code's auto permission mode and an earlier merge
-approval never cover one. That yes also covers the hosted migration that comes
-with the merge (section 5). "Merge when review is clean" approves that one PR
-once its review is clean, not later PRs. A child's report is a claim:
+migrations and archiving need the user's say-so in chat. Every merge passes the
+[`manual-review`](../manual-review/SKILL.md) gate,
+in every mode; the user's review also covers the hosted migration that
+comes with the merge (section 5). A child's report is a claim:
 before telling the user something is done, check it with `git log`, `gh pr view`
 or `gh pr checks`.
 
@@ -47,7 +45,7 @@ The mode names how much of the loop the user steps into.
 - **Auto:** the user hands over a whole epic. You run its slices in parallel,
   stack dependent slices, file open questions as backlog items instead of
   guessing, and keep going until every PR is ready for the user's review.
-  It never covers a merge: ask before each one.
+  It never covers a merge: each PR still waits for the user's manual review.
 
 Choose auto when the user asks for auto mode for this orchestrator run, or asks
 you to work through an epic without them; otherwise attended. Claude Code's
@@ -121,18 +119,22 @@ or PR.
    directory under your scratchpad, run against the worktree:
    `"runtimeExecutable": "env"`, `"runtimeArgs": ["PORT=<port>", "<DB var>=<scratchpad path>", …, "pnpm", "--dir", "<worktree>", "<dev script>"]`.
 2. Start it with `preview_start`, sanity-check that the changed page loads, then
-   give the user concrete click-through steps for each scenario.
-3. Name the scenarios only automated tests cover.
+   point the user at the PR's
+   [How to review](../create-change-request/SKILL.md#how-to-review) section
+   and the running preview. Have the implementation session fix that section
+   if its steps don't match the preview.
 
 ## 5. Merge
 
-Only on the user's yes in chat for this PR. Ask for it once the PR has a clean
-review and either green required checks or passing documented local gates,
-naming the PR and any migrations it adds; never infer it from auto mode or from
-a yes to another PR. Where the repository has no required checks (advisory CI,
-see [repository intake](../../docs/agents/repository-intake.md#advisory-and-required-ci)),
-ask once the review is clean and the local gates passed, without waiting for the
-PR's CI runs; step 5 verifies the merge.
+Only under the [`manual-review`](../manual-review/SKILL.md) gate.
+Put a PR on your review list for the user once it has a clean paired review and
+either green required checks or passing documented local gates, naming its head
+commit and any migrations it adds. Where the repository has no required checks
+(advisory CI, see [repository intake](../../docs/agents/repository-intake.md#advisory-and-required-ci)),
+list it once the review is clean and the local gates passed, without waiting
+for the PR's CI runs; step 5 verifies the merge. When the user reviews it,
+record the review per [`manual-review`](../manual-review/SKILL.md#record-the-review),
+then:
 
 1. Read CI only from `gh pr checks`, never from the combined commit `/status`
    (it reads `pending` when a commit has check runs but no statuses) or from
@@ -188,7 +190,8 @@ PR's CI runs; step 5 verifies the merge.
 7. Once cleanup is done, report to the user without being asked: first what
    was cleaned up and what is left and why, then the state of every session
    you manage (as scoped in step 6),
-   its open PR and CI, and anything waiting on the user; then whether there is
+   its open PR and CI, the review list (each open PR's head commit, paired
+   review and manual review state), and anything waiting on the user; then whether there is
    capacity and unblocked work, naming the next
    [backlog-select](../backlog-select/SKILL.md) candidate.
 
