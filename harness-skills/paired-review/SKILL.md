@@ -8,7 +8,7 @@ description: Run the paired review loop between an implementation session and a 
 This skill executes [the paired review loop](../../docs/agents/session-completion.md#5a-run-the-paired-review-loop),
 which defines the rules. An implementation session and a review session are
 defined in [Agent Context](../../CONTEXT.md#agent-context). Its review session
-runs the pre-PR `code-review` gate; it does not replace the routing review gates
+runs the pre-PR readiness review gate; it does not replace the routing review gates
 in [contributing](../../docs/agents/contributing.md).
 
 ## As the implementation session
@@ -19,7 +19,7 @@ in [contributing](../../docs/agents/contributing.md).
    In Claude Code, propose it with `start_session` (`initiation: "own_initiative"`,
    `context: "fresh"`) using the review prompt below; it starts only when the user
    accepts. Other providers: ask in chat and start it only on the user's yes.
-2. If the user declines, run the `code-review` route yourself; the routing review gates still apply. Open the
+2. If the user declines, run the readiness review yourself; the routing review gates still apply. Open the
    change request and note the declined review in it and in the completion report.
 3. When findings arrive, fix or explicitly accept each one. After each fix commit,
    send the same review session a re-review request that lists accepted findings
@@ -33,10 +33,12 @@ in [contributing](../../docs/agents/contributing.md).
 
 ## As the review session
 
-1. Review the branch or change request with the two-axis
-   [`code-review` route](../../docs/agents/agent-roles.md#review-routing) against
-   `main`. Read the linked code, not only the diff. For an unpushed branch, run it
-   in the worktree path. Do not edit the implementation branch.
+1. Run the readiness review per
+   [Review routing](../../docs/agents/agent-roles.md#review-routing) on the branch
+   or change request: the built-in `/code-review` in Claude Code, then a check
+   against the originating issue's acceptance criteria. Read the linked code, not
+   only the diff. For an unpushed branch, run it in the worktree path. Do not edit
+   the implementation branch.
    When the change adds or changes a UI element, also run the Impeccable
    critique per [UI critique](../../docs/agents/session-completion.md#ui-critique)
    and report its design findings with the code findings. In a project with
@@ -63,7 +65,7 @@ Run $paired-review as the review session.
 Branch: <branch name> at <worktree path> (review with `git diff main...HEAD`)
 Change request: <link, or "not opened yet">
 Originating issue: <link>
-Review with: the two-axis code-review route (docs/agents/agent-roles.md#review-routing); findings in caveman-review format.
+Review with: the readiness review route (docs/agents/agent-roles.md#review-routing); findings in caveman-review format.
 UI change: <"yes — run the Impeccable critique, review changed stories in Storybook if the project has it, and report both", or "no">
 Send findings to: <"the session that started you", a local_… session id, or "relay to the user">
 ```
