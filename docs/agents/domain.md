@@ -11,11 +11,11 @@ Use the vocabulary defined in `CONTEXT.md`. If a new domain concept is introduce
 
 ## Legacy CONTEXT.md
 
-Every upstream skill that names `GLOSSARY.md` or `GLOSSARY-MAP.md` (for example `domain-modeling`, `improve-codebase-architecture` and `codebase-design`) follows this rule. `GLOSSARY.md` and `GLOSSARY-MAP.md` in the upstream GLOSSARY-FORMAT are the current pattern. A repository that has `CONTEXT.md` or `CONTEXT-MAP.md` and no `GLOSSARY.md` uses the legacy pattern.
+Every upstream skill that names `GLOSSARY.md` or `GLOSSARY-MAP.md` (for example `domain-modeling`, `improve-codebase-architecture` and `codebase-design`) follows the rules in this section. `GLOSSARY.md` and `GLOSSARY-MAP.md` in the upstream GLOSSARY-FORMAT are the current pattern. A repository that has `CONTEXT.md` or `CONTEXT-MAP.md` and no `GLOSSARY.md` uses the legacy pattern.
 
 ### Offer to convert
 
-The first time in a session that such a skill reads or writes a legacy repository's glossary, offer the user one conversion to the current pattern, and wait for the answer before writing a term. Ask once per repository per session; whatever the answer, do not raise it again in that session.
+Before such a skill first writes a term to a legacy repository's glossary in a session, offer the user one conversion to the current pattern, and wait for the answer. Reading the legacy file as the glossary needs no offer. Ask once per repository per session; whatever the answer, do not raise it again in that session.
 
 If the user accepts, convert in its own commit, before recording the first term, on the feature branch and under the contribution rules the repository already uses:
 
