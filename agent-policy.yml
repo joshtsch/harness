@@ -4,7 +4,7 @@ skills:
   backlog-select: { capability: backlog-select, state: canonical, codex: supported, gemini: supported, claude: supported }
   agent-system-audit: { capability: agent-system-audit, state: canonical, codex: supported, gemini: supported, claude: supported }
   codebase-design: { capability: codebase-design, state: canonical, codex: supported, gemini: supported, claude: supported }
-  improve-codebase-architecture: { capability: codebase-architecture, state: canonical, requires: [codebase-design], codex: supported, gemini: supported, claude: supported }
+  improve-codebase-architecture: { capability: codebase-architecture, state: canonical, requires: [codebase-design, grilling, domain-modeling], codex: supported, gemini: supported, claude: supported }
   cavecrew: { capability: cavecrew, state: canonical, codex: degraded, gemini: unavailable, claude: supported }
   caveman: { capability: caveman, state: canonical, codex: supported, gemini: supported, claude: supported }
   caveman-commit: { capability: caveman-commit, state: canonical, codex: supported, gemini: supported, claude: supported }
@@ -19,21 +19,20 @@ skills:
   caveman-review: { capability: caveman-review, state: canonical, codex: supported, gemini: supported, claude: supported }
   caveman-setup: { capability: caveman-setup, state: canonical, codex: supported, gemini: degraded, claude: supported }
   caveman-stats: { capability: caveman-stats, state: canonical, codex: supported, gemini: degraded, claude: supported }
-  orchestrator: { capability: orchestrator, state: canonical, requires: [paired-review, backlog-select, create-change-request], codex: unavailable, gemini: unavailable, claude: supported }
+  orchestrator: { capability: orchestrator, state: canonical, requires: [paired-review, backlog-select, create-change-request, manual-review], codex: unavailable, gemini: unavailable, claude: supported }
   create-change-request: { capability: create-change-request, state: canonical, codex: supported, gemini: supported, claude: supported }
+  manual-review: { capability: manual-review, state: canonical, codex: supported, gemini: supported, claude: supported }
   paired-review: { capability: paired-review, state: canonical, codex: degraded, gemini: degraded, claude: supported }
   domain-modeling: { capability: domain-modeling, state: canonical, codex: supported, gemini: supported, claude: supported }
-  grill-with-docs: { capability: interview, state: available, requires: [grilling, domain-modeling], codex: supported, gemini: degraded, claude: supported }
   interview: { capability: interview, state: canonical, requires: [domain-modeling], codex: supported, gemini: supported, claude: supported }
   grilling: { capability: interview, state: available, codex: supported, gemini: supported, claude: supported }
   impeccable: { capability: ui-design, state: canonical, codex: supported, gemini: supported, claude: supported }
   ui-consistency-audit: { capability: ui-consistency-audit, state: canonical, codex: supported, gemini: supported, claude: supported }
   harness-memory: { capability: harness-memory, state: canonical, requires: [knowledge-routing], codex: supported, gemini: supported, claude: supported }
-  initialize-llm-wiki: { capability: harness-memory, state: retired, codex: unavailable, gemini: unavailable, claude: unavailable }
   flaky-tests: { capability: flaky-tests, state: canonical, codex: supported, gemini: supported, claude: supported }
   enforcement-routing: { capability: enforcement-routing, state: canonical, codex: supported, gemini: supported, claude: supported }
   knowledge-routing: { capability: knowledge-routing, state: canonical, codex: supported, gemini: supported, claude: supported }
-  investigate-first: { capability: investigate-first, state: canonical, codex: supported, gemini: supported, claude: supported }
+  diagnosing-bugs: { capability: diagnosis, state: canonical, codex: supported, gemini: supported, claude: supported }
   lean-build: { capability: lean-build, state: canonical, codex: supported, gemini: supported, claude: supported }
   migration: { capability: migration, state: canonical, codex: supported, gemini: supported, claude: supported }
   safe-refactor: { capability: safe-refactor, state: canonical, codex: supported, gemini: supported, claude: supported }
@@ -47,7 +46,7 @@ companions:
   scope-router: [project-discovery]
   harness-memory: [knowledge-routing]
   interview: [scope-router]
-  investigate-first: [cavecrew]
+  diagnosis: [cavecrew]
   lean-build: [cavecrew, caveman-explore, ui-design]
   migration: [cavecrew]
   paired-review: [caveman-review]
