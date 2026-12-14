@@ -26,7 +26,7 @@ PR"; use the route below, not whichever skill a phrase triggers.
 
 | Purpose | Route |
 | --- | --- |
-| Readiness review of a branch: correctness, repository standards and the originating issue | Claude Code's built-in `/code-review high <branch or PR>`, which reports correctness bugs and broken `CLAUDE.md` rules (and so `AGENTS.md`, which it imports). The reviewer then checks the diff against the originating issue's acceptance criteria by hand. Codex and Gemini have no built-in equivalent, so they review all three by hand per [architecture](architecture.md). |
+| Readiness review of a branch: correctness, repository standards and the originating issue | Claude Code's built-in `/code-review high <branch or PR>`, which reports correctness bugs and broken `CLAUDE.md` rules. `CLAUDE.md` imports `AGENTS.md`, but most standards live in the `docs/agents/` pages it links, which the built-in review does not read. So the reviewer then checks the diff by hand against the linked guidance for each changed area, and against the originating issue's acceptance criteria. Codex and Gemini have no built-in equivalent, so they also review correctness by hand: wrong results, crashes, missed edge cases, and callers the change breaks. |
 | Pre-change-request loop between an implementation and a review session | [`paired-review`](../../harness-skills/paired-review/SKILL.md). Its review session runs the readiness review above. |
 | Wording of review findings | `caveman-review`, the `paired-review` companion: one line per finding with location, problem and fix. |
 | Whole-repository quality audit | `ponytail-audit` from the Ponytail plugin. |
@@ -34,9 +34,9 @@ PR"; use the route below, not whichever skill a phrase triggers.
 
 `mattpocock-skills:code-review` (parallel Standards and Spec subagents) and
 `ponytail-review` (correctness, safety, load, tests and leanness of a change)
-are not routes for any harness gate. Both overlap the built-in review: its
-`CLAUDE.md` check covers Standards, and the issue check above covers Spec, so
-running either one would review the same diff twice. Plugin skills cannot be
+are not routes for any harness gate. Both overlap the readiness review: the
+built-in review and the guidance check cover Standards, and the issue check
+covers Spec, so running either one would review the same diff twice. Plugin skills cannot be
 retired one at a time, so they stay installed. Run them only when the user
 asks for one by name; their findings do not replace the readiness review.
 

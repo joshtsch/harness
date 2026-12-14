@@ -146,8 +146,9 @@ The review runs before the change request opens:
    feature branch, and then offers the user a paired review session against the
    local branch. It starts the session only on the user's yes. If the user
    declines, the implementation session runs the
-   [section 3](#3-verify-and-review) review gate itself, the change request may open, and both the change request and the
-   completion report note that the paired review was declined.
+   [section 3](#3-verify-and-review) review gate itself, the change request
+   may open, and both the change request and the completion report note that
+   the paired review was declined.
 2. The review session runs the readiness review per
    [Review routing](agent-roles.md#review-routing), which also satisfies the
    [section 3](#3-verify-and-review) review gate. It adds the
