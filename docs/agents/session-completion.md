@@ -20,8 +20,11 @@ Use this workflow before reporting a harness or project session complete.
 
 Run the relevant repository gates, including tests, typecheck, build,
 documentation, markdown, sensitive-content, prerequisite, and issue-tracker
-checks where available. Then run the required two-axis review against the
-current target `main`.
+checks where available. Then run the required
+[readiness review](agent-roles.md#review-routing) against the current target
+`main`. The [paired review session](#5a-run-the-paired-review-loop)
+runs it; the implementation session runs it itself only when the user
+declines the paired review.
 
 Do not merge while actionable review findings remain. Record accepted findings
 and user approval when an exception is necessary. Read CI from `gh pr checks`;
@@ -142,17 +145,17 @@ The review runs before the change request opens:
 1. The implementation session runs the change locally, commits it on the
    feature branch, and then offers the user a paired review session against the
    local branch. It starts the session only on the user's yes. If the user
-   declines, the review gate in [section 3](#3-verify-and-review) still
-   applies, the change request may open, and both the change request and the
-   completion report note that the paired review was declined.
-2. The review session reviews the branch on both
-   [review axes](architecture.md): repository standards and the originating
-   issue or specification, including the [UI stories](#ui-stories) check with
-   its Storybook review and, for UI changes, the [UI critique](#ui-critique).
-   An unpushed branch is reviewed from its worktree path with
-   `git diff main...HEAD`. It sends its findings to the originating
-   implementation session without asking the user, and states when none
-   remain.
+   declines, the implementation session runs the
+   [section 3](#3-verify-and-review) review gate itself, the change request
+   may open, and both the change request and the completion report note that
+   the paired review was declined.
+2. The review session runs the readiness review per
+   [Review routing](agent-roles.md#review-routing), which also satisfies the
+   [section 3](#3-verify-and-review) review gate. It adds the
+   [UI stories](#ui-stories) check with its Storybook review and, for UI
+   changes, the [UI critique](#ui-critique). It sends its findings in
+   `caveman-review` format to the originating implementation session without
+   asking the user, and states when none remain.
 3. The implementation session fixes or explicitly accepts each finding. After
    each fix commit, it requests another review from the same review session and
    sends the accepted findings with its reasons, so the review session treats

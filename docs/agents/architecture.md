@@ -10,4 +10,4 @@ in default clones; unsafe checkouts are preserved and preparation stops.
 
 The harness repository itself is outside the child-project lifecycle. Harness changes use ordinary feature branches and GitHub change requests; the harness CLI manages only configured child projects. Create a feature branch before changing harness files; never develop directly on the default branch.
 
-Every harness change must pass tests, typechecking, build verification, and a two-axis code review against `main` before its merge request is opened. The review checks both repository standards and the originating issue or specification.
+Every harness change must pass tests, typechecking, build verification, and a [readiness review](agent-roles.md#review-routing) against `main` before its merge request is opened. The review checks correctness, repository standards, and the originating issue or specification.
