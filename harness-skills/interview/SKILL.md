@@ -1,6 +1,6 @@
 ---
 name: interview
-description: Interview the user one question at a time, tracking the decision tree in a scratch file and recording domain docs as terms settle. Use when the user asks to be grilled, interviewed, or interrogated; when triaging an underspecified issue or request; or when work needs two or more linked decisions only the user can make. For one clarifying question, just ask it.
+description: Interview the user one question at a time, tracking the decision tree in a scratch file and recording domain docs as terms settle. Use when the user asks to be grilled, interviewed, or interrogated, or to stress-test a plan; when triaging an underspecified issue or request; or when work needs two or more linked decisions only the user can make. For one clarifying question, just ask it.
 ---
 
 # Interview the user
