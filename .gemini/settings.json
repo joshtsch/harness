@@ -3,6 +3,6 @@
     "fileName": ["AGENTS.md"]
   },
   "skills": {
-    "disabled": ["cavecrew", "caveman-explore", "grill-with-docs", "grilling", "initialize-llm-wiki", "investigate-first", "orchestrator"]
+    "disabled": ["cavecrew", "caveman-explore", "consolidate", "grill-with-docs", "grilling", "initialize-llm-wiki", "investigate-first", "orchestrator"]
   }
 }

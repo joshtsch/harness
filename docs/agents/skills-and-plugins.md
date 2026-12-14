@@ -57,8 +57,9 @@ scope must remain explicit:
   initialization links them into `.agents/skills/` and checks them alongside the
   external skill inventory. Add each skill to `capabilities.yml` and
   `agent-policy.yml`; do not add it to `skills-lock.json`.
-- `orchestrator` is Claude Code only. `.codex/config.toml` disables it with a
-  name-based `[[skills.config]]` entry, and `.gemini/settings.json` excludes it.
+- `orchestrator` and `consolidate` are Claude Code only. `.codex/config.toml`
+  disables each with a name-based `[[skills.config]]` entry, and
+  `.gemini/settings.json` excludes them.
 - `grill-with-docs` and `initialize-llm-wiki` are removed from the lock and
   policy. Initialization never deletes installed copies, so
   `.codex/config.toml` and `.gemini/settings.json` keep excluding them; delete
