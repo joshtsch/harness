@@ -88,8 +88,10 @@ Run `pnpm capabilities route <provider> interview` and read its
 interviewed, or interrogated; when triaging an underspecified issue or request;
 or when work depends on two or more linked decisions only the user can make.
 When only one question is open, ask it directly. Look up facts rather than
-asking for them. `interview` is the canonical design interview; upstream
-`grilling` and `grill-with-docs` stay installed but no longer route.
+asking for them. `interview` is the only interview route. Upstream `grilling`
+stays installed only because `improve-codebase-architecture` calls it; never run
+it directly, including the `mattpocock-skills:grilling` copy that Claude Code
+lists from the plugin. Use `interview` instead.
 
 ## Paired review routing
 
@@ -152,17 +154,34 @@ change-request handoff.
 
 ## Codebase architecture review
 
-For a read-only survey of architectural deepening opportunities, route the
-`codebase-architecture` capability before invoking its canonical skill:
+Two skills share the deep-module vocabulary; each has one route.
+
+- `codebase-design` designs or deepens one module's interface: where a seam
+  goes, what to hide, and how to compare interface alternatives. Use it when the
+  agent is doing the design work, and as the working vocabulary other skills
+  require.
+- `improve-codebase-architecture` surveys a whole codebase for deepening
+  opportunities and writes a human-readable HTML report of ranked candidates
+  for the user. Use it when the user wants to read and choose among
+  opportunities. It requires `codebase-design`, `grilling` and `domain-modeling`.
 
 ```sh
+pnpm capabilities route codex codebase-design
 pnpm capabilities route codex codebase-architecture
 ```
 
-The review produces an HTML report and candidate list. It does not implement a
-candidate. Its required `codebase-design` skill supplies the shared architecture
-vocabulary and design method. Take a selected opportunity through the design and
+A survey implements no candidate. Settle the selected candidate's open
+decisions with `interview`, then take it through `codebase-design` and the
 implementation workflow.
+
+## Diagnosis routing
+
+`diagnosing-bugs` is the one route for diagnosing a failure before editing:
+unknown causes, intermittent behavior, and performance regressions. Its
+work-shape capability is `diagnosis`. Run its feedback-loop, reproduction,
+hypothesis, and instrumentation phases; run the fix and cleanup phases only
+when the task authorizes implementation, otherwise report the cause and proof.
+`investigate-first` is no longer locked.
 
 ## Precedence
 
