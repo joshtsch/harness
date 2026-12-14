@@ -20,6 +20,10 @@ enabled = false
 name = "orchestrator"
 enabled = false
 
+[[skills.config]]
+name = "scope-router"
+enabled = false
+
 [mcp_servers.attio]
 url = "https://mcp.attio.com/mcp"
 

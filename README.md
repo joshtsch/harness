@@ -40,7 +40,7 @@ The policy lives in `capabilities.yml` and
 `agent-policy.yml`; it records one canonical project skill per capability and
 explicit Codex and Gemini support. Inspect a route with
 `pnpm capabilities route codex lean-build` or
-`pnpm capabilities route gemini scope-router`. Run `pnpm capabilities check`
+`pnpm capabilities route gemini project-discovery`. Run `pnpm capabilities check`
 after changing the skill lock or policy. Add `--json` to a route command for a
 redacted selection output. After using a capability, record its usage without
 prompts or transcripts with `pnpm capabilities record codex lean-build`.

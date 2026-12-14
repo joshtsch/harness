@@ -127,12 +127,6 @@
       "skillPath": "skills/safe-refactor/SKILL.md",
       "computedHash": "9df34a21a7a2c18ce13dbbe4a3f66b4e91df9e4bc33c1c9da8a80261583367ec"
     },
-    "scope-router": {
-      "source": "joshtsch/skills",
-      "sourceType": "github",
-      "skillPath": ".agents/skills/scope-router/SKILL.md",
-      "computedHash": "dd2c2155947dc1504f8f047ce7221e4e863bf6479b562df68c7cc28ed65cca29"
-    },
     "save": {
       "source": "joshtsch/skills",
       "sourceUrl": "https://github.com/joshtsch/skills.git",
