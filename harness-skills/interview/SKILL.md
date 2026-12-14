@@ -5,7 +5,7 @@ description: Interview the user one question at a time, tracking the decision tr
 
 # Interview the user
 
-Load the `domain-modeling` skill first and follow it for the whole session: it owns the glossary and ADRs.
+Load the `domain-modeling` skill first and follow it for the whole session: it owns the glossary and ADRs. If the repository has `CONTEXT.md` (or `CONTEXT-MAP.md`) and no `GLOSSARY.md`, that file is the glossary (or map): update it in place in its existing layout, and never create `GLOSSARY.md`.
 
 Interview the user until you reach a shared understanding. Map this as a **decision tree**: every decision branches into the decisions that hang off it. If mapping shows only one open decision, ask it directly and skip the tree file.
 

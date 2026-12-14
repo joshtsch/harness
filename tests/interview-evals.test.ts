@@ -34,6 +34,7 @@ describe("interview behavioral evaluation", () => {
   it("passes one-question responses with a tracked tree", async () => {
     const root = await fixture();
     await pass(root);
+    await writeFile(join(root, "runs", "multi-decision", "workspace/CONTEXT.md"), "# Ledger\n");
     const results = await checkInterviewEvaluation(root);
     expect(results.cases.filter((item) => !item.automatedPass)).toEqual([]);
     expect(results.requiresSemanticReview).toBe(true);
