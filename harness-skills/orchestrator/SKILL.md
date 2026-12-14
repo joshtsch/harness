@@ -85,8 +85,9 @@ Stop and ask me on any decision the issue leaves unsettled; record settled decis
 Commit, then send the ready-for-review message to the reviewer whose id I send you, and tell me. Do not propose a review session yourself. Open the PR only after a clean review, with $create-change-request (before/after screenshots for UI changes). Never merge.
 ```
 
-4. In the same message, start its review session (section 2), then send the
-   implementation session the reviewer's id.
+4. In the same turn, once the implementer's start returns its `local_…` id,
+   start its review session (section 2), then send the implementation session
+   the reviewer's id.
 
 Start an issue's pair only on a turn the user began, such as the one where
 they pick the slice or approve a merge: the app refuses `start_session` on a
@@ -96,7 +97,7 @@ the user's next turn, never on the turn a session's report woke you.
 
 ## 2. Review
 
-The reviewer starts with its implementer (section 1 step 4), so the user never
+The reviewer starts in the same turn as its implementer (section 1 step 4), so the user never
 has to start it.
 
 1. Start a separate review session in the harness root against the same
@@ -113,7 +114,8 @@ has to start it.
    sends the ready message and re-review requests there.
 3. When the implementation session reports a commit, check it with `git log`.
    If the reviewer was not started (a refused start), propose it as an
-   `own_initiative` card with the same brief, tell the user in one line, and do
+   `own_initiative` card with the same brief minus the wait line, naming the
+   reported commit as ready for review; tell the user in one line, and do
    step 2 once it starts.
 
 A subagent review does not satisfy paired-review.
