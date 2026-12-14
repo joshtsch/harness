@@ -79,6 +79,9 @@ scope must remain explicit:
   is removed from this harness's skill lock (it remains in `joshtsch/skills`):
   `project-discovery` decides where a task or
   capability belongs, and `knowledge-routing` places durable knowledge.
+  Initialization never deletes installed copies, so `.codex/config.toml` and
+  `.gemini/settings.json` keep excluding it; delete `.agents/skills/scope-router/`
+  and the `.claude/skills/scope-router` link in an existing checkout.
   `agent-system-audit` and `ui-consistency-audit` are the broadly reusable
   entries in that source set.
 - `mattpocock/skills` is an approved external skill source, not a native Codex
