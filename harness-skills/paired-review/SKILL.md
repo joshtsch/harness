@@ -19,6 +19,9 @@ in [contributing](../../docs/agents/contributing.md).
    In Claude Code, propose it with `start_session` (`initiation: "own_initiative"`,
    `context: "fresh"`) using the review prompt below; it starts only when the user
    accepts. Other providers: ask in chat and start it only on the user's yes.
+   If you already have a review session's id, such as one an orchestrator
+   started with you, skip the offer and send that session the ready-for-review
+   message with `SendMessage`.
 2. If the user declines, run the readiness review yourself; the routing review gates still apply. Open the
    change request and note the declined review in it and in the completion report.
 3. When findings arrive, fix or explicitly accept each one. After each fix commit,
