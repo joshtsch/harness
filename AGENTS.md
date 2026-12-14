@@ -1,6 +1,6 @@
 # Agent Instructions
 
-This harness improves its own workflows and coordinates work across independent Git repositories. It owns orchestration, not project code. Start at the harness root. Domain vocabulary lives in [CONTEXT.md](CONTEXT.md).
+This harness improves its own workflows and coordinates work across independent Git repositories. It owns orchestration, not project code. Start at the harness root. Domain vocabulary lives in [CONTEXT.md](CONTEXT.md), the file upstream skills call `GLOSSARY.md` (see [Domain Docs](docs/agents/domain.md)).
 
 ## Core boundaries
 
