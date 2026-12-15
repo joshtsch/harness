@@ -82,26 +82,41 @@ Your cwd is the harness root; do all project work (edits, gates, git) in that wo
 Done: <the project's quality gates>, Storybook stories for every UI element added or changed, docs updated.
 Parallel work: <other sessions and issues, or "none">. Stay within <file and package boundaries>.
 Stop and ask me on any decision the issue leaves unsettled; record settled decisions on the issue or PR.
-Commit, then report to me that the work is ready for review. Do not propose a review session yourself; $paired-review's offer step is mine, and I send you the reviewer's id. Open the PR only after a clean review, with $create-change-request (before/after screenshots for UI changes). Never merge.
+Commit, then send the ready-for-review message to the reviewer whose id I send you, and tell me. Do not propose a review session yourself. Open the PR only after a clean review, with $create-change-request (before/after screenshots for UI changes). Never merge.
 ```
+
+4. In the same turn, once the implementer's start returns its `local_…` id,
+   start its review session (section 2), then send the implementation session
+   the reviewer's id.
+
+Start an issue's pair only on a turn the user began, such as the one where
+they pick the slice or approve a merge: the app refuses `start_session` on a
+turn another session's message or an automated event began, which would leave
+the user a card to click. An issue sequenced after another starts its pair on
+the user's next turn, never on the turn a session's report woke you.
 
 ## 2. Review
 
-When the implementation session reports committed work ready for review, start
-its review session right away, without asking the user. Skip this section if that
-session already started a reviewer.
+The reviewer starts in the same turn as its implementer (section 1 step 4), so the user never
+has to start it.
 
-1. Check the commit with `git log`, then start a separate review session in the
-   harness root against the same worktree (`initiation: "user_asked"`,
+1. Start a separate review session in the harness root against the same
+   worktree (`initiation: "user_asked"`, `context: "fresh"`,
    `use_worktree: false`, read-only work) with the
-   [paired-review](../paired-review/SKILL.md) review prompt,
-   sending findings to the implementation session's `local_…` id. The user's
-   instruction to orchestrate covers this start, but the app refuses starts on a
-   turn another session's message began. If it refuses, propose the reviewer as
-   an `own_initiative` card with the same brief, tell the user in one line, and
-   do step 2 once it starts.
-2. Message the implementation session the reviewer's id, so it sends re-review
-   requests there and dismisses any review card it proposed.
+   [paired-review](../paired-review/SKILL.md) review prompt, sending findings to
+   the implementation session's `local_…` id. Open the brief with:
+
+   ```text
+   Wait first: read the originating issue and the code it touches, then do nothing until your implementation session messages you that a commit is ready for review; reply in one line that you're waiting, then end your turn.
+   ```
+
+2. Message the implementation session the reviewer's id right away, so it
+   sends the ready message and re-review requests there.
+3. When the implementation session reports a commit, check it with `git log`.
+   If the reviewer was not started (a refused start), propose it as an
+   `own_initiative` card with the same brief minus the wait line, naming the
+   reported commit as ready for review; tell the user in one line, and do
+   step 2 once it starts.
 
 A subagent review does not satisfy paired-review.
 
