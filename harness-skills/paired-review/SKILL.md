@@ -7,8 +7,9 @@ description: Run the paired review loop between an implementation session and a 
 
 This skill executes [the paired review loop](../../docs/agents/session-completion.md#5a-run-the-paired-review-loop),
 which defines the rules. An implementation session and a review session are
-defined in [Agent Context](../../CONTEXT.md#agent-context). It does not replace
-the pre-PR `code-review` and routing review gates in [contributing](../../docs/agents/contributing.md).
+defined in [Agent Context](../../CONTEXT.md#agent-context). Its review session
+runs the pre-PR readiness review gate; it does not replace the routing review gates
+in [contributing](../../docs/agents/contributing.md).
 
 ## As the implementation session
 
@@ -18,33 +19,39 @@ the pre-PR `code-review` and routing review gates in [contributing](../../docs/a
    In Claude Code, propose it with `start_session` (`initiation: "own_initiative"`,
    `context: "fresh"`) using the review prompt below; it starts only when the user
    accepts. Other providers: ask in chat and start it only on the user's yes.
-2. If the user declines, the pre-PR `code-review` and routing review gates still apply; open the
+   If you already have a review session's id, such as one an orchestrator
+   started with you, skip the offer and send that session the ready-for-review
+   message with `SendMessage`.
+2. If the user declines, run the readiness review yourself; the routing review gates still apply. Open the
    change request and note the declined review in it and in the completion report.
 3. When findings arrive, fix or explicitly accept each one. After each fix commit,
    send the same review session a re-review request that lists accepted findings
    with their reasons. In Claude Code, use `SendMessage` with its `local_…` session
    id, never a new session.
 4. When the review session reports no unresolved findings, open the change request
-   and record the review outcome in it: clean, or the accepted findings with their
-   reasons.
+   with [`create-change-request`](../create-change-request/SKILL.md) and record the
+   review outcome in it: clean, or the accepted findings with their reasons.
 5. After any later push to the open change request, send the same review session a
    re-review request with the change request link and repeat steps 3–4.
 
 ## As the review session
 
-1. Review the branch or change request on both [review axes](../../docs/agents/architecture.md):
-   repository standards and the originating issue or specification. Read the linked
-   code, not only the diff. For an unpushed branch, read it from the worktree path
-   with `git diff main...HEAD`. Do not edit the implementation branch.
+1. Run the readiness review per
+   [Review routing](../../docs/agents/agent-roles.md#review-routing) on the branch
+   or change request: the built-in `/code-review` in Claude Code, then a check
+   against the originating issue's acceptance criteria. Read the linked code, not
+   only the diff. For an unpushed branch, run it in the worktree path. Do not edit
+   the implementation branch.
    When the change adds or changes a UI element, also run the Impeccable
    critique per [UI critique](../../docs/agents/session-completion.md#ui-critique)
    and report its design findings with the code findings. In a project with
-   Storybook, also review the added or changed stories in a running Storybook
-   per [UI stories](../../docs/agents/session-completion.md#ui-stories), and
-   report what you looked at.
+   Storybook, also review the added or changed stories and their play
+   functions in a running Storybook per
+   [UI stories](../../docs/agents/session-completion.md#ui-stories), and report
+   what you looked at.
 2. Send findings to the originating implementation session without asking the
-   user; in Claude Code, use `SendMessage` to the session that started you. Each
-   finding names a location, the problem, and the expected fix. Treat
+   user; in Claude Code, use `SendMessage` to the session that started you. Write
+   each finding in the `caveman-review` format, its companion route. Treat
    findings the implementation session accepted with reasons as resolved.
 3. On each re-review request, review the new head and send only unresolved
    findings, or state that none remain.
@@ -58,10 +65,10 @@ Fill every field; the review session starts cold.
 
 ```text
 Run $paired-review as the review session.
-Branch: <branch name> at <worktree path> (review with `git diff main...HEAD`)
+Branch: <branch name> at <worktree path> (review with `git diff origin/main...HEAD` after `git fetch origin`)
 Change request: <link, or "not opened yet">
 Originating issue: <link>
-Standards: repository standards (docs/agents/architecture.md) and the issue's acceptance criteria.
+Review with: the readiness review route (docs/agents/agent-roles.md#review-routing); findings in caveman-review format.
 UI change: <"yes — run the Impeccable critique, review changed stories in Storybook if the project has it, and report both", or "no">
 Send findings to: <"the session that started you", a local_… session id, or "relay to the user">
 ```

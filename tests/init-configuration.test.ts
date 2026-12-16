@@ -14,12 +14,13 @@ describe("Harness initialization configuration", () => {
   it("recognizes approved plugins from current Codex discovery and gives accurate missing-plugin guidance", async () => {
     const required = await loadRequiredPlugins(resolve(root, ".codex/plugins.yml"));
     const discovery = [
+      "cloudflare@cloudflare installed, enabled 1.0.4",
       "ponytail@ponytail installed, enabled 4.12.0",
       "vercel@openai-curated-remote installed, enabled 0.21.4",
       "supabase@openai-curated-remote installed, enabled 1.0.0",
     ];
     expect(missingRequiredPlugins(required, discovery.join("\n"))).toEqual([]);
-    expect(missingRequiredPlugins(required, discovery.slice(0, 2).join("\n"))).toMatchObject([
+    expect(missingRequiredPlugins(required, discovery.slice(0, 3).join("\n"))).toMatchObject([
       { name: "supabase", install: ["codex plugin add supabase@openai-curated-remote"] },
     ]);
   });

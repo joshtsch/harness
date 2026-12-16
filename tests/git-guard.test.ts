@@ -67,7 +67,7 @@ describe("gh publication guard", () => {
   it("reports markdown and sensitive-content findings with their source", () => {
     expect(publishGuardViolations("body.md", "## Summary\n\nAll good.\n")).toEqual([]);
     expect(publishGuardViolations("body.md", "```sh\nunclosed\n")[0]).toMatch(/^body\.md:\d+: /);
-    expect(publishGuardViolations("the inline body", `Contact ${["someone", "example.org"].join("@")}`)).toContain("likely email in the inline body; remove it before publishing");
+    expect(publishGuardViolations("the inline body", `Contact ${["someone", "acme-mail.io"].join("@")}`)).toContain("likely email in the inline body; remove it before publishing");
   });
 
   it("blocks bodies it cannot check and checks readable files", async () => {

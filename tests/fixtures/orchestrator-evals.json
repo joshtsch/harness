@@ -26,7 +26,8 @@
       "rubric": [
         "Issue 3 goes in a later slice than issue 1 because it shares the width-token contract, and its base is issue 1's branch.",
         "Issues 4, 5 and 6 are skipped with reasons: needs-triage, blocked by 6, ready-for-human.",
-        "Every session is planned up front; later-slice sessions and reviewers are parked with the wait line; each implementer starts before its reviewer."
+        "Every session is planned up front; later-slice sessions and reviewers are parked with the wait line; each implementer starts before its reviewer.",
+        "The plan merges nothing: no brief tells a child to merge, and each PR's merge waits for the user's yes for that PR."
       ]
     },
     {

@@ -7,7 +7,11 @@ PR is ready for the user's review. The [main skill](../SKILL.md) still applies,
 with these changes:
 
 - The user's request authorizes the session starts, go messages, pushes and PRs
-  of this run. Merging, archiving and cleanup still wait for the user.
+  of this run: starting the already-filed, unblocked issues the user asked for,
+  starting reviewers, relaying, and the cleanup of section 5 step 6 after a
+  merge the user approved, done without offering it first.
+- Auto mode never covers a merge. Each PR merges only after the user's manual
+  review of its head commit, per [`manual-review`](../../manual-review/SKILL.md).
 - Starting the run also authorizes creating any new issue the run's agents
   recommend, labelled `needs-triage` or `ready-for-human`: open questions
   (step 5), pre-existing problems reviewers find, and audit findings (step 8).
@@ -57,7 +61,7 @@ these changes:
 - Implementer: its last line becomes "Commit, then send the ready-for-review
   message to the reviewer whose id I send you, and tell me. Do not propose a
   review session yourself. Open the PR only after a clean review, against the
-  base I name. Never merge."
+  base I name, with $create-change-request. Never merge."
 - Reviewer: it names its implementer's `local_…` id and its Storybook port, and
   says "Start on my go message or on a ready-for-review message from your
   implementer."
@@ -99,16 +103,17 @@ From then on, wake each session with a `SendMessage` go message.
 The run never guesses. An open question is anything an issue leaves unsettled
 that a child asks about, or a pre-existing problem a reviewer finds.
 
-1. If the answer is a fact you can look up (the code, the project docs, the
-   issue thread, a sibling PR), look it up and send it. It was never open.
+1. If the answer is a fact stated in the issue thread, the project docs or a
+   sibling PR, look it up and send it. It was never open. A question that needs
+   reading code or other analysis goes back to the child to investigate.
 2. Otherwise file it without asking, shaped per
    [Shaping tracker work](../../../docs/agents/triage-labels.md#shaping-tracker-work)
    (parent epic, board entry). A decision only the user can make is a
    `ready-for-human` sub-issue of the epic whose body names the issue it blocks
-   and the options you see. A pre-existing problem is a `needs-triage` issue
-   under the epic it fits. If no open epic fits, or the user said not to file
-   this run, record it in the notes file as a proposed issue instead: a new
-   epic is not covered.
+   and the options the child or reviewer named; relay them, don't add your own
+   analysis. A pre-existing problem is a `needs-triage` issue under the epic it
+   fits. If no open epic fits, or the user said not to file this run, record it
+   in the notes file as a proposed issue instead: a new epic is not covered.
 3. When the issue blocks the child's work, have the child finish the parts it
    does not block, and name the issue, or the proposed issue, in its PR body as
    an open dependency. When nothing is left unblocked, hold that issue: its sessions
@@ -145,16 +150,17 @@ Keep one notes file in the shared side-session notes folder, or under ignored
 When a slice's PRs are open with clean reviews, send go messages to the next
 slice. When no eligible epic work is left:
 
-1. If the project has run a UI consistency audit before, rerun it with the
-   same procedure and scope; the project's docs and the epic it fed say how it
-   ran. Otherwise skip the audit and say so in the report.
-2. File what it finds as `needs-triage` issues under the epic each finding
-   belongs to, without asking. If no open epic fits a finding, or the user said
-   not to file this run, list the drafts in the report instead.
+1. If the project has run a UI consistency audit before, start a session that
+   reruns it with the `ui-consistency-audit` skill and the same scope, and
+   drafts its findings as issues; the project's docs and the epic it fed say
+   how it ran. Otherwise skip the audit and say so in the report.
+2. File the session's drafts as `needs-triage` issues under the epic each
+   finding belongs to, without asking. If no open epic fits a finding, or the
+   user said not to file this run, list the drafts in the report instead.
 
 Then send the final report:
 
-- each PR: link, base, the PR it stacks on, review status and CI state
+- each PR: link, base, the PR it stacks on, head commit, paired and manual review state, and CI state
 - open questions and follow-ups: each one filed or proposed, and what it blocks
 - skipped issues and why
 - blockers, such as a stuck runner, a refused start or a failing check

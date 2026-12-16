@@ -2,12 +2,12 @@
 import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { loadProjectsConfig } from "../src/project-config.js";
-import { envIgnoreLines, projectStandardsWorkflow, publishBootstrap, runStandardsCommand, standardsWorkflowPath, validateLocalStandards, verifyRemoteStandards } from "../src/project-standards.js";
+import { attestLocalGates, envIgnoreLines, projectStandardsWorkflow, publishBootstrap, runStandardsCommand, standardsWorkflowPath, validateLocalStandards, verifyRemoteStandards } from "../src/project-standards.js";
 
 try {
   const [operation, name, directory, ...extra] = process.argv.slice(2);
-  if (!name || extra.length || !["prepare", "workflow", "bootstrap", "local", "publish", "remote"].includes(operation ?? "") || (operation !== "remote" && !directory)) {
-    throw new Error("Usage: pnpm standards <prepare|workflow|bootstrap|local|publish|remote> <registered-project> [repository-path]");
+  if (!name || extra.length || !["prepare", "workflow", "bootstrap", "local", "publish", "remote", "attest"].includes(operation ?? "") || (operation !== "remote" && !directory)) {
+    throw new Error("Usage: pnpm standards <prepare|workflow|bootstrap|local|publish|remote|attest> <registered-project> [repository-path]");
   }
   const configuration = await loadProjectsConfig(resolve("projects.yml"), { resolveEnvironment: false }).catch(() => {
     throw new Error("project configuration could not be loaded; validate the merged public/local configuration locally");
@@ -34,6 +34,11 @@ try {
     const result = await verifyRemoteStandards(project);
     console.log(`${result.status}: ${result.reason}; next: ${result.nextAction}`);
     if (result.status !== "remotely-enforced") process.exitCode = 1;
+  } else if (operation === "attest") {
+    const origin = await runStandardsCommand("git", ["remote", "get-url", "origin"], { cwd: path, env: process.env });
+    if (origin.stdout.trim() !== project.remote) throw new Error("origin does not match the registered remote");
+    const result = await attestLocalGates({ path, defaultBranch: project.defaultBranch, validate: async () => (await validateLocalStandards({ project, path })).checks });
+    console.log(`attested: ${result.checks} checks passed locally on ${result.sha}; pull request CI skips them when LOCAL_GATES=allow`);
   } else if (operation === "publish") {
     await publishBootstrap({ project, path });
     console.log("initial scaffold published; remote enforcement remains unverified; run standards remote");

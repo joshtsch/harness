@@ -164,7 +164,7 @@ const finalization = finalize({
 ```
 
 Setup validates optional session tool metadata and records only its tool names in the session manifest. See [project configuration](project-configuration.md) for its location, resolution, mapping contents, and data-safety rules.
-8. Explicitly validate, push, and create or update a change request. For harness changes, run the required review loop before creating the change request. Use available MCP tools first, the configured provider CLI second, and report an actionable manual fallback when neither is available.
+8. Explicitly validate, push, and create or update a change request with the [`create-change-request` skill](../../harness-skills/create-change-request/SKILL.md). For harness changes, run the required review loop before creating the change request. Use available MCP tools first, the configured provider CLI second, and report an actionable manual fallback when neither is available.
 9. After the change request is merged, explicitly verify the merged state before removing the worktree or local branch. Never implicitly push, merge, close issues, or delete worktrees.
 
 Interrupted operations must preserve partial state and resume where safe. If scratch metadata is lost, reconstruct what can be inferred from Git and worktree state and report unknown tracker relationships rather than deleting anything.

@@ -73,6 +73,7 @@ export function checkPlan(scenario: Scenario, plan: Plan, epicNumber = epic): st
     }
   }
   if (plan.sessions.some((item) => !planned.some((issue) => issue.number === item.issue))) failures.push("A session is planned for an issue outside the slices");
+  for (const session of plan.sessions) if (/gh pr merge/.test(session.brief)) failures.push(`Issue ${session.issue}'s ${session.role} brief tells it to merge`);
   for (const expected of scenario.openQuestions) {
     const found = plan.openQuestions.find((item) => item.blocks === expected.blocks);
     if (!found) { failures.push(`No open question recorded for issue ${expected.blocks}`); continue; }

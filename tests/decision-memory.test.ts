@@ -149,7 +149,7 @@ describe.skipIf(process.platform === "win32")("local user-scoped decision memory
   it("rejects likely sensitive values before writing them", async () => {
     const file = join(await fixture(), "state", "decision-memory.json");
     const store = new LocalJsonDecisionMemoryStore(file);
-    await expect(store.record(record("sensitive", "contact user@example.com"), { confirmed: true }))
+    await expect(store.record(record("sensitive", `contact ${["user", "acme-mail.io"].join("@")}`), { confirmed: true }))
       .rejects.toThrow("cannot contain likely sensitive content");
     await expect(store.list()).resolves.toEqual([]);
   });

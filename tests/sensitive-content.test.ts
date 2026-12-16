@@ -16,12 +16,21 @@ describe("findSensitiveContent", () => {
 
   it("detects likely personal contact data while allowing public repository emails", () => {
     const findings = findSensitiveContent([
-      `+contact: ${["jane.doe", "example.com"].join("@")}`,
+      `+contact: ${["jane.doe", "acme-mail.io"].join("@")}`,
       `+call me at ${["416", "555", "0199"].join("-")}`,
       "+remote: git@github.com:example/project.git",
     ].join("\n"));
 
     expect(findings.map(({ kind }) => kind)).toEqual(["email", "phone"]);
+  });
+
+  it("allows only whole domains reserved for documentation and testing", () => {
+    const at = (domain: string) => `+email: ${["someone", domain].join("@")}`;
+    const reserved = ["example.com", "mail.example.org", "EXAMPLE.NET", "box.test", "site.example", "host.invalid", "dev.localhost"];
+    const lookalikes = ["example.com.evil.org", "test.gmail.com", "myexample.com", "example.co", "attest.io", "xn--exmple-cua.com"];
+
+    expect(findSensitiveContent(reserved.map(at).join("\n"))).toEqual([]);
+    expect(findSensitiveContent(lookalikes.map(at).join("\n")).map(({ kind }) => kind)).toEqual(lookalikes.map(() => "email"));
   });
 
   it("does not treat ISO dates as phone numbers", () => {
@@ -34,6 +43,42 @@ describe("findSensitiveContent", () => {
     ].join("\n"));
 
     expect(findings.map(({ match }) => match)).toEqual([["416", "555", "0199"].join("-")]);
+  });
+
+  it("does not treat dates, migration timestamps or UUIDs as phone numbers", () => {
+    const stamp = ["20261215", "120551"].join("");
+    const findings = findSensitiveContent([
+      `+${["2026", "11", "03"].join("-")},PAYPAL,12.00`,
+      `+${["11", "25", "2026"].join("-")}`,
+      `+${["25", "11", "2026"].join("-")},PAYPAL`,
+      `+due ${["03", "11", "2026"].join("/")} or ${["11", "25", "2026"].join("/")}`,
+      `+${stamp}`,
+      `+run \`${stamp}\` first`,
+      `+supabase/migrations/${stamp}_name.sql`,
+      `+select '${["a8d59e35", "2742", "4bad", "a2c3", "18c33ed077ce"].join("-")}';`,
+      `+select '${["00000000", "0000", "4000", "8000", `${"0".repeat(11)}1`].join("-")}'::uuid;`,
+      `+${["00000000", "0000", "4000", "8000", `${"0".repeat(11)}1`].join("-")}`,
+    ].join("\n"));
+
+    expect(findings).toEqual([]);
+  });
+
+  it("flags phone numbers on diff-added lines and beside dates", () => {
+    const phones = [
+      ["+1", "416", "555", "0199"].join(" "),
+      `(416) ${["555", "0199"].join("-")}`,
+      ["416", "555", "0199"].join("-"),
+      ["416", "555", "0199"].join("."),
+      ["+44", "20", "7946", "0958"].join(" "),
+    ];
+    const findings = findSensitiveContent([
+      ...phones.map((phone) => `+${phone}`),
+      `+${["2026", "11", "03"].join("-")},${phones[2]}`,
+      `+${["11", "25", "2026"].join("-")} ${phones[3]}`,
+    ].join("\n"));
+
+    // The match starts at the first digit, so "(416) ..." is reported without its "(".
+    expect(findings.map(({ match }) => match)).toEqual([...phones, phones[2], phones[3]].map((phone) => phone.replace(/^\(/, "")));
   });
 
   it("does not treat dotted versions or SVG viewBox values as phone numbers", () => {
@@ -51,6 +96,77 @@ describe("findSensitiveContent", () => {
     ].join("\n"));
 
     expect(findings).toEqual([]);
+  });
+
+  it("does not treat prerelease versions, SVG path data or epoch-millisecond timestamps as phone numbers", () => {
+    const prerelease = ["157", "0", "8090"].join(".") + "-0";
+    const pathData = ["M12.5", "47.5Q12.5", "52", "30.5", "84.1Q33.1", "71.3", "26.3", "71.3Z"].join(" ");
+    const when = ["1765", "300", "000", "000"].join("");
+    const findings = findSensitiveContent([
+      `+  example-bidi@${prerelease}(example-protocol@${["0", "0", "1534754"].join(".")}):`,
+      `+    version: ${prerelease}`,
+      `+<svg viewBox="0 0 100 100"><path fill="#000" d="${pathData}"/></svg>`,
+      `+<path d = '${pathData}' />`,
+      `+<path d={"${pathData}"} />`,
+      `+${JSON.stringify(`<path d="${pathData}"/>`)}`,
+      `+      "when": ${when},`,
+      `+${when}`,
+    ].join("\n"));
+
+    expect(findings).toEqual([]);
+  });
+
+
+  it("does not treat long decimals such as crypto quantities as phone numbers", () => {
+    const decimals = [`0.${"0".repeat(12)}123`, `-0.${"0".repeat(12)}123`, ["12345678", "12345678"].join("."), ["123456", "7890"].join("."), `0.${"0".repeat(12)}123 0.${"0".repeat(12)}456`, [["52", "5200066"].join("."), ["13", "4049540"].join(".")].join(" "), `1.5 0.${"0".repeat(12)}123`];
+    const findings = findSensitiveContent(decimals.map((decimal) => `+  quantity: ${decimal},`).join("\n"));
+
+    expect(findings).toEqual([]);
+  });
+
+  it("flags phone numbers beside prerelease versions, SVG path data and epoch-millisecond timestamps", () => {
+    const phone = ["415", "555", "0172"].join("-");
+    const findings = findSensitiveContent([
+      `+  example-bidi@${["157", "0", "8090"].join(".")}-0 call ${phone}`,
+      `+<path d="${["M9", "61", "40.5", "62"].join(" ")}"/><text>${phone}</text>`,
+      `+      "when": ${["1765", "300", "000", "000"].join("")}, "phone": "${phone}",`,
+      `+${["415", "555", "0172"].join(".")}-1`,
+      `+${["1", "415", "555"].join(".")}-0172`,
+      `+Tel ${["+43", "1", "58801"].join(".")}-0`,
+      `+Tel ${["+33", "1", "4567"].join(".")}-8901`,
+      `+Tel ${["43", "1", "58801"].join(".")}-12`,
+      `+id="${phone}"`,
+      `+const d = "${phone}";`,
+      `+${["4", "1765", "300", "000", "000"].join("")}`,
+    ].join("\n"));
+
+    expect(findings.map(({ match }) => match)).toEqual([
+      phone,
+      phone,
+      phone,
+      `${["415", "555", "0172"].join(".")}-1`,
+      `${["1", "415", "555"].join(".")}-0172`,
+      `${["+43", "1", "58801"].join(".")}-0`,
+      `${["+33", "1", "4567"].join(".")}-8901`,
+      `${["43", "1", "58801"].join(".")}-12`,
+      phone,
+      phone,
+      ["4", "1765", "300", "000", "000"].join(""),
+    ]);
+  });
+
+
+  it("flags phone numbers that look like decimals", () => {
+    const phones = [
+      ["555", "123", "4567"].join("."),
+      ["+4930", "12345678"].join("."),
+      `+1 ${["415", "5550172"].join(".")}`,
+      `(415) ${["555", "01720"].join(".")}`,
+      ["0301", "2345678"].join("."),
+    ];
+    const findings = findSensitiveContent(phones.map((phone) => `+call ${phone}.`).join("\n"));
+
+    expect(findings.map(({ match }) => match)).toEqual(phones.map((phone) => phone.replace(/^\(/, "")));
   });
 
   it("still flags common phone formats", () => {

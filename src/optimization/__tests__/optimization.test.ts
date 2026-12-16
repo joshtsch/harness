@@ -234,7 +234,7 @@ describe("prompt/session optimization adapter", () => {
       const failedArtifact = await adaptPromptSession(promptSession(failureRoots[2], { artifacts: [{ id: "report", provenance: "trace-1:artifact:report", exists: false, valid: false }] }));
       expect(failedArtifact.handoff).toBeNull();
       await expect(adaptPromptSession(promptSession(root, { artifacts: [{ id: "report", provenance: "other-trace:artifact:report", exists: true, valid: true }] }))).rejects.toThrow("escapes submitted trace");
-      await expect(adaptPromptSession(promptSession(root, { prompt: ["Contact person", "example.com"].join("@") }))).rejects.toThrow("sensitive content");
+      await expect(adaptPromptSession(promptSession(root, { prompt: ["Contact person", "acme-mail.io"].join("@") }))).rejects.toThrow("sensitive content");
       await expect(adaptPromptSession(promptSession(root, { feedback: [{ ...promptSession(root).feedback[0], expectedBenefitScore: Number.NaN }] }))).rejects.toThrow("expectedBenefitScore");
       await expect(adaptPromptSession(promptSession(root, { feedback: [{ ...promptSession(root).feedback[0], source: "unknown" as never }] }))).rejects.toThrow("feedback.source");
       await expect(adaptPromptSession(promptSession(root, { artifacts: [{ id: "report", provenance: "trace-1:artifact:report", exists: "false" as never, valid: true }] }))).rejects.toThrow("artifact validity flags");

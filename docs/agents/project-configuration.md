@@ -302,9 +302,11 @@ to receive session intent. See [session lifecycle](session-lifecycle.md#session-
 A project with a UI sets up Storybook as part of its preferred setup. Stories
 render real components from fixture data, without a server, and cover each
 meaningful state (empty, loading, error, permission and phase variants), not
-only the happy path. Add `storybook` and `build-storybook` package scripts,
-install Storybook through the project-owned setup, and register
-`build-storybook` as a required `verification` check so CI builds it. Keep
+only the happy path. Add `storybook`, `build-storybook` and `test-storybook`
+package scripts, where `test-storybook` renders every story and runs its play
+function. Install Storybook through the project-owned setup, and register
+`build-storybook` and `test-storybook` as required `verification` checks so CI
+builds the stories and runs their play functions. Keep
 rendering separable from data fetching so stories use the same code as the app.
 Every UI change follows the [UI stories](session-completion.md#ui-stories) check.
 Projects without a UI do not add Storybook. Railbird is the reference adopter.

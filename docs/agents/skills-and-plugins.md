@@ -57,36 +57,33 @@ scope must remain explicit:
   initialization links them into `.agents/skills/` and checks them alongside the
   external skill inventory. Add each skill to `capabilities.yml` and
   `agent-policy.yml`; do not add it to `skills-lock.json`.
-- `orchestrator` is Claude Code only. `.codex/config.toml` disables it with a
-  name-based `[[skills.config]]` entry, and `.gemini/settings.json` excludes it.
+- `orchestrator` and `consolidate` are Claude Code only. `.codex/config.toml`
+  disables each with a name-based `[[skills.config]]` entry, and
+  `.gemini/settings.json` excludes them.
+- `grill-with-docs` and `initialize-llm-wiki` are removed from the lock and
+  policy. Initialization never deletes installed copies, so
+  `.codex/config.toml` and `.gemini/settings.json` keep excluding them; delete
+  `.agents/skills/<name>/` for each in an existing checkout. `grilling` stays
+  locked as an `available` dependency of `improve-codebase-architecture` only.
 - `harness-memory` is the canonical vault workflow and depends one way on
-  `knowledge-routing`. The old `initialize-llm-wiki` entry is retired in capability
-  policy but retained in the external installation inventory. Its project-local
-  Codex exclusion is declared by a name-based `[[skills.config]]` entry in
-  `.codex/config.toml`. Verify host discovery after installation: the Codex
-  `skills/list` API must report every `initialize-llm-wiki` copy as disabled and
-  `harness-memory` as enabled. CLI 0.163.0-alpha.11 reads the project setting but
-  still discovers enabled copies unless the exclusion is also set at user scope.
-  On that host, use its native `skills/config/write` API with
-  `{ "name": "initialize-llm-wiki", "enabled": false }`, then verify `skills/list`
-  again. This disables that retired name across the user's projects, including
-  its user-level copy, while retaining installed files and lock metadata. It
-  changes no other skill's enablement. On an older host without name selectors,
-  use the [documented user-config path exclusions](https://learn.chatgpt.com/docs/build-skills#enable-or-disable-local-codex-skills)
-  for each installed copy and verify the result before treating setup as complete.
-  Gemini retains its exclusion in `.gemini/settings.json`. Restart Codex after
-  changing enablement; an already-loaded session catalog is not rewritten. Use
-  `pnpm capabilities route codex harness-memory` (or provider `gemini`). Data
-  migration requires its own reviewed scope. Discover active vaults with
-  `pnpm wikis --json`; see [the rollout preview](harness-memory.md#migration-preview).
+  `knowledge-routing`. Use `pnpm capabilities route codex harness-memory` (or
+  provider `gemini`). Data migration requires its own reviewed scope. Discover
+  active vaults with `pnpm wikis --json`; see
+  [the rollout preview](harness-memory.md#migration-preview).
 - Author skills that work unchanged outside this harness in the shared
   `joshtsch/skills` repository, then install them here with `pnpm dlx skills`.
   Keep existing installations intact until each skill is reviewed for ownership
   and migrated deliberately.
-- The current `joshtsch/skills` entries `scope-router` and `save` depend on
-  harness policy or workflows; migrate them to `harness-skills/` in a separate
-  inventory change.
-  `agent-system-audit` is the broadly reusable entry in that source set.
+- The current `joshtsch/skills` entry `save` depends on harness workflows;
+  migrate it to `harness-skills/` in a separate inventory change. `scope-router`
+  is removed from this harness's skill lock (it remains in `joshtsch/skills`):
+  `project-discovery` decides where a task or
+  capability belongs, and `knowledge-routing` places durable knowledge.
+  Initialization never deletes installed copies, so `.codex/config.toml` and
+  `.gemini/settings.json` keep excluding it; delete `.agents/skills/scope-router/`
+  and the `.claude/skills/scope-router` link in an existing checkout.
+  `agent-system-audit` and `ui-consistency-audit` are the broadly reusable
+  entries in that source set.
 - `mattpocock/skills` is an approved external skill source, not a native Codex
   plugin. Install selected skills project-locally with `pnpm dlx skills`; keep it
   in `.codex/skill-sources.yml`, not `.codex/plugins.yml`, and use the manifest's
@@ -94,6 +91,14 @@ scope must remain explicit:
   `mattpocock-skills@claude-plugins-official` plugin instead; initialization
   stops linking the locked copies for Claude once that plugin is installed at
   user scope or for the harness root.
+- `diagnosing-bugs` is the canonical route for failure diagnosis; see
+  [diagnosis routing](agent-roles.md#diagnosis-routing). `codebase-design` and
+  `improve-codebase-architecture` keep separate routes; see
+  [codebase architecture review](agent-roles.md#codebase-architecture-review).
+  `investigate-first` is removed from the lock and policy. Initialization never
+  deletes installed copies, so `.codex/config.toml` and `.gemini/settings.json`
+  keep excluding it; delete `.agents/skills/investigate-first/` in an existing
+  checkout.
 - During local development of a skill in another repository, use a symlink into
   `.agents/skills/` so the harness loads the working copy without copying unpushed
   changes. Keep that target outside this repository; never commit the symlink.
@@ -107,10 +112,11 @@ scope must remain explicit:
   fails verification; reduce the inventory output before retrying. Command
   failures report status or availability without reproducing plugin output.
 - `.claude/settings.json` enables the same approved plugins for Claude Code:
-  `ponytail@ponytail` from the Ponytail marketplace it declares, and
-  `vercel@claude-plugins-official` and `supabase@claude-plugins-official` from
-  the official Claude marketplace. It also enables
-  `mattpocock-skills@claude-plugins-official` and `impeccable@impeccable` (from
+  `ponytail@ponytail` and `cloudflare@cloudflare` from the Ponytail and
+  Cloudflare marketplaces it declares, and `vercel@claude-plugins-official` and
+  `supabase@claude-plugins-official` from the official Claude marketplace. It
+  also enables `mattpocock-skills@claude-plugins-official` and
+  `impeccable@impeccable` (from
   the Impeccable marketplace it declares), which have no Codex counterpart.
   Keep the rest aligned with `.codex/plugins.yml`; a test compares the plugin
   names. Keep `enabledPlugins` in `projects/.claude/settings.json` in step.
@@ -123,10 +129,19 @@ scope must remain explicit:
 - `pnpm init:harness` restores external project skills, links tracked harness skills,
   removes links to harness skills deleted from `harness-skills/`, and verifies every skill in the combined capability inventory is installed at
   `.agents/skills/<name>/SKILL.md`.
-- Ponytail and Vercel are approved harness-level plugins and are listed in
-  `.codex/plugins.yml`. Vercel provides shared deployment, Next.js, and Vercel
-  workflow guidance; use its connected account only when the user places a
-  Vercel project in scope.
+- Ponytail, Vercel, and Cloudflare are approved harness-level plugins and are
+  listed in `.codex/plugins.yml`. Ponytail's review skills follow
+  [Review routing](agent-roles.md#review-routing). Vercel provides shared deployment, Next.js, and
+  Vercel workflow guidance; use its connected account only when the user places
+  a Vercel project in scope. Cloudflare bundles platform skills and the remote
+  Cloudflare MCP server. Installing it grants no DNS or infrastructure write
+  access: the `read`, `write`, or `read_write` access of each
+  [`tool_mappings` target](project-configuration.md), such as a `dns`
+  mapping, and the
+  [Terraform coverage gate](infrastructure.md#terraform-coverage-gate) still
+  govern every write. Nothing mechanical gates the MCP server: it acts with
+  whatever its OAuth grant allows, so grant the narrowest scopes its consent
+  screen offers.
 
 The manifest records identity, source, and installation instructions; it does not
 contain credentials or plugin output.
@@ -161,9 +176,10 @@ second argument.
 planning only: each case hands over a synthetic epic and the agent writes
 `plan.json` without starting sessions or running commands. `check` covers
 slices, stacked bases, skipped issues, one implementer and reviewer per issue
-in start order, parked briefs, distinct reviewer Storybook ports, and open
-questions recorded as `ready-for-human` sub-issues, filed only when authorized.
-Session messaging, CI and stacking at run time stay uncovered.
+in start order, parked briefs, no brief telling a child to merge, distinct
+reviewer Storybook ports, and open questions recorded as `ready-for-human`
+sub-issues, filed only when authorized. Session messaging, CI, stacking and
+the manual review gate before each merge at run time stay uncovered.
 
 ## Impeccable installation
 
@@ -237,6 +253,16 @@ sessions started in `projects/`.
   the body of `gh issue` and `gh pr` `create`, `edit`, and `comment` calls
   (inline `--body` or `--body-file`) with the markdown publication check and the
   sensitive-content scan; a body from standard input is blocked.
+- **Secret guard** (`scripts/claude-hooks/secret-command-guard.mjs`, Bash)
+  blocks the Bitwarden CLI (`bw`, except `status`, `--help` and `--version`),
+  `hcp:projects` runs and `scripts/hcp-inputs-note-wizard.sh`, which read tier
+  4 secrets, and the Secrets Manager CLI (`bws`) except `run`, `project`,
+  `--help` and `--version`, so agents do not print tier 3 values. It tells the
+  agent to
+  ask the user to run the command in their own terminal. It matches command
+  text, not a shell parse: `bw` counts where a command starts, including after
+  `$(` or a quote, so `sh -c "bw …"` is blocked and a mention in a commit
+  message is not.
 - **Default-clone guard** (`scripts/claude-hooks/default-clone-guard.mjs`, Edit,
   Write, NotebookEdit, and Bash) blocks writes inside `projects/<project>/` for
   configured projects and points to `pnpm worktree`. For Bash it sees only

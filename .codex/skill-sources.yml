@@ -1,7 +1,7 @@
 sources:
   - name: mattpocock-skills
     repository: mattpocock/skills
-    installer: pnpm dlx skills add mattpocock/skills
+    installer: pnpm dlx skills add mattpocock/skills --skill domain-modeling --skill grilling --skill codebase-design --skill diagnosing-bugs --skill improve-codebase-architecture --agent codex gemini-cli --yes
     scope: project
   - name: impeccable
     repository: pbakaus/impeccable

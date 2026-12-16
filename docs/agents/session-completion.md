@@ -20,11 +20,18 @@ Use this workflow before reporting a harness or project session complete.
 
 Run the relevant repository gates, including tests, typecheck, build,
 documentation, markdown, sensitive-content, prerequisite, and issue-tracker
-checks where available. Then run the required two-axis review against the
-current target `main`.
+checks where available. Then run the required
+[readiness review](agent-roles.md#review-routing) against the current target
+`main`. The [paired review session](#5a-run-the-paired-review-loop)
+runs it; the implementation session runs it itself only when the user
+declines the paired review.
 
 Do not merge while actionable review findings remain. Record accepted findings
-and user approval when an exception is necessary.
+and user approval when an exception is necessary. Read CI from `gh pr checks`;
+where CI is [advisory](repository-intake.md#advisory-and-required-ci), clean
+review and passing local gates are enough to put the change request on the
+[review list](../../harness-skills/manual-review/SKILL.md#review-list), and the default-branch run after the merge
+verifies it.
 
 ### UI stories
 
@@ -39,8 +46,16 @@ follows the first UI rather than the scaffold.
 When a project has Storybook, a change that adds or changes a UI element adds or
 updates stories that cover it and each of its meaningful states, as defined in
 [projects with a user interface](project-configuration.md#projects-with-a-user-interface).
+Prefer Storybook play functions on those stories over other UI interaction tests
+for interaction scenarios, such as submitting a form, opening a dialog or
+hitting a validation error. Use another kind of UI test only for a scenario a
+story cannot render, such as a flow across pages. Each play function asserts
+what the user sees after the interaction, and the project's `test-storybook`
+command runs it; a project without that command adds it per [projects with a
+user interface](project-configuration.md#projects-with-a-user-interface). Unit
+and database tests keep covering logic and data.
 Implementation and review sessions both ask: stories added or updated for every
-UI element touched?
+UI element touched, with play functions for its interaction scenarios?
 
 The review session also looks at the rendered stories. It runs the project's
 Storybook on a free port and reviews every added or changed story at desktop
@@ -102,8 +117,18 @@ Every change request must:
 
 - link its originating issue(s);
 - summarize the intended changes;
-- list verification evidence; and
-- identify material omissions or known unrelated gate failures.
+- list verification evidence;
+- identify material omissions or known unrelated gate failures; and
+- show before/after screenshots of every UI element the change adds or changes.
+
+The [`create-change-request` skill](../../harness-skills/create-change-request/SKILL.md)
+holds the body template and how to capture and attach the screenshots.
+
+A change request may also carry an optional **In Use** section that shows the
+change working: screenshots, calls and their responses, example data tables,
+diagrams, or interface examples. Include it when it helps a reviewer see what
+the change does; leave it out when there is nothing to show. Use made-up
+examples only, never real household or personal data.
 
 If a project change request has no issue link, create a redacted issue in that
 project's tracker and update the change request before merging.
@@ -120,24 +145,26 @@ The review runs before the change request opens:
 1. The implementation session runs the change locally, commits it on the
    feature branch, and then offers the user a paired review session against the
    local branch. It starts the session only on the user's yes. If the user
-   declines, the review gate in [section 3](#3-verify-and-review) still
-   applies, the change request may open, and both the change request and the
-   completion report note that the paired review was declined.
-2. The review session reviews the branch on both
-   [review axes](architecture.md): repository standards and the originating
-   issue or specification, including the [UI stories](#ui-stories) check with
-   its Storybook review and, for UI changes, the [UI critique](#ui-critique).
-   An unpushed branch is reviewed from its worktree path with
-   `git diff main...HEAD`. It sends its findings to the originating
-   implementation session without asking the user, and states when none
-   remain.
+   declines, the implementation session runs the
+   [section 3](#3-verify-and-review) review gate itself, the change request
+   may open, and both the change request and the completion report note that
+   the paired review was declined.
+2. The review session runs the readiness review per
+   [Review routing](agent-roles.md#review-routing), which also satisfies the
+   [section 3](#3-verify-and-review) review gate. It adds the
+   [UI stories](#ui-stories) check with its Storybook review and, for UI
+   changes, the [UI critique](#ui-critique). It sends its findings in
+   `caveman-review` format to the originating implementation session without
+   asking the user, and states when none remain.
 3. The implementation session fixes or explicitly accepts each finding. After
    each fix commit, it requests another review from the same review session and
    sends the accepted findings with its reasons, so the review session treats
    them as resolved.
 4. When the review session reports no unresolved findings, the implementation
-   session opens the change request and records the review outcome in it: clean,
-   or the accepted findings with their reasons.
+   session opens the change request with the
+   [`create-change-request` skill](../../harness-skills/create-change-request/SKILL.md)
+   and records the review outcome in it: clean, or the accepted findings with
+   their reasons.
 5. After any later push to an open change request, the implementation session
    requests another review from the same review session and repeats steps 3–4,
    updating the recorded outcome.
@@ -147,7 +174,8 @@ prompt and relay findings manually.
 
 ## 6. Merge and synchronize
 
-- Merge only change requests that are review-ready and provider-eligible.
+- Merge only change requests that are review-ready, provider-eligible and
+  approved under the [`manual-review`](../../harness-skills/manual-review/SKILL.md) gate.
 - Fetch the target repository after merge.
 - Fast-forward the local target `main` branch only when it has no unrelated
   local commits or changes.
@@ -178,7 +206,9 @@ Report fresh local check results separately from verified remote enforcement.
 For onboarded projects, run `pnpm standards remote <project>` after the integration
 commit and CI are available. For bootstrap publication, use the independent
 `standards publish` gate described in [intake](repository-intake.md#local-scaffold-and-remote-standards-gates).
-Never reuse old validation after changing source or configuration. A blocked or
+Never reuse old validation after changing source or configuration. A
+[local gate proof](repository-intake.md#local-gate-proof) is optional and covers
+only the attested commit. A blocked or
 unsupported provider result must include its next action; do not mark protection
 active merely because workflow or Terraform files exist. Verify the harness's
 `Harness quality` PR job and required branch check through GitHub after changes.

@@ -15,3 +15,9 @@ plugins:
     source: supabase/supabase-plugin
     install:
       - codex plugin add supabase@openai-curated-remote
+  - name: cloudflare
+    marketplace: cloudflare
+    source: cloudflare/skills
+    install:
+      - codex plugin marketplace add cloudflare/skills
+      - codex plugin add cloudflare@cloudflare
