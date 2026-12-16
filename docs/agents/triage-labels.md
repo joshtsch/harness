@@ -82,7 +82,10 @@ decision that gates the build is a task under the epic, usually
 Entry: an issue whose scope and acceptance criteria the user approved in chat
 may skip `needs-triage` and be filed ready, with its type label, readiness
 label, and Gherkin criteria. File anything else, including issues an agent
-proposes without that approval, as `needs-triage`. Session setup and `pnpm
+proposes without that approval, as `needs-triage`. One exception: an
+orchestrator auto run files a decision only the user can make as a
+`ready-for-human` sub-issue of its epic; see
+[auto mode](../../harness-skills/orchestrator/reference/mode-auto.md). Session setup and `pnpm
 worktree` reject a `needs-triage` issue, one that fails these label rules, a
 task filed from 2026-11-14 UTC with no parent epic, and a task with open
 subtasks.

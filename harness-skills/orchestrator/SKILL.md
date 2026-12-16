@@ -43,7 +43,8 @@ The mode names how much of the loop the user steps into.
 - **Attended** (default): the user picks each slice and approves each gate
   above. Follow sections 1 to 6 as written.
 - **Auto:** the user hands over a whole epic. You run its slices in parallel,
-  stack dependent slices, file open questions as backlog items instead of
+  stack dependent slices, file open questions and recommended follow-ups as
+  `needs-triage` or `ready-for-human` issues without asking instead of
   guessing, and keep going until every PR is ready for the user's review.
   It never covers a merge: each PR still waits for the user's manual review.
 - **Feedback:** the user names a project and sends feedback while using its
