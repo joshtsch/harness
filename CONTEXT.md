@@ -121,7 +121,7 @@ The deep-merge result of public and local configuration, with local scalar value
 _Avoid_: Configuration fork
 
 **Configuration backup**:
-An encrypted Bitwarden secure record containing the complete local configuration for explicit restore.
+An encrypted secure record in the custody store containing the complete local configuration for explicit restore.
 _Avoid_: Runtime configuration, plaintext backup
 
 **Reachable history**:
@@ -247,6 +247,10 @@ _Avoid_: Cloud directory, key file
 **Recovery export**:
 An encrypted, separately stored copy of the recovery identity used for provider or account loss.
 _Avoid_: Plaintext backup, key dump
+
+**Custody store**:
+The harness module that reads and writes custody notes and secure records through one adapter per key-custody provider, chosen by `HARNESS_CUSTODY_PROVIDER`.
+_Avoid_: Secrets manager, vault (workload variables are separate)
 
 **Custody note**:
 A provider-managed secure note containing one canonical encryption identity and its identifying metadata.

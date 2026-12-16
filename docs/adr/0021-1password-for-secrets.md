@@ -100,6 +100,27 @@ Harness commands reach them through `op` with desktop app integration, so each
 use needs the owner's unlock. No session token is stored, and no service
 account can read them.
 
+### Custody store
+
+Custody notes, secure records and the configuration backup sit behind one
+custody store module, so the next provider switch is one new adapter
+([#349](https://github.com/joshtsch/harness/issues/349),
+[#350](https://github.com/joshtsch/harness/issues/350)):
+
+- Its interface reads and writes identities and records. It takes no session:
+  each adapter authenticates itself on first use.
+- A missing item returns `undefined`. A missing CLI, a refused unlock, a
+  malformed item or a duplicate name throws without printing the item's
+  contents. Writes refuse to overwrite an item unless the caller sets
+  `replace`.
+- Scripts get the store from one factory, which picks the adapter from
+  `HARNESS_CUSTODY_PROVIDER` (default `1password`; `bitwarden` until Bitwarden
+  is retired). The migration opens both adapters explicitly and copies items
+  through the interface.
+- Workload variables are a separate module: they use service account tokens,
+  per-workload vaults and the daily request cap, and their values never return
+  to harness code.
+
 ### Custody tiers
 
 ADR-0019's tiers are unchanged. Tier 3 values may live in a workload vault.
@@ -157,9 +178,9 @@ Rejected. It is a self-hosted server and does not support Environments.
 
 Tracked under [#83](https://github.com/joshtsch/harness/issues/83): #341
 owner setup, #342 guard hook, #343 `secrets:run`, #344 `secrets:sync`,
-[#345](https://github.com/joshtsch/harness/issues/345) custody and secure
-records, [#346](https://github.com/joshtsch/harness/issues/346) the harness's
-tier 3 tokens, [#347](https://github.com/joshtsch/harness/issues/347) the
-configuration backup, and
+[#345](https://github.com/joshtsch/harness/issues/345) custody, secure
+records and the configuration backup through the custody store (#349, #350),
+[#347](https://github.com/joshtsch/harness/issues/347) the harness's tier 3
+tokens, and
 [#348](https://github.com/joshtsch/harness/issues/348) retiring Bitwarden.
 Until each task lands, the Bitwarden code and docs it names stay in use.
