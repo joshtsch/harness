@@ -87,11 +87,13 @@ fits and the operation needs client-side cryptography or input validation.
 If a needed credential is unavailable to the agent, report the limitation; do
 not search for the value.
 
-Application runtime secrets that a machine may read live in Bitwarden Secrets
-Manager ([ADR-0020](../adr/0020-bitwarden-secrets-manager-for-deployments.md)).
-Run the app with `bws run` and the project's token file. Never read values with
-`bws secret`, and never ask the user for a value: they add it in the Bitwarden
-web app.
+Variables an app reads at run time, secret or not, live in the workload's
+1Password vault ([ADR-0021](../adr/0021-1password-for-secrets.md)). Run the app
+with `op run --env-file .env.op` and the workload's service account token file.
+Never run `op read`, `op item`, `op inject` or any other `op` command that
+prints or writes a value, and never ask the user for a value: they add it in the
+1Password app. Workloads not yet moved still use Bitwarden Secrets Manager with
+`bws run`; never read their values with `bws secret`.
 
 Never run a command that reads or unlocks tier 4 secrets, such as `bw` or
 `hcp:projects`, even when asked. Give the user the command to run in their own
