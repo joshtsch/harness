@@ -82,8 +82,10 @@ implementation and review sessions as `own_initiative` cards with the same
 briefs, and tell the user in one line that the issue waits on those cards.
 
 Keep at most three implementation sessions working at once. A slot frees when
-its PR is open with a clean paired review. Queue the rest in filing order and name the queue in each report. This queue replaces section 6
-and section 5 step 7's backlog-select candidate for the run.
+its PR is open with a clean paired review; then start the next queued task as
+in step 3. Queue the rest in filing order and name the queue in each report.
+This queue replaces section 6 and section 5 step 7's backlog-select candidate
+for the run.
 
 ## 4. After a merge
 
