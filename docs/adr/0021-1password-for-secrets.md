@@ -30,14 +30,14 @@ Checked on 2026-12-16 against the official developer docs, now served from
 | Fact | Source |
 | --- | --- |
 | Up to 100 service accounts per account. Whether Families may create them is not stated; [#341](https://github.com/joshtsch/harness/issues/341) confirms it in the account. | [Service accounts](https://www.1password.dev/service-accounts/) |
-| Families and Individual: 1,000 reads and 100 writes per hour per token, and 1,000 requests per 24 hours for the whole account, shared by every service account. Teams allows 5,000 a day, Business 50,000. | [Rate limits](https://www.1password.dev/service-accounts/rate-limits/) |
+| Individual, Families and Teams: 1,000 reads and 100 writes per hour per token (Business: 10,000 and 1,000). Daily, reads and writes combined, for the whole account and shared by every service account: 1,000 for Individual and Families, 5,000 for Teams, 50,000 for Business. | [Rate limits](https://www.1password.dev/service-accounts/rate-limits/) |
 | Most CLI commands make one request; `op read` and `op item get` make three unless given IDs. The docs do not say how many requests `op run` makes per reference. | [Use with 1Password CLI](https://www.1password.dev/service-accounts/use-with-1password-cli/) |
 | Access is per vault, with `read_items`, `write_items` and `share_items`. Built-in Personal, Private and Employee vaults and the default Shared vault can never be granted. Vault access and permissions cannot change after creation. | [Get started](https://www.1password.dev/service-accounts/get-started/) |
 | The CLI reads the token from `OP_SERVICE_ACCOUNT_TOKEN` (CLI 2.18.0 or later). The token is shown once, can expire, can be rotated, and revocation takes effect at once. | [Get started](https://www.1password.dev/service-accounts/get-started/), [Manage](https://www.1password.dev/service-accounts/manage-service-accounts/) |
 | `op run` resolves `op://` references from environment variables or `--env-file` and passes the values only to the child process. | [Load secrets into the environment](https://www.1password.dev/cli/secrets-environment-variables/) |
 | `op inject` writes plaintext values into an output file. | [Load secrets into config files](https://www.1password.dev/cli/secrets-config-files/) |
 | References are `op://<vault>/<item>/[<section>/]<field>`, case-insensitive; names may hold letters, digits, `-`, `_`, `.` and spaces. Any other character needs the item's ID. | [Secret reference syntax](https://www.1password.dev/cli/secret-reference-syntax/) |
-| 1Password Environments store key-value pairs outside vaults; service accounts can read them with `op run --environment <id>`. They need an owner policy, and plan availability is not stated. | [Environments](https://www.1password.dev/environments/) |
+| 1Password Environments store key-value pairs outside vaults; service accounts can read them with `op run --environment <id>`. An owner or administrator must turn on the Environments policy, and plan availability is not stated. | [Environments](https://www.1password.dev/environments/) |
 
 ## Decision
 
@@ -71,9 +71,9 @@ that belong in the code, such as public build-time constants, stay out.
   ([#343](https://github.com/joshtsch/harness/issues/343)) exists, run
   `OP_SERVICE_ACCOUNT_TOKEN="$(cat ~/.config/harness/op/<project>.token)" op run --env-file .env.op -- <command>`.
   The value never appears in the command text.
-- Never use `op inject` or write values to files. Agents never run `op read`,
-  `op item` or any other `op` command that prints a value; the secret guard
-  enforces this ([#342](https://github.com/joshtsch/harness/issues/342)).
+- Never use `op inject` or write values to files. Agents run only `op run`,
+  `op whoami` and `op service-account ratelimit`; the secret guard enforces
+  this ([#342](https://github.com/joshtsch/harness/issues/342)).
   Values still reach the process `op run` starts: that is the accepted tier 3
   exposure.
 - Users and the owner add and edit values in the 1Password app. Agents never
@@ -97,8 +97,10 @@ recovery age identities, exact item names, dual-recipient encryption, staged
 rotation, and the offline recovery export. The custody items, secure records
 and the encrypted configuration backup live in the owner's Private vault.
 Harness commands reach them through `op` with desktop app integration, so each
-use needs the owner's unlock. No session token is stored, and no service
-account can read them.
+use needs the owner's unlock. The custody adapter clears
+`OP_SERVICE_ACCOUNT_TOKEN` for its `op` calls, so a token set in the shell
+cannot make `op` sign in as a service account, which cannot see the Private
+vault. No session token is stored, and no service account can read them.
 
 ### Custody store
 
@@ -114,8 +116,9 @@ custody store module, so the next provider switch is one new adapter
   contents. Writes refuse to overwrite an item unless the caller sets
   `replace`.
 - Scripts get the store from one factory, which picks the adapter from
-  `HARNESS_CUSTODY_PROVIDER` (default `1password`; `bitwarden` until Bitwarden
-  is retired). The migration opens both adapters explicitly and copies items
+  `HARNESS_CUSTODY_PROVIDER`. The default is `bitwarden` until #350 migrates
+  the items, then `1password`; the `bitwarden` value is removed with #348. The
+  migration opens both adapters explicitly and copies items
   through the interface.
 - Workload variables are a separate module: they use service account tokens,
   per-workload vaults and the daily request cap, and their values never return
@@ -167,7 +170,8 @@ Compared by the user and not chosen.
 ### 1Password Environments instead of vault items
 
 Deferred. Environments fit app variables and service accounts can read them,
-but plan availability is not stated and they need an owner policy. Revisit
+but plan availability is not stated and an owner or administrator must turn
+on their policy. Revisit
 once #341 shows whether the Families account offers them.
 
 ### 1Password Connect server

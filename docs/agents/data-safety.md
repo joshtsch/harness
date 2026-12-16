@@ -90,9 +90,9 @@ not search for the value.
 Variables an app reads at run time, secret or not, live in the workload's
 1Password vault ([ADR-0021](../adr/0021-1password-for-secrets.md)). Run the app
 with `op run --env-file .env.op` and the workload's service account token file.
-Never run `op read`, `op item`, `op inject` or any other `op` command that
-prints or writes a value, and never ask the user for a value: they add it in the
-1Password app. Workloads not yet moved still use Bitwarden Secrets Manager with
+Agents run only `op run`, `op whoami` and `op service-account ratelimit`; never
+`op read`, `op item`, `op inject`, `op signin` or any other `op` command. Never
+ask the user for a value: they add it in the 1Password app. Workloads not yet moved still use Bitwarden Secrets Manager with
 `bws run`; never read their values with `bws secret`.
 
 Never run a command that reads or unlocks tier 4 secrets, such as `bw` or
