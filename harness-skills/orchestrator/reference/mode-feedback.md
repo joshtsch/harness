@@ -9,12 +9,14 @@ with these changes:
 - The user's request for feedback mode authorizes, for this run: filing the
   triage session's issues (tasks under an existing epic, or a new epic when
   none fits), starting implementation and review sessions for those issues,
-  relaying, and the cleanup of section 5 step 6 after a merge the user
-  approved, done without offering it first. Report each filing and start in
+  relaying, and the cleanup of section 5 step 6 after a merge, done without
+  offering it first. Report each filing and start in
   one line.
-- It never covers a merge, a hosted migration outside a merge, or a tracker
-  write other than filing the triage session's issues, such as relabeling or
-  closing existing ones. Ask in chat for those.
+- It never covers a merge: each PR merges only after the user's manual review
+  of its head commit, per [`manual-review`](../../manual-review/SKILL.md).
+- It never covers a hosted migration outside a merge, or a tracker write other
+  than filing the triage session's issues, such as relabeling or closing
+  existing ones. Ask in chat for those.
 - Feedback that is a question about how the app works, not a change request,
   goes to the triage session to answer; relay its answer.
 
@@ -32,7 +34,7 @@ app if you started it and offer to archive the triage session.
    clone run against a hosted database. For a hosted mode, first update the
    clone with the project's documented hosted update command, dry run first.
    If it lists any migration, show the user the list and run it for real only
-   on their yes, since no merge yes covers it. If the project documents no
+   on their yes, since no merge review covers it. If the project documents no
    such command, ask the user before starting.
 3. Run `pnpm start <project> [--<mode>]` with `run_in_terminal` from the harness
    root, so the user sees it in the Terminal panel. Link the tab and say where
@@ -61,29 +63,25 @@ Report drafts to me with the full title, body, labels and parent epic. Do not fi
 2. When its drafts arrive, file them as written with `gh issue create`, link
    each task to its epic as a sub-issue, and tell the user each number in one
    line. If a draft names an existing issue, say so instead.
-3. For each filed `ready-for-agent` task, start its implementation session
-   through section 1 and its reviewer at the same time, parked, as in
-   [mode-auto section 2](mode-auto.md#2-pre-start-every-session): the
-   reviewer's brief opens with that section's wait line, both briefs use its
-   implementer and reviewer lines, and you send the implementer the
-   reviewer's id. The reviewer starts on the implementer's ready-for-review
-   message, so no start waits on a child's turn. Feedback mode never stacks:
-   hold a task that shares files or contracts with an issue in flight until
-   that issue merges, and say so.
+3. For each filed `ready-for-agent` task, start its implementation and review
+   pair through section 1, which starts the reviewer in the same turn.
+   Feedback mode never stacks: hold a task that shares files or contracts with
+   an issue in flight until that issue merges, and say so.
 4. Bring each `ready-for-human` question to the user with the triage
    session's options. Their answer authorizes relabeling that issue to
    `ready-for-agent` and updating its body to match: have the triage session
    draft the new body and labels, write them yourself, then start it as in
    step 3.
 
-Drafts usually arrive on a turn the triage session's message began, where the
-app refuses `start_session`. When a start is refused, propose the
-implementation and review sessions as `own_initiative` cards with the same
-briefs, and tell the user in one line that the issue waits on those cards.
+Drafts usually arrive on a turn the triage session's message began. Section 1
+starts pairs only on a turn the user began, so file the drafts then, tell the
+user which tasks are ready, and start their pairs on the user's next message,
+whatever it is about. Feedback mode keeps the user sending messages, so
+ready work rarely waits long.
 
 Keep at most three implementation sessions working at once. A slot frees when
-its PR is open with a clean paired review; then start the next queued task as
-in step 3. Queue the rest in filing order and name the queue in each report.
+its PR is open with a clean paired review; start the next queued task as in
+step 3 on the user's next turn. Queue the rest in filing order and name the queue in each report.
 This queue replaces section 6 and section 5 step 7's backlog-select candidate
 for the run.
 
@@ -92,7 +90,7 @@ for the run.
 Bring the merge to the running app. For a hosted mode, section 5 step 2
 already updated the main clone. For any other mode, fast-forward it with
 `git -C <main clone> pull --ff-only`, plus any local migration step the
-project documents; the merge yes covers the merged PR's migrations against
-the local database only. If the project's start command does not reload code, offer
-to restart its Terminal tab. Then tell the user what to look at in the app and
+project documents; the user's manual review of the PR covers its migrations
+against the local database only. If the project's start command does not
+reload code, offer to restart its Terminal tab. Then tell the user what to look at in the app and
 start any queued issue that was held for this merge.

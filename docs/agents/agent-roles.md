@@ -14,10 +14,31 @@ Use one role for each kind of work:
   tests, typecheck, build, and review gates.
 - **`/implement`** manages the development loop from the requested change through
   verification.
-- **`/code-review`** determines whether the branch is ready for review. It runs the
-  two-axis standards/spec review. Once the readiness gates in
+- **`/code-review`** determines whether the branch is ready; see
+  [Review routing](#review-routing). Once the readiness gates in
   [contributing](contributing.md) pass, `create-change-request` opens the GitHub
   change request.
+
+## Review routing
+
+Each kind of review has one route. Several installed skills match "review this
+PR"; use the route below, not whichever skill a phrase triggers.
+
+| Purpose | Route |
+| --- | --- |
+| Readiness review of a branch: correctness, repository standards and the originating issue | Claude Code's built-in `/code-review high <branch or PR>`, which reports correctness bugs and broken `CLAUDE.md` rules. `CLAUDE.md` imports `AGENTS.md`, but most standards live in the `docs/agents/` pages it links, which the built-in review does not read. So the reviewer then checks the diff by hand against the linked guidance for each changed area, and against the originating issue's acceptance criteria. Codex and Gemini have no built-in equivalent, so they also review correctness by hand: wrong results, crashes, missed edge cases, and callers the change breaks. |
+| Pre-change-request loop between an implementation and a review session | [`paired-review`](../../harness-skills/paired-review/SKILL.md). Its review session runs the readiness review above. |
+| Wording of review findings | `caveman-review`, the `paired-review` companion: one line per finding with location, problem and fix. |
+| Whole-repository quality audit | `ponytail-audit` from the Ponytail plugin. |
+| Merge approval | [`manual-review`](../../harness-skills/manual-review/SKILL.md): only the user's own review of the head commit. |
+
+`mattpocock-skills:code-review` (parallel Standards and Spec subagents) and
+`ponytail-review` (correctness, safety, load, tests and leanness of a change)
+are not routes for any harness gate. Both overlap the readiness review: the
+built-in review and the guidance check cover Standards, and the issue check
+covers Spec, so running either one would review the same diff twice. Plugin skills cannot be
+retired one at a time, so they stay installed. Run them only when the user
+asks for one by name; their findings do not replace the readiness review.
 
 ## UI design routing
 
@@ -60,10 +81,18 @@ launcher, hook-free operation, and fallback.
 When a task's owning project is unclear, route `project-discovery` and inspect
 `pnpm projects --json` before repository intake. Use
 `pnpm capabilities route codex project-discovery` (or `gemini` or `claude`) for the skill.
-It supplies project evidence for broader scope decisions; `scope-router` may
-compose it as a companion. Discovery recommends ownership without registration
+It also decides where a new capability belongs: an existing or new project, or
+the harness as code, a skill, a plugin, or an automation. Discovery recommends ownership without registration
 or provisioning. Missing project metadata remains uncertainty, not a new-project
 signal.
+
+## Session retrospective routing
+
+To review a finished session, or the agent setup before a new workflow, for
+improvements to skills, instructions, checks, tools, or configuration, run
+`pnpm capabilities route <provider> agent-system-audit`. It is the only routed
+retrospective. The `retro` skill bundled in the `mattpocock-skills` Claude
+plugin covers the same ground and is not routed; do not use it.
 
 ## Backlog selection routing
 
@@ -88,8 +117,10 @@ Run `pnpm capabilities route <provider> interview` and read its
 interviewed, or interrogated; when triaging an underspecified issue or request;
 or when work depends on two or more linked decisions only the user can make.
 When only one question is open, ask it directly. Look up facts rather than
-asking for them. `interview` is the canonical design interview; upstream
-`grilling` and `grill-with-docs` stay installed but no longer route.
+asking for them. `interview` is the only interview route. Upstream `grilling`
+stays installed only because `improve-codebase-architecture` calls it; never run
+it directly, including the `mattpocock-skills:grilling` copy that Claude Code
+lists from the plugin. Use `interview` instead.
 
 ## Paired review routing
 
@@ -108,6 +139,13 @@ When opening a change request, or updating its body after a later push, run
 template, the before/after screenshots that UI changes require, and the
 publication guard rules for `gh pr` bodies.
 
+## Manual review routing
+
+Before merging any change request, when the user says they reviewed one, and
+after a push to a reviewed change request, run
+`pnpm capabilities route <provider> manual-review` and read its
+[skill](../../harness-skills/manual-review/SKILL.md).
+
 ## Orchestrator routing
 
 When told to act as the orchestrator of a project's implementation and review
@@ -118,6 +156,16 @@ feedback as they use it, run
 [skill](../../harness-skills/orchestrator/SKILL.md). It is Claude Code only,
 because it starts, messages, previews and archives sessions; Codex and Gemini
 are unavailable.
+
+## Consolidation routing
+
+When the user is falling behind across parallel sessions, asks what needs
+them, or asks to consolidate or start fresh, run
+`pnpm capabilities route claude consolidate` and read its
+[skill](../../harness-skills/consolidate/SKILL.md). It writes one ranked
+handoff of a project's open sessions, archives them on the user's approval,
+and starts one fresh session from the handoff.
+It is Claude Code only for the same reason as the orchestrator.
 
 ## Research destination routing
 
@@ -136,17 +184,34 @@ change-request handoff.
 
 ## Codebase architecture review
 
-For a read-only survey of architectural deepening opportunities, route the
-`codebase-architecture` capability before invoking its canonical skill:
+Two skills share the deep-module vocabulary; each has one route.
+
+- `codebase-design` designs or deepens one module's interface: where a seam
+  goes, what to hide, and how to compare interface alternatives. Use it when the
+  agent is doing the design work, and as the working vocabulary other skills
+  require.
+- `improve-codebase-architecture` surveys a whole codebase for deepening
+  opportunities and writes a human-readable HTML report of ranked candidates
+  for the user. Use it when the user wants to read and choose among
+  opportunities. It requires `codebase-design`, `grilling` and `domain-modeling`.
 
 ```sh
+pnpm capabilities route codex codebase-design
 pnpm capabilities route codex codebase-architecture
 ```
 
-The review produces an HTML report and candidate list. It does not implement a
-candidate. Its required `codebase-design` skill supplies the shared architecture
-vocabulary and design method. Take a selected opportunity through the design and
+A survey implements no candidate. Settle the selected candidate's open
+decisions with `interview`, then take it through `codebase-design` and the
 implementation workflow.
+
+## Diagnosis routing
+
+`diagnosing-bugs` is the one route for diagnosing a failure before editing:
+unknown causes, intermittent behavior, and performance regressions. Its
+work-shape capability is `diagnosis`. Run its feedback-loop, reproduction,
+hypothesis, and instrumentation phases; run the fix and cleanup phases only
+when the task authorizes implementation, otherwise report the cause and proof.
+`investigate-first` is no longer locked.
 
 ## Precedence
 

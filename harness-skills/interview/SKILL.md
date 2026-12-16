@@ -1,11 +1,11 @@
 ---
 name: interview
-description: Interview the user one question at a time, tracking the decision tree in a scratch file and recording domain docs as terms settle. Use when the user asks to be grilled, interviewed, or interrogated; when triaging an underspecified issue or request; or when work needs two or more linked decisions only the user can make. For one clarifying question, just ask it.
+description: Interview the user one question at a time, tracking the decision tree in a scratch file and recording domain docs as terms settle. Use when the user asks to be grilled, interviewed, or interrogated, or to stress-test a plan; when triaging an underspecified issue or request; or when work needs two or more linked decisions only the user can make. For one clarifying question, just ask it.
 ---
 
 # Interview the user
 
-Load the `domain-modeling` skill first and follow it for the whole session: it owns the glossary and ADRs.
+Load the `domain-modeling` skill first and follow it for the whole session: it owns the glossary and ADRs. If the repository has `CONTEXT.md` (or `CONTEXT-MAP.md`) and no `GLOSSARY.md`, offer once, before writing the first term, to convert it to `GLOSSARY.md` (or `GLOSSARY-MAP.md`), following the harness [Legacy CONTEXT.md](../../docs/agents/domain.md#legacy-contextmd) steps. If the user declines, that file is the glossary (or map): update it in place in its existing layout, never create `GLOSSARY.md`, and do not offer again this session.
 
 Interview the user until you reach a shared understanding. Map this as a **decision tree**: every decision branches into the decisions that hang off it. If mapping shows only one open decision, ask it directly and skip the tree file.
 
