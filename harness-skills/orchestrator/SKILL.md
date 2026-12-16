@@ -60,7 +60,8 @@ separate setting and does not choose a mode. In auto mode, read
 [reference/mode-auto.md](reference/mode-auto.md) before section 1; it changes
 the gates above, sections 1 to 3, section 5 step 6, and section 6. In feedback
 mode, read [reference/mode-feedback.md](reference/mode-feedback.md) before
-section 1; it changes the gates above, section 5 step 6, and section 6.
+section 1; it changes the gates above, when sections 1 and 2 run, section 5
+steps 6 and 7, and section 6.
 
 ## 1. Start an issue
 

@@ -19,18 +19,23 @@ with these changes:
   goes to the triage session to answer; relay its answer.
 
 The run lasts until the user ends it. When they do, send section 5 step 7's
-report, then stop the app if you started it.
+report, naming the triage session among the sessions you manage, then stop the
+app if you started it and offer to archive the triage session.
 
 ## 1. Start the project
 
 1. Resolve the project with `pnpm projects --json`. Without a `start` block,
    tell the user to add one ([starting a project's app](../../../docs/agents/project-configuration.md#starting-a-projects-app))
    and stop.
-2. Run `pnpm start <project> [--<mode>]` with `run_in_terminal` from the harness
-   root, so the user sees it in the Terminal panel. Use the mode the user
-   names, else the default. Link the tab and say where the app is served once
-   its output shows it.
-3. Rename this session `Orchestrator: <project> feedback`.
+2. Pick the mode the user names, else the default. `pnpm start` fast-forwards
+   a clean main clone before starting, which section 5 step 2 forbids for a
+   clone run against a hosted database. For a hosted mode, first update the
+   clone with the project's documented hosted update command, as section 5
+   step 2 does; if the project documents none, ask the user before starting.
+3. Run `pnpm start <project> [--<mode>]` with `run_in_terminal` from the harness
+   root, so the user sees it in the Terminal panel. Link the tab and say where
+   the app is served once its output shows it.
+4. Rename this session `Orchestrator: <project> feedback`.
 
 ## 2. Pre-start the triage session
 
@@ -62,12 +67,20 @@ Report drafts to me with the full title, body, labels and parent epic. Do not fi
    session's options. On their answer, have the triage session update the
    issue to `ready-for-agent`, then start it as in step 3.
 
+Drafts usually arrive on a turn the triage session's message began, where the
+app refuses `start_session`. When a start is refused, propose the
+implementation and review sessions as `own_initiative` cards with the same
+briefs, and tell the user in one line that the issue waits on those cards.
+
 Keep at most three implementation sessions working at once; queue the rest in
-filing order and name the queue in each report.
+filing order and name the queue in each report. This queue replaces section 6
+and section 5 step 7's backlog-select candidate for the run.
 
 ## 4. After a merge
 
-Section 5 updates the main clone the app runs from, which reloads the change
-in the running app. Tell the user what to look at in the app, then start the
-next queued issue. If the project's start command does not reload code, say
-so and offer to restart its Terminal tab.
+Bring the merge to the running app. For a hosted mode, section 5 step 2
+already updated the main clone. For any other mode, fast-forward it with
+`git -C <main clone> pull --ff-only`, plus any local migration step the
+project documents. If the project's start command does not reload code, offer
+to restart its Terminal tab. Then tell the user what to look at in the app and
+start the next queued issue.
