@@ -20,8 +20,9 @@ const decimalPattern = /(?<![\w+.()-]|(?<![\d.])\d+ |\) )-?(?:0|[1-9]\d*)\.\d{4,
 // Versions of 3+ dot-only segments, one of 5+ digits (caniuse-lite lockfile versions), and Chrome-style X.0.Y-N prereleases without a leading "+" are not phone numbers.
 // shortcut: a bare dotted phone whose second group is 0 and that has an extension is missed; add context (such as a preceding "@") if one turns up.
 const dottedVersionPattern = /^(?:\+?(?=[\d.]*\d{5})\d+(?:\.\d+){2,}|\d+\.0\.\d+-\d+(?:\.\d+)*)$/;
-// SVG viewBox values (attribute, JSX, or object form) and path data d="..." inside a tag on the same line (attribute or JSX form), possibly JSON-escaped, are not phone numbers.
-const svgAttributePattern = /(?:viewBox\s*[=:]|(?<=<\w[^<>]*\s)d\s*=)\s*\{?\\?["'][^"'\\]*/gi;
+// SVG viewBox values (attribute, JSX, or object form) and path data d="..." inside a tag on the same line (attribute or JSX form), possibly JSON-escaped, are not phone numbers;
+// nor is a line of a multi-line tag that starts with d="..." holding only path data (an M command, then path commands, numbers, signs, commas and dots).
+const svgAttributePattern = /(?:viewBox\s*[=:]|(?<=<\w[^<>]*\s)d\s*=|^\s*d\s*=(?=\s*\{?["']m[mlhvcsqtaz\d\s,.+-]*["']))\s*\{?\\?["'][^"'\\]*/gi;
 
 // Drops the diff marker so it cannot join the line's first token, such as a date read as "+2026-...".
 function addedLines(diff: string): string[] {

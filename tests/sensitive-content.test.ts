@@ -109,6 +109,8 @@ describe("findSensitiveContent", () => {
       `+<path d = '${pathData}' />`,
       `+<path d={"${pathData}"} />`,
       `+${JSON.stringify(`<path d="${pathData}"/>`)}`,
+      `+      d="${["M0", "0C-8-10-10-14-10-20a10", "10", "0", "0", "1", "20", "0c0", "6-2", "10-10", "20z"].join(" ")}"`,
+      `+  d={"${pathData}"}`,
       `+      "when": ${when},`,
       `+${when}`,
     ].join("\n"));
@@ -136,6 +138,8 @@ describe("findSensitiveContent", () => {
       `+Tel ${["+33", "1", "4567"].join(".")}-8901`,
       `+Tel ${["43", "1", "58801"].join(".")}-12`,
       `+id="${phone}"`,
+      `+  d="${phone}"`,
+      `+  data-d="M ${phone}"`,
       `+const d = "${phone}";`,
       `+${["4", "1765", "300", "000", "000"].join("")}`,
     ].join("\n"));
@@ -149,6 +153,8 @@ describe("findSensitiveContent", () => {
       `${["+43", "1", "58801"].join(".")}-0`,
       `${["+33", "1", "4567"].join(".")}-8901`,
       `${["43", "1", "58801"].join(".")}-12`,
+      phone,
+      phone,
       phone,
       phone,
       ["4", "1765", "300", "000", "000"].join(""),
