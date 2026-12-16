@@ -1,6 +1,6 @@
 ---
 name: orchestrator
-description: Act as the orchestrator session that starts, relays for, previews, merges and archives a project's implementation and review sessions. Use when told you are the orchestrator of a project's sessions, or asked to start an implementation session for an issue or to run an epic in auto mode.
+description: Act as the orchestrator session that starts, relays for, previews, merges and archives a project's implementation and review sessions. Use when told you are the orchestrator of a project's sessions, asked to start an implementation session for an issue or to run an epic in auto mode, or asked to start a project and triage and work on feedback as the user uses it.
 ---
 
 # Orchestrate implementation and review sessions
@@ -46,12 +46,20 @@ The mode names how much of the loop the user steps into.
   stack dependent slices, file open questions as backlog items instead of
   guessing, and keep going until every PR is ready for the user's review.
   It never covers a merge: each PR still waits for the user's manual review.
+- **Feedback:** the user names a project and sends feedback while using its
+  app. You start the app, have a triage session turn feedback into issues,
+  file them, and start each ready issue. Each PR still waits for the user's
+  manual review.
 
 Choose auto when the user asks for auto mode for this orchestrator run, or asks
-you to work through an epic without them; otherwise attended. Claude Code's
-auto permission mode is a separate setting and does not choose this mode. In
-auto mode, read [reference/mode-auto.md](reference/mode-auto.md) before
-section 1; it changes the gates above, sections 1 to 3, section 5 step 6, and
+you to work through an epic without them. Choose feedback when the user asks
+for feedback mode, or asks you to start a project and work on their feedback
+as they use it. Otherwise attended. Claude Code's auto permission mode is a
+separate setting and does not choose a mode. In auto mode, read
+[reference/mode-auto.md](reference/mode-auto.md) before section 1; it changes
+the gates above, sections 1 to 3, section 5 step 6, and section 6. In feedback
+mode, read [reference/mode-feedback.md](reference/mode-feedback.md) before
+section 1; it changes the gates above, section 5 steps 6 and 7, and
 section 6.
 
 ## 1. Start an issue
