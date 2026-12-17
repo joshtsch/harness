@@ -166,7 +166,8 @@ export function initWorkloadResources({ workload, references, harnessRoot, home 
     const masterCopy = { title: `${account} service account token`, category: "API_CREDENTIAL", fields: [{ id: "credential", type: "CONCEALED", label: "credential", value: credential }] };
     let copySaved = true;
     try {
-      op(["item", "create", "-"], { input: JSON.stringify(masterCopy) });
+      // The real op requires --category even when the JSON on stdin names one.
+      op(["item", "create", "--category", "API Credential", "-"], { input: JSON.stringify(masterCopy) });
     } catch {
       copySaved = false;
     }
@@ -181,7 +182,7 @@ export function initWorkloadResources({ workload, references, harnessRoot, home 
   if (runtime.length > 1) throw new Error(`Vault ${vault} holds ${runtime.length} items titled runtime; keep one.`);
   if (runtime.length === 0) {
     const item = { title: "runtime", category: "SECURE_NOTE", fields: names.map((name) => ({ label: name, type: "CONCEALED", value: "" })) };
-    op(["item", "create", "--vault", vault, "-"], { input: JSON.stringify(item) });
+    op(["item", "create", "--category", "Secure Note", "--vault", vault, "-"], { input: JSON.stringify(item) });
     steps.push({ step: "runtime item", outcome: "created", detail: `empty fields ${names.join(", ")}` });
   } else {
     // Only labels are kept; values are dropped as soon as the JSON is parsed.

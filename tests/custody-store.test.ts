@@ -47,6 +47,7 @@ function fakeOnePasswordCli(items: Item[]): OnePasswordRunner {
     }
     if (verb === "create") {
       expect(args.at(-1)).toBe("-");
+      if (!args.includes("--category")) throw new Error("1Password operation op item create failed: [ERROR] provide the item category with '--category' flag");
       stored.push({ id: `id-${stored.length}`, ...JSON.parse(input!) });
       return "";
     }

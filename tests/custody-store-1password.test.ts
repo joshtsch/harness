@@ -12,6 +12,7 @@ const log = path.join(__dirname, "calls.jsonl");
 const stdin = process.argv.includes("-") || process.argv[3] === "edit" ? fs.readFileSync(0, "utf8") : "";
 const seen = Object.keys(process.env).filter((name) => name.startsWith("OP_")).sort();
 fs.appendFileSync(log, JSON.stringify({ args: process.argv.slice(2), stdin, seen }) + "\\n");
+if (process.argv[3] === "create" && !process.argv.includes("--category")) { console.error("[ERROR] provide the item category with '--category' flag"); process.exit(1); }
 if (process.env.FAKE_OP_REFUSE) { console.error("[ERROR] authorization prompt dismissed, please try again"); process.exit(1); }
 if (process.argv[3] === "list") console.log("[]");
 `;
@@ -47,7 +48,7 @@ describe("1Password adapter against the op CLI", () => {
   it("passes item contents on stdin, never as an argument", async () => {
     await custodyStoreOn(new OnePasswordVault()).putRecord("coverage", Buffer.from("ciphertext"));
     const create = calls().at(-1)!;
-    expect(create.args).toEqual(["item", "create", "--vault", "Private", "-"]);
+    expect(create.args).toEqual(["item", "create", "--category", "Secure Note", "--vault", "Private", "-"]);
     expect(create.args.join(" ")).not.toContain(Buffer.from("ciphertext").toString("base64"));
     expect(JSON.parse(create.stdin)).toMatchObject({ title: "Harness Secure Record: coverage", category: "SECURE_NOTE" });
   });

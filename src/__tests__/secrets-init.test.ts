@@ -32,6 +32,7 @@ if (noun === "vault" && verb === "list") {
 } else if (noun === "vault" && verb === "create") { state.vaults.push(args[2]); save(); }
 else if (noun === "service-account" && verb === "create") { state.account = { name: args[2], vault: flag("--vault").split(":")[0] }; save(); process.stdout.write("${fakeValue}\\n"); }
 else if (noun === "item" && verb === "create") {
+  if (!args.includes("--category")) { console.error("[ERROR] provide the item category with '--category' flag"); process.exit(1); }
   const item = { id: "id" + Math.random().toString(36).slice(2), ...stdin() };
   if (args.includes("--vault")) (state.items[flag("--vault")] ??= []).push(item); else state.private.push(item);
   save();
