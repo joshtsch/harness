@@ -58,6 +58,11 @@ describe("secret command guard", () => {
     "op run -- /usr/bin/env op read op://a/b/c",
     "op run -- timeout 5 op read op://a/b/c",
     "nice bw unlock",
+    "pnpm secrets:sync app --to hcp",
+    "pnpm -C ../harness secrets:sync app --to workers",
+    "pnpm run secrets:sync app --to github && echo --dry-run",
+    "node --import tsx scripts/secrets-sync.ts app --to vercel",
+    "op run --env-file .env.op -- node --import tsx scripts/secrets-sync.ts app --to vercel --resolved",
   ])("blocks %s and sends the user to their own terminal", (command) => {
     const result = run(command);
     expect(result.status).toBe(2);
@@ -89,6 +94,10 @@ describe("secret command guard", () => {
     "git commit -m 'op: read docs'",
     "echo op read",
     "cd op",
+    "pnpm secrets:sync app --to hcp --dry-run",
+    "pnpm secrets:sync app --dry-run --to workers",
+    "git add scripts/secrets-sync.ts src/secret-sync.ts",
+    "vitest run src/__tests__/secrets-sync.test.ts",
   ])(
     "allows %s",
     (command) => expect(run(command).status).toBe(0),

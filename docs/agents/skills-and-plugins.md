@@ -261,6 +261,8 @@ sessions started in `projects/`.
   the 1Password CLI (`op`) the same way, except `run`, `whoami`,
   `service-account ratelimit`, `--help` and `--version`; `op inject` is
   blocked because it writes plaintext files, and so is `op run --no-masking`.
+  `secrets:sync` is blocked unless it has `--dry-run`, because it copies
+  values to hosting platforms.
   A secret CLI after ` -- ` counts as a command, so `op run -- op read …` is
   blocked. A quoted argument that starts with a secret CLI name is blocked too; pass such
   text with `--body-file`. It tells the

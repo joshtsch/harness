@@ -85,8 +85,9 @@ The Families plan allows 1,000 service-account requests a day across the whole
 account. Hosted apps therefore never fetch from 1Password per request or per
 cold start. Their values are copied to the platform's own secrets (Cloudflare
 Worker secrets, Vercel, HCP Terraform, GitHub Actions) by the owner, through
-`pnpm secrets:sync` once it exists
-([#344](https://github.com/joshtsch/harness/issues/344)). Local runs and
+`pnpm secrets:sync`
+([#344](https://github.com/joshtsch/harness/issues/344),
+[hosted copies](../agents/project-configuration.md#hosted-copies)). Local runs and
 scripts read at run time. If the daily limit is reached, revisit the plan,
 not the layout.
 
