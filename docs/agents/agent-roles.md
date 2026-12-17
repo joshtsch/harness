@@ -66,9 +66,8 @@ inconsistency with optional draft tracker issues. Route it with
 list of drift to triage. Use `ui-design` to judge or improve the interface
 itself.
 
-Paired review of any change that
-adds or changes a UI element includes an Impeccable critique; see
-[UI critique](session-completion.md#ui-critique).
+Paired review of any change that adds or changes a UI element includes an
+Impeccable critique; see [UI critique](session-completion.md#ui-critique).
 
 Resolve the installed skill's absolute base directory, then run its launcher
 with the target project's harness-managed worktree as the working directory.

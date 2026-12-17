@@ -159,8 +159,8 @@ while `improve-codebase-architecture` writes an HTML report for the user to read
 
 `pnpm capabilities check` allows one canonical skill per capability, so two
 routed skills always have separate capabilities. Whether two capabilities
-overlap is a judgment call, so paired review checks it when a change adds or
-reroutes a skill.
+overlap is a judgment call, so the routing review in
+[contributing](contributing.md) checks it when a change adds or reroutes a skill.
 
 ## Local skill development
 
