@@ -117,6 +117,11 @@ describe("loadProjectsConfig", () => {
     await expect(loadProjectsConfig(configPath)).rejects.toThrow("env_files must not repeat a destination");
     await withEnvFiles("      - source: .env", "        target: .env");
     await expect(loadProjectsConfig(configPath)).rejects.toThrow("env_files[0].target is not supported");
+
+    await writeFile(localPath, ["projects:", "  example-project:", "    secret_references: .env.op"].join("\n"));
+    expect((await loadProjectsConfig(configPath))["example-project"]!.secretReferences).toBe(".env.op");
+    await writeFile(localPath, ["projects:", "  example-project:", "    secret_references: ../.env.op"].join("\n"));
+    await expect(loadProjectsConfig(configPath)).rejects.toThrow("projects.example-project.secret_references must be a relative path inside its checkout");
   });
 
   it("rejects optional quality checks", async () => {

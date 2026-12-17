@@ -29,6 +29,7 @@ Each project entry should identify:
 - required project-specific lint and format checks (`quality.lint` and
   `quality.format`);
 - optional `env_files` to copy into new worktrees (see [worktree env files](#worktree-env-files));
+- optional `secret_references` for `pnpm secrets:run` (see [run-time variables](#run-time-variables));
 - an optional `start` block for `pnpm start` (see [starting a project's app](#starting-a-projects-app));
 - verification and other optional workflow commands.
 
@@ -251,6 +252,36 @@ session manifest:
 - An existing destination is kept and reported `skipped`. Pass
   `--overwrite-env-files` to replace it.
 - Written files have mode `0600`.
+
+## Run-time variables
+
+`pnpm secrets:run <workload> -- <command> [args...]` runs a command with the
+variables its app reads at run time
+([ADR-0021](../adr/0021-1password-for-secrets.md)). It is the only interface
+projects, docs and agents name for them; the secrets provider's CLI stays
+inside `src/workload-secrets.ts`. The workload is a configured project, which
+names its references file:
+
+```yaml
+secret_references: .env.op   # relative to the checkout the command runs in
+```
+
+The command runs in the directory `pnpm` was invoked from (`INIT_CWD`), so run
+it from the project checkout with `pnpm -C <harness root> secrets:run`. The
+references file holds only blank lines and `NAME=op://<vault>/runtime/NAME`
+lines, never values. The token comes from
+`~/.config/harness/op/<workload>.token` and is set only for the provider's
+process. The command refuses, before running anything, when:
+
+- the workload is unknown or has no `secret_references`;
+- the token file is missing, accessible by group or others (fix with
+  `chmod 600`), or inside the harness tree;
+- the references file is missing or holds any other line; errors give line
+  numbers, not contents.
+
+Error messages never include the token. Each run spends requests from the
+account's shared daily service-account allowance, so do not call it in a tight
+loop. `secret_references` is project-specific and cannot be set in defaults.
 
 ## Starting a project's app
 
