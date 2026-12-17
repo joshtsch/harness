@@ -376,8 +376,9 @@ files or output:
 | `hcp` | HCP Terraform workspace variables API: updates or creates `env` variables with `sensitive = true`, using the owner's HCP Terraform user token and `TFE_ADDRESS` (default `https://app.terraform.io`) |
 | `github` | `gh secret set NAME --repo <repo> [--env <environment>]` per variable, value on stdin |
 
-`hcp` uses the project's `hcp_workspace`, in `hcp_organization` or else
-`TF_VAR_tfe_organization`. It reads the user token from `TFE_TOKEN` when that
+`hcp` uses the project's `hcp_workspace`, in `hcp_organization`, else an
+exported `TF_VAR_tfe_organization`, else the project's own
+`TF_CLOUD_ORGANIZATION` when the references file declares it. It reads the user token from `TFE_TOKEN` when that
 is exported, and otherwise from an API Credential item titled
 `HCP Terraform user token` in your Private vault, field `credential`. That read
 runs as you, unlocked by the 1Password app, with any inherited service account,

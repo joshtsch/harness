@@ -37,17 +37,18 @@ if (!project) fail(`Unknown project ${workload}; run pnpm projects to list confi
 if (!project.secretReferences) fail(`Project ${workload} has no references file; set projects.${workload}.secret_references (see docs/agents/project-configuration.md).`);
 const targets = project.secretSync ?? {};
 if (!targets[target]) fail(`Project ${workload} has no ${target} target; set projects.${workload}.secret_sync.${target} in projects.local.yml.`);
-const hcp = target === "hcp" ? { organization: project.hcpOrganization ?? process.env.TF_VAR_tfe_organization ?? "", workspace: project.hcpWorkspace! } : undefined;
-if (hcp && !hcp.organization) fail(`Set projects.${workload}.hcp_organization or TF_VAR_tfe_organization to sync to hcp.`);
-
 // pnpm runs scripts from the harness root; INIT_CWD is the checkout the caller ran it from.
 const cwd = process.env.INIT_CWD ?? process.cwd();
 const references = resolve(cwd, project.secretReferences);
-const destination = describeTarget(target, targets, hcp);
 
 try {
   const names = checkReferencesFile(references);
   if (names.length === 0) fail(`References file ${references} names no variables.`);
+  // Else the workload's own TF_CLOUD_ORGANIZATION, which has a value only under op run.
+  const workloadOrganization = names.includes("TF_CLOUD_ORGANIZATION") ? (resolved ? process.env.TF_CLOUD_ORGANIZATION : "$TF_CLOUD_ORGANIZATION") : undefined;
+  const hcp = target === "hcp" ? { organization: project.hcpOrganization ?? process.env.TF_VAR_tfe_organization ?? workloadOrganization ?? "", workspace: project.hcpWorkspace! } : undefined;
+  if (hcp && !hcp.organization) fail(`Set projects.${workload}.hcp_organization or TF_VAR_tfe_organization, or declare TF_CLOUD_ORGANIZATION in the references file, to sync to hcp.`);
+  const destination = describeTarget(target, targets, hcp);
   const clashes = target === "hcp" ? names.filter((name) => hcpSettings.includes(name)) : [];
   if (clashes.length > 0) fail(`The references file names ${clashes.join(", ")}, which the hcp target reads from your own environment; rename the variable to sync it to hcp.`);
   if (dryRun) {

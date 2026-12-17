@@ -73,6 +73,7 @@ fi
 [ "$1" = run ] && [ "$2" = --env-file ] && [ "$4" = -- ] || exit 9
 export ALPHA='${values.ALPHA}'
 export BETA='${values.BETA}'
+export TF_CLOUD_ORGANIZATION=workload-org
 shift 4
 exec "$@"
 `);
@@ -195,6 +196,30 @@ describe("pnpm secrets:sync", () => {
     expect(calls() + result.output).not.toContain(vaultMark);
     expect(requests).toHaveLength(4);
     expect(requests.every(({ auth }) => auth === `Bearer ${vaultMark}`)).toBe(true);
+  });
+
+  it("falls back to the workload's TF_CLOUD_ORGANIZATION when no organization is configured or exported", async () => {
+    const { run } = setup(["hcp: {}"]);
+    const config = join(directory, "projects.yml");
+    writeFileSync(config, readFileSync(config, "utf8").replace("    hcp_organization: example-org\n", ""));
+    writeFileSync(join(directory, "checkout", ".env.op"), "ALPHA=op://app/runtime/ALPHA\nTF_CLOUD_ORGANIZATION=op://app/runtime/TF_CLOUD_ORGANIZATION\n");
+    const dry = await run(["app", "--to", "hcp", "--dry-run"]);
+    expect(dry.status).toBe(0);
+    expect(dry.output).toContain("workspace $TF_CLOUD_ORGANIZATION/app-ws");
+    const { requests, address } = await startHcp();
+    const result = await run(["app", "--to", "hcp"], { TFE_ADDRESS: address });
+    expect(result.status).toBe(0);
+    expect(requests[0]?.url).toBe("/api/v2/organizations/workload-org/workspaces/app-ws");
+  });
+
+  it("refuses hcp with no organization from config, environment or references, before calling op", async () => {
+    const { run, calls } = setup(["hcp: {}"]);
+    const config = join(directory, "projects.yml");
+    writeFileSync(config, readFileSync(config, "utf8").replace("    hcp_organization: example-org\n", ""));
+    const result = await run(["app", "--to", "hcp"]);
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("declare TF_CLOUD_ORGANIZATION");
+    expect(calls()).toBe("");
   });
 
   it("names the Private vault item when the token is missing, before any HCP request", async () => {
