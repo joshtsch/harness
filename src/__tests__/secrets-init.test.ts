@@ -89,6 +89,11 @@ describe("pnpm secrets:init", () => {
     expect(calls().split("\n").filter((line) => line.endsWith("[token]"))).toEqual(["vault list --format json [token]"]);
     // OP_ACCOUNT keeps choosing the owner's account for owner calls.
     expect(calls()).toContain("vault create app [account]\n");
+    // The real op requires these exact category names; the fake only checks the flag is present.
+    expect(calls().split("\n").filter((line) => line.startsWith("item create"))).toEqual([
+      "item create --category API Credential - [account]",
+      "item create --category Secure Note --vault app - [account]",
+    ]);
     const after = state();
     expect(after.vaults).toContain("app");
     expect(after.items.app[0].title).toBe("runtime");
