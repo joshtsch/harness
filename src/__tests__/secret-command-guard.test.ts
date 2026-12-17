@@ -63,6 +63,16 @@ describe("secret command guard", () => {
     "pnpm run secrets:sync app --to github && echo --dry-run",
     "node --import tsx scripts/secrets-sync.ts app --to vercel",
     "op run --env-file .env.op -- node --import tsx scripts/secrets-sync.ts app --to vercel --resolved",
+    "pnpm secrets:sync app --to hcp $(: --dry-run )",
+    "pnpm secrets:sync app --to hcp \x60: --dry-run\x60",
+    "pnpm secrets:sync app --to hcp $(printf '' ' --dry-run')",
+    "pnpm secrets:sync app --to hcp ' --dry-run'",
+    "npm run secrets:sync app --dry-run -- --to hcp",
+    "npm run secrets:sync -- app --to hcp",
+    "npm run-script secrets:sync -- app --to hcp",
+    "pnpm run-script secrets:sync app --to hcp",
+    "bun scripts/secrets-sync.ts app --to hcp",
+    "bun run secrets:sync app --to hcp",
   ])("blocks %s and sends the user to their own terminal", (command) => {
     const result = run(command);
     expect(result.status).toBe(2);
@@ -96,6 +106,8 @@ describe("secret command guard", () => {
     "cd op",
     "pnpm secrets:sync app --to hcp --dry-run",
     "pnpm secrets:sync app --dry-run --to workers",
+    "npm run secrets:sync -- app --to hcp --dry-run",
+    "pnpm run-script secrets:sync app --to vercel --dry-run",
     "git add scripts/secrets-sync.ts src/secret-sync.ts",
     "vitest run src/__tests__/secrets-sync.test.ts",
   ])(

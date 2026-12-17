@@ -12,6 +12,9 @@ export function isSyncTarget(value: string): value is SyncTarget {
   return (syncTargets as readonly string[]).includes(value);
 }
 
+/** Settings the hcp target reads from the owner's environment; a workload variable of the same name would replace them under op run. */
+export const hcpSettings = ["TFE_TOKEN", "TFE_ADDRESS", "TF_VAR_tfe_organization"];
+
 export interface HcpWorkspace {
   organization: string;
   workspace: string;
@@ -45,14 +48,14 @@ export interface PushOptions {
 export async function pushSecrets({ target, targets, values, cwd, env, hcp }: PushOptions): Promise<void> {
   // A synced name such as GH_TOKEN or VERCEL_TOKEN must not change how the platform CLI signs in.
   const cliEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !Object.hasOwn(values, name)));
-  // Wrangler is usually a project dependency rather than a global install.
-  cliEnv.PATH = [join(cwd, "node_modules", ".bin"), env.PATH].filter(Boolean).join(delimiter);
   const names = Object.keys(values);
   switch (target) {
     case "workers": {
       const { worker, env: workerEnv } = targets.workers ?? {};
       const args = ["secret", "bulk", ...(worker ? ["--name", worker] : []), ...(workerEnv ? ["--env", workerEnv] : [])];
-      await runWithStdin("wrangler", args, JSON.stringify(values), cwd, cliEnv);
+      // Wrangler is usually a project dependency rather than a global install; only it gets the checkout's bin first.
+      const wranglerEnv = { ...cliEnv, PATH: [join(cwd, "node_modules", ".bin"), cliEnv.PATH].filter(Boolean).join(delimiter) };
+      await runWithStdin("wrangler", args, JSON.stringify(values), cwd, wranglerEnv);
       return;
     }
     case "vercel":
@@ -64,7 +67,7 @@ export async function pushSecrets({ target, targets, values, cwd, env, hcp }: Pu
       return;
     }
     case "hcp":
-      await upsertHcpVariables(values, hcp!, env);
+      await upsertHcpVariables(values, hcp!, cliEnv);
       return;
   }
 }

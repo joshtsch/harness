@@ -45,9 +45,14 @@ if (new RegExp(String.raw`${commandWord}(?:pnpm|npm|yarn)\s+(?:-\S+(?:\s+[^-\s]\
   blocked.push("`hcp:projects`, which reads the protected project inputs");
 }
 // `secrets:sync` copies workload values to hosting platforms (ADR-0021); only its dry run, which prints names, is the agent's.
-const secretsSync = new RegExp(String.raw`${commandWord}(?:pnpm|npm|yarn)\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*(?:run\s+)?secrets:sync(?=$|[\s;&|)"'\x60])([^;&|\n#]*)|\b(?:tsx|node)\s[^;&|\n#]*?secrets-sync\.ts\b([^;&|\n#]*)`, "g");
+const secretsSync = new RegExp(String.raw`${commandWord}(?<runner>pnpm|npm|yarn|bun)\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*(?:run(?:-script)?\s+)?secrets:sync(?=$|[\s;&|)"'\x60])(?<args>[^;&|\n#]*)|\b(?:tsx|node|bun)\s[^;&|\n#]*?secrets-sync\.ts\b(?<direct>[^;&|\n#]*)`, "g");
 for (const match of command.matchAll(secretsSync)) {
-  if (!/(?:^|\s)--dry-run(?=$|[\s"'])/.test(match[1] ?? match[2] ?? "")) blocked.push("`secrets:sync` without `--dry-run`, which copies values to hosting platforms");
+  let args = match.groups.args ?? match.groups.direct;
+  // npm keeps flags before ` -- ` for itself, so only what follows reaches the script.
+  if (match.groups.runner === "npm") args = args.includes(" -- ") ? args.slice(args.indexOf(" -- ") + 4) : "";
+  // Substitutions and quotes can hide or drop the flag; fail closed rather than parse them.
+  const plain = !/[$\x60"'\\]/.test(args);
+  if (!plain || !/(?:^|\s)--dry-run(?=$|\s)/.test(args)) blocked.push("`secrets:sync` without `--dry-run`, which copies values to hosting platforms");
 }
 if (new RegExp(String.raw`${commandWord}(?:bash\s+|sh\s+)?(?:[\w.~/-]*/)?hcp-inputs-note-wizard\.sh(?=$|[\s;&|)"'\x60])`).test(command)) {
   blocked.push("the project inputs note wizard");

@@ -297,8 +297,8 @@ pnpm -C <harness root> secrets:sync <project> --to workers|vercel|hcp|github [--
 ```
 
 Run it from the project checkout, as with `secrets:run`. Each target the
-project may receive is declared in `projects.local.yml`, and `secret_sync`
-cannot be set in defaults:
+project may receive is declared in `projects.local.yml`; `secret_sync` is
+rejected in `projects.yml` and in defaults:
 
 ```yaml
 secret_sync:
@@ -325,7 +325,7 @@ files or output:
 `TF_VAR_tfe_organization`. Name a variable `TF_VAR_<name>` to use it as a
 Terraform input. The platform tools run without the synced names in their
 environment, so a variable such as `GH_TOKEN` cannot change how they sign in.
-The first failing write stops the run. Each sync spends 1Password requests, so
+Vercel stores `production` and `preview` values as sensitive by default; `development` values stay readable in the dashboard. A workload variable named `TFE_TOKEN`, `TFE_ADDRESS` or `TF_VAR_tfe_organization` cannot go to `hcp`, because the sync reads those from your own environment. The first failing write stops the run. Each sync spends 1Password requests, so
 run it when a value changes, not on every deploy. Agents may run only
 `--dry-run`; the secret guard blocks the rest and sends the user to their own
 terminal.

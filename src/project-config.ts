@@ -388,6 +388,11 @@ export async function loadHarnessConfig(filePath: string, options: LoadProjectsC
   if (localConfigPath && isRecord(publicRaw) && "provider_accounts" in publicRaw) {
     throw new Error("provider_accounts is private account metadata; move it from projects.yml to projects.local.yml");
   }
+  if (localConfigPath && isRecord(publicRaw) && isRecord(publicRaw.projects)) {
+    for (const [name, project] of Object.entries(publicRaw.projects)) {
+      if (isRecord(project) && "secret_sync" in project) throw new Error(`projects.${name}.secret_sync names hosting targets for this installation; move it from projects.yml to projects.local.yml`);
+    }
+  }
   if (localConfigPath) {
     try {
       const localRaw = parse(await readFile(localConfigPath, "utf8"));

@@ -52,8 +52,9 @@ function setup(secretSync: string[]) {
     "    hcp_workspace: app-ws",
     "    hcp_organization: example-org",
     "    secret_references: .env.op",
-    ...(secretSync.length ? ["    secret_sync:", ...secretSync.map((line) => `      ${line}`)] : []),
   ].join("\n"));
+  // secret_sync is installation-specific, so it lives only in the local overlay.
+  if (secretSync.length) writeFileSync(join(directory, "projects.local.yml"), ["projects:", "  app:", "    secret_sync:", ...secretSync.map((line) => `      ${line}`)].join("\n"));
   const tokenPath = join(home, ".config", "harness", "op", "app.token");
   writeFileSync(tokenPath, "ops_fake42\n");
   chmodSync(tokenPath, 0o600);
@@ -172,6 +173,15 @@ describe("pnpm secrets:sync", () => {
     ]);
   });
 
+  it("refuses hcp when a synced name would replace the owner's HCP settings, before calling op", async () => {
+    const { run, calls } = setup(["hcp: {}"]);
+    writeFileSync(join(directory, "checkout", ".env.op"), "TFE_ADDRESS=op://app/runtime/TFE_ADDRESS\n");
+    const result = await run(["app", "--to", "hcp"], { TFE_ADDRESS: "http://127.0.0.1:9" });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("TFE_ADDRESS");
+    expect(calls()).toBe("");
+  });
+
   it("refuses a target the project does not configure, before calling op", async () => {
     const { run, calls } = setup(["vercel: { environment: production }"]);
     const result = await run(["app", "--to", "github"]);
@@ -207,6 +217,11 @@ describe("secret_sync configuration", () => {
   it("parses targets and their options", async () => {
     const projects = await load(["hcp_workspace: app-ws", "secret_sync: { workers: {}, hcp: null, github: { repo: example/app, environment: prod } }"]);
     expect(projects.app?.secretSync).toEqual({ workers: {}, hcp: {}, github: { repo: "example/app", environment: "prod" } });
+  });
+
+  it("rejects secret_sync in the public projects.yml", async () => {
+    await load(["secret_sync: { workers: {} }"]).catch(() => undefined);
+    await expect(loadProjectsConfig(join(directory, "projects.yml"), { resolveEnvironment: false })).rejects.toThrow("move it from projects.yml to projects.local.yml");
   });
 
   it.each([

@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadProjectsConfig } from "../src/project-config.js";
-import { describeTarget, isSyncTarget, pushSecrets, syncTargets } from "../src/secret-sync.js";
+import { describeTarget, hcpSettings, isSyncTarget, pushSecrets, syncTargets } from "../src/secret-sync.js";
 import { checkReferencesFile, runWithWorkloadSecrets } from "../src/workload-secrets.js";
 
 const usage = `Usage: pnpm secrets:sync <project> --to ${syncTargets.join("|")} [--dry-run]`;
@@ -48,6 +48,8 @@ const destination = describeTarget(target, targets, hcp);
 try {
   const names = checkReferencesFile(references);
   if (names.length === 0) fail(`References file ${references} names no variables.`);
+  const clashes = target === "hcp" ? names.filter((name) => hcpSettings.includes(name)) : [];
+  if (clashes.length > 0) fail(`The references file names ${clashes.join(", ")}, which the hcp target reads from your own environment; rename the variable to sync it to hcp.`);
   if (dryRun) {
     console.log(`Would copy to ${destination}:`);
     for (const name of names) console.log(`  ${name}`);
