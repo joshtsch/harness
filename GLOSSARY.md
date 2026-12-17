@@ -368,6 +368,18 @@ _Avoid_: Reviewer agent, code-review run
 A session that coordinates one project's implementation and review sessions: it starts them, relays their questions to the user, previews their work, and merges and archives on the user's say-so. It does only orchestration; other work, including project code, goes to a session it starts.
 _Avoid_: Supervisor, parent session (which names only the session-start relationship)
 
+**Status board**:
+The local page that shows the owner's sessions, change requests, review state and running apps, and takes their manual review approvals.
+_Avoid_: Supervisor, dashboard
+
+**Manual review approval**:
+A successful `manual-review` check from the harness review App on a change request's current head commit, posted only after the owner's review. Any new head commit leaves the change request unapproved.
+_Avoid_: Chat approval, LGTM
+
+**Review list**:
+The running list of open change requests with each one's head commit, paired review state and manual review approval.
+_Avoid_: Review queue, PR list
+
 **Skill**:
 A bounded procedure for performing a specific task within the active policy, workflow, and mode.
 _Avoid_: Rule, mode
