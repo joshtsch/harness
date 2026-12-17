@@ -98,6 +98,18 @@ describe("secret command guard", () => {
     "cat .env*",
     "rg SECRET .env.op",
     'sh -c "cat .dev.vars"',
+    'OP_SERVICE_ACCOUNT_TOKEN="$(cat ~/.config/harness/op/x.token)" op run --env-file .env.op -- pnpm dev',
+    "cat ~/.config/harness/op/home.token",
+    "head -c 10 ~/.terraform.d/credentials.tfrc.json",
+    "cat ~/.aws/credentials",
+    "grep oauth_token ~/.config/gh/hosts.yml",
+    "cat ~/Library/Preferences/.wrangler/config/default.toml",
+    "cat infrastructure/hcp/onboarding.auto.tfvars",
+    "jq . terraform.tfstate.backup",
+    "cat certs/server.pem",
+    "cat tls.key",
+    "base64 < bundle.p12",
+    "cat ~/.ssh/id_ed25519",
   ])("blocks %s and sends the user to their own terminal", (command) => {
     const result = run(command);
     expect(result.status).toBe(2);
@@ -125,7 +137,6 @@ describe("secret command guard", () => {
     "bws project list",
     "bws --version",
     "op run --env-file .env.op -- pnpm dev",
-    'OP_SERVICE_ACCOUNT_TOKEN="$(cat ~/.config/harness/op/x.token)" op run --env-file .env.op -- pnpm dev',
     "op whoami",
     "op service-account ratelimit",
     "op --help",
@@ -149,6 +160,10 @@ describe("secret command guard", () => {
     "test -f .dev.vars && echo present",
     "grep -n dev.vars docs/agents/data-safety.md",
     "cat <<EOF > notes.md",
+    "cat ~/.ssh/id_ed25519.pub",
+    "pnpm secrets:run home -- pnpm dev",
+    "terraform -chdir=infrastructure/hcp plan -var-file=onboarding.auto.tfvars",
+    "gh auth status",
   ])(
     "allows %s",
     (command) => expect(run(command).status).toBe(0),

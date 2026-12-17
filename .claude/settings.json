@@ -9,6 +9,11 @@
       "Read(**/.dev.vars)",
       "Read(**/.dev.vars.*)",
       "Read(!**/.dev.vars.example)",
+      "Read(**/*.tfvars)",
+      "Read(**/*.tfstate*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*.p12)",
       "Edit(**/.env)",
       "Edit(**/.env.*)",
       "Edit(**/*.env)",
@@ -16,6 +21,11 @@
       "Edit(**/.dev.vars)",
       "Edit(**/.dev.vars.*)",
       "Edit(!**/.dev.vars.example)",
+      "Edit(**/*.tfvars)",
+      "Edit(**/*.tfstate*)",
+      "Edit(**/*.pem)",
+      "Edit(**/*.key)",
+      "Edit(**/*.p12)",
       "Read(./.secure-documents/**)"
     ]
   },

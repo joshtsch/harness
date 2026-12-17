@@ -66,14 +66,20 @@ if (new RegExp(String.raw`${commandWord}(?:bash\s+|sh\s+)?(?:[\w.~/-]*/)?hcp-inp
 // shortcut: checks reader commands and `<` redirects that name the file; `grep -r .`, globs
 // that don't start with the name, and copies (`cp .env x`) get through. Upgrade to a shell parse if that matters.
 const credentialFile = (word) => {
-  const name = word.replace(/["']/g, "").split("/").pop();
-  return /^(?:\.env|\.dev\.vars)/.test(name) ? !/^\.(?:env|dev\.vars)\.example$/.test(name) : /\.env$/.test(name);
+  const path = word.replace(/["']/g, "");
+  const name = path.split("/").pop();
+  if (/^(?:\.env|\.dev\.vars)/.test(name)) return !/^\.(?:env|dev\.vars)\.example$/.test(name);
+  return (
+    /\.(?:env|tfvars|pem|key|p12)$|\.tfstate/.test(name) ||
+    /\.config\/harness\/op\/[^/]*\.token$|\.terraform\.d\/credentials\.tfrc\.json$|\.aws\/credentials$|\.config\/gh\/hosts\.yml$|\.wrangler\/config\/[^/]*\.toml$/.test(path) ||
+    (/\.ssh\/id_/.test(path) && !name.endsWith(".pub"))
+  );
 };
 const reader = new RegExp(String.raw`${commandWord}(?:\S*/)?(?:cat|tac|less|more|head|tail|sed|awk|gawk|grep|egrep|fgrep|rg|ag|strings|xxd|od|hexdump|bat|nl|cut|sort|uniq|diff|cmp|base64|jq|yq|source|\.)(?=$|\s)([^;&|\n)\x60]*)`, "g");
 const readArgs = [...command.matchAll(reader)].flatMap((match) => match[1].split(/\s+/));
 const redirects = [...command.matchAll(/<\s*([^\s;&|)<]+)/g)].map((match) => match[1]);
 if ([...readArgs, ...redirects].some(credentialFile)) {
-  blocked.push("a read of a credential file (`.env*` other than `.env.example`, or `.dev.vars*` other than `.dev.vars.example`)");
+  blocked.push("a read of a credential file (env, `.dev.vars`, key, Terraform or CLI token file)");
 }
 
 if (blocked.length > 0) {
