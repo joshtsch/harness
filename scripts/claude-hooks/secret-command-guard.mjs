@@ -2,7 +2,8 @@
 // secrets (ADR-0019) in an agent's view: Bitwarden CLI reads and unlocks, and
 // hcp:projects runs, which take the protected project inputs map. It also blocks
 // Secrets Manager CLI reads (`bws secret …`), which print tier 3 values; `bws run`
-// injects them into a child process instead (ADR-0020). Exit 2 blocks.
+// injects them into a child process instead (ADR-0020). The 1Password CLI (`op`) is
+// held to the same rule (ADR-0021). Exit 2 blocks.
 // shortcut: matches command text, not a shell parse. A command word is one at the
 // start, after a separator, `$(`, a backtick or a quote (so `sh -c "bw …"` is
 // caught), or after env/sudo-style prefixes and VAR=value assignments. A quoted
@@ -26,6 +27,15 @@ const secretsManager = new RegExp(String.raw`${commandWord}(?:\S*/)?bws(?=$|[\s;
 for (const match of command.matchAll(secretsManager)) {
   if (!["run", "project", "--help", "-h", "--version", "-V"].includes(match[1] ?? "")) {
     blocked.push("the Secrets Manager CLI (`bws`) outside `bws run` and `bws project`");
+  }
+}
+// 1Password CLI (ADR-0021): `op run` injects into a child process; `op inject` writes
+// plaintext files and `op read`/`op item` print values, so only a short allowlist runs.
+const onePassword = new RegExp(String.raw`${commandWord}(?:\S*/)?op(?=$|[\s;&|)"'\x60])(?:\s+([^\s;&|)"'\x60]+))?(?:\s+([^\s;&|)"'\x60]+))?`, "g");
+for (const match of command.matchAll(onePassword)) {
+  const [, sub = "", next = ""] = match;
+  if (!["run", "whoami", "--help", "-h", "--version"].includes(sub) && !(sub === "service-account" && next === "ratelimit")) {
+    blocked.push("the 1Password CLI (`op`) outside `op run`, `op whoami` and `op service-account ratelimit`");
   }
 }
 if (new RegExp(String.raw`${commandWord}(?:pnpm|npm|yarn)\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*(?:run\s+)?hcp:projects(?=$|[\s;&|)"'\x60])|hcp-projects\.ts\s+(?:plan|apply)\b`).test(command)) {

@@ -257,7 +257,10 @@ sessions started in `projects/`.
   blocks the Bitwarden CLI (`bw`, except `status`, `--help` and `--version`),
   `hcp:projects` runs and `scripts/hcp-inputs-note-wizard.sh`, which read tier
   4 secrets, and the Secrets Manager CLI (`bws`) except `run`, `project`,
-  `--help` and `--version`, so agents do not print tier 3 values. It tells the
+  `--help` and `--version`, so agents do not print tier 3 values. It blocks
+  the 1Password CLI (`op`) the same way, except `run`, `whoami`,
+  `service-account ratelimit`, `--help` and `--version`; `op inject` is
+  blocked because it writes plaintext files. It tells the
   agent to
   ask the user to run the command in their own terminal. It matches command
   text, not a shell parse: `bw` counts where a command starts, including after
