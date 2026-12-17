@@ -1,10 +1,7 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { CustodyVault } from "./custody-store.js";
 
-/** Runs one 1Password CLI command; item JSON goes in a private template file or on stdin, never argv. */
+/** Runs one 1Password CLI command; item JSON goes on stdin, never argv. */
 export type OnePasswordRunner = (args: string[], input?: string) => Promise<string>;
 
 /** The owner's vault for custody items (ADR-0021); no service account can read it. */
@@ -20,10 +17,18 @@ function redact(message: string): string {
   return message.replace(/AGE-SECRET-KEY-[A-Z0-9-]+/g, "AGE-SECRET-KEY-[redacted]");
 }
 
+/**
+ * op reads stdin only from a named pipe, and Node's stdin pipe is a socket, so op ignored item JSON and created untitled items.
+ * Piping through `cat` gives op a real pipe without putting the JSON on disk or in argv.
+ */
+export function onePasswordCommand(args: string[], input?: string): [string, string[]] {
+  return input === undefined ? ["op", args] : ["sh", ["-c", 'cat | exec op "$@"', "op", ...args]];
+}
+
 /** Spawns `op` with the owner environment; the desktop app unlock authenticates it. */
 export async function runOnePassword(args: string[], input?: string): Promise<string> {
   return await new Promise((resolve, reject) => {
-    const child = spawn("op", args, { stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], env: ownerEnvironment() });
+    const child = spawn(...onePasswordCommand(args, input), { stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], env: ownerEnvironment() });
     let stdout = "";
     let stderr = "";
     child.stdout!.on("data", (chunk: Buffer) => { stdout += chunk; });
@@ -85,15 +90,9 @@ export class OnePasswordVault implements CustodyVault {
 
   async create(name: string, notes: string): Promise<void> {
     const item = { title: name, category: "SECURE_NOTE", fields: [{ id: "notesPlain", type: "STRING", purpose: "NOTES", label: "notesPlain", value: notes }] };
-    // op reads a piped template only from a named pipe. Node's stdin pipe is a socket, so op ignored it and created untitled items.
-    const directory = await mkdtemp(join(tmpdir(), "harness-op-item-"));
-    try {
-      const template = join(directory, "item.json");
-      await writeFile(template, JSON.stringify(item), { mode: 0o600 });
-      await this.run(["item", "create", "--category", "Secure Note", "--vault", custodyVault, "--template", template]);
-    } finally {
-      await rm(directory, { recursive: true, force: true });
-    }
+    // The real op requires --category even when the JSON on stdin names one.
+    await this.run(["item", "create", "--category", "Secure Note", "--vault", custodyVault, "-"], JSON.stringify(item));
+    // An ignored template would leave an untitled item behind instead of failing.
     if (await this.find(name) !== notes) throw new Error(`1Password item not created as expected: ${name}`);
   }
 

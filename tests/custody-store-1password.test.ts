@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -9,7 +9,7 @@ import { setupCustody } from "../src/custody-setup.js";
 import { copyCustodyStore, readCustodyRecord, writeCustodyRecord } from "../src/secure-record-custody.js";
 
 // A fake op that logs argv, stdin and which OP_* variables it saw, and keeps its Private vault in items.json.
-// Like the real op, it reads a piped template only from a named pipe: Node's stdin pipe is a socket, so it is ignored.
+// Like the real op, it reads stdin only from a named pipe: a Node stdin pipe (a socket) is ignored.
 const fakeOp = `#!/usr/bin/env node
 const fs = require("fs"), path = require("path");
 const log = path.join(__dirname, "calls.jsonl"), vault = path.join(__dirname, "items.json");
@@ -24,8 +24,12 @@ if (args[1] === "list") console.log(JSON.stringify(items.map(({ id, title }) => 
 if (args[1] === "get") console.log(JSON.stringify(items.find((item) => item.id === args[2])));
 if (args[1] === "create") {
   if (!flag("--category")) { console.error("[ERROR] provide the item category with '--category' flag"); process.exit(1); }
-  const template = flag("--template") ? JSON.parse(fs.readFileSync(flag("--template"), "utf8")) : stdin ? JSON.parse(stdin) : {};
+  const template = stdin ? JSON.parse(stdin) : {};
   items.push({ title: "Untitled Secure Note", fields: [{ id: "notesPlain", purpose: "NOTES", value: "" }], ...template, id: "item-" + items.length });
+  fs.writeFileSync(vault, JSON.stringify(items));
+}
+if (args[1] === "edit" && stdin) {
+  items[items.findIndex((item) => item.id === args[2])] = JSON.parse(stdin);
   fs.writeFileSync(vault, JSON.stringify(items));
 }
 `;
@@ -58,14 +62,21 @@ describe("1Password adapter against the op CLI", () => {
     expect(calls()[0]).toMatchObject({ args: ["item", "list", "--vault", "Private", "--format", "json"], seen: ["OP_ACCOUNT"] });
   });
 
-  it("passes item contents in a template file it removes, never as an argument", async () => {
+  it("passes item contents through a real pipe, never as an argument", async () => {
     const store = custodyStoreOn(new OnePasswordVault());
     await store.putRecord("coverage", Buffer.from("ciphertext"));
     const create = calls().find((call) => call.args[1] === "create")!;
-    expect(create.args.slice(0, -1)).toEqual(["item", "create", "--category", "Secure Note", "--vault", "Private", "--template"]);
+    expect(create.args).toEqual(["item", "create", "--category", "Secure Note", "--vault", "Private", "-"]);
     expect(create.args.join(" ")).not.toContain(Buffer.from("ciphertext").toString("base64"));
-    expect(existsSync(create.args.at(-1)!)).toBe(false);
+    expect(JSON.parse(create.stdin)).toMatchObject({ title: "Harness Secure Record: coverage", category: "SECURE_NOTE" });
     await expect(store.getRecord("coverage")).resolves.toEqual(Buffer.from("ciphertext"));
+  });
+
+  it("replaces an item through a real pipe", async () => {
+    const store = custodyStoreOn(new OnePasswordVault());
+    await store.putRecord("coverage", Buffer.from("old"));
+    await store.putRecord("coverage", Buffer.from("new"), { replace: true });
+    await expect(store.getRecord("coverage")).resolves.toEqual(Buffer.from("new"));
   });
 
   it("throws on a refused unlock", async () => {

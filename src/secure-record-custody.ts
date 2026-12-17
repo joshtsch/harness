@@ -118,8 +118,8 @@ export type CustodyCopyReport = { copied: string[]; alreadyPresent: string[]; ve
  * Owner-run provider migration: copies both custody notes and every secure record (the configuration
  * backup included) from one store to another, then verifies each copy decrypts with both copied identities.
  * Never deletes from the source, and refuses an item the target already holds with other contents.
+ * Store names appear in every error, so the owner can tell whether the source or the target is missing an item.
  */
-/** Store names appear in every error, so the owner can tell whether the source or the target is missing an item. */
 export async function copyCustodyStore(from: CustodyStore, to: CustodyStore, stores = { source: "the source store", target: "the target store" }): Promise<CustodyCopyReport> {
   const report: CustodyCopyReport = { copied: [], alreadyPresent: [], verified: [] };
   const copy = async <T>(label: string, source: T, existing: T | undefined, same: (a: T, b: T) => boolean, put: () => Promise<void>) => {

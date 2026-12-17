@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { OnePasswordVault, type OnePasswordRunner } from "../src/custody-store-1password.js";
 import { BitwardenVault, type BitwardenRunner } from "../src/custody-store-bitwarden.js";
@@ -47,9 +46,9 @@ function fakeOnePasswordCli(items: Item[]): OnePasswordRunner {
       return JSON.stringify(item);
     }
     if (verb === "create") {
-      expect(input).toBeUndefined();
+      expect(args.at(-1)).toBe("-");
       if (!args.includes("--category")) throw new Error("1Password operation op item create failed: [ERROR] provide the item category with '--category' flag");
-      stored.push({ id: `id-${stored.length}`, ...JSON.parse(readFileSync(args[args.indexOf("--template") + 1]!, "utf8")) });
+      stored.push({ id: `id-${stored.length}`, ...JSON.parse(input!) });
       return "";
     }
     if (verb === "edit") {
