@@ -38,7 +38,19 @@ describe("git commit guard", () => {
     expect(forbiddenStagedPath(".env.local")).toBe(true);
     expect(forbiddenStagedPath("config/app.env")).toBe(true);
     expect(forbiddenStagedPath(".env.example")).toBe(false);
+    expect(forbiddenStagedPath("app/.env.op")).toBe(false);
+    expect(forbiddenStagedPath(".env.op.local")).toBe(true);
     expect(forbiddenStagedPath("docs/env.md")).toBe(false);
+  });
+
+  it("allows a references-only .env.op and blocks any other line by number", () => {
+    const references = "TF_CLOUD_ORGANIZATION=op://tsches-home/runtime/TF_CLOUD_ORGANIZATION\n\nCLOUDFLARE_API_TOKEN=op://tsches-home/runtime/CLOUDFLARE_API_TOKEN\n";
+    expect(commitGuardViolations({ ...clean, stagedPaths: ["app/.env.op"], stagedReferences: { "app/.env.op": references } })).toEqual([]);
+    const pasted = "PORT=op://p/runtime/PORT\nPORT=pasted-value\nOTHER=op://p/runtime/WRONG\n# comment";
+    const [violation] = commitGuardViolations({ ...clean, stagedPaths: [".env.op"], stagedReferences: { ".env.op": pasted } });
+    expect(violation).toContain("fix line 2, 3, 4");
+    expect(violation).not.toContain("pasted-value");
+    expect(commitGuardViolations({ ...clean, stagedPaths: [".env.op"] })).toEqual([".env.op: cannot read its staged content; unstage it"]);
   });
 
   it("reports each violation", () => {

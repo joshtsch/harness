@@ -292,7 +292,9 @@ Every harness project whose app reads run-time variables follows one pattern:
 1. **Declare.** The project commits its references file (`.env.op`), one
    `NAME=op://<vault>/runtime/NAME` line per variable, all in one vault named
    after the project, and sets `secret_references` in its project entry. The
-   field name always equals the variable name.
+   field name always equals the variable name. A project that ignores `.env*`
+   adds a `!.env.op` exception to its `.gitignore`; the commit guard allows the
+   file only while every line is blank or such a reference.
 2. **Initialize.** The owner runs `pnpm -C <harness root> secrets:init <project>`
    from the project checkout, in their own terminal. Each step creates what is
    missing and skips what exists, so it is safe to rerun after adding a

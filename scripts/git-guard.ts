@@ -2,8 +2,9 @@
 // Checks a Claude Code Bash tool call before it runs `git commit` or publishes an
 // issue or change-request body with `gh`. Exit 2 blocks the call.
 import { execFile } from "node:child_process";
+import { posix } from "node:path";
 import { promisify } from "node:util";
-import { commitGuardViolations, parseCommitInvocation, parsePublishBodies, publishBodyViolations } from "../src/git-guard.js";
+import { commitGuardViolations, parseCommitInvocation, parsePublishBodies, publishBodyViolations, referencesFileName } from "../src/git-guard.js";
 
 const exec = promisify(execFile);
 let input = "";
@@ -37,11 +38,17 @@ const [branch, names, diff] = await Promise.all([
 // Not a repository or git failed: let git report its own error.
 if (names === undefined || diff === undefined) process.exit(0);
 
+const stagedPaths = names.split("\0").filter(Boolean);
+// Check the staged blob, which is what gets committed; a deleted references file has none and needs no check.
+const deleted = new Set((await git("diff", "--cached", "--name-only", "-z", "--diff-filter=D"))?.split("\0") ?? []);
+const references = stagedPaths.filter((path) => posix.basename(path) === referencesFileName && !deleted.has(path));
+const stagedReferences = Object.fromEntries(await Promise.all(references.map(async (path) => [path, await git("show", `:${path}`)] as const)));
 const violations = commitGuardViolations({
   branch: branch?.trim(),
-  stagedPaths: names.split("\0").filter(Boolean),
+  stagedPaths: stagedPaths.filter((path) => !deleted.has(path) || posix.basename(path) !== referencesFileName),
   stagedDiff: diff,
   stagesChanges: invocation.stagesChanges,
+  stagedReferences,
 });
 if (violations.length) {
   console.error(`Harness commit guard blocked this commit in ${invocation.directory}:`);
