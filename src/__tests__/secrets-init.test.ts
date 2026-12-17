@@ -32,6 +32,7 @@ if (noun === "vault" && verb === "list") {
 } else if (noun === "vault" && verb === "create") { state.vaults.push(args[2]); save(); }
 else if (noun === "service-account" && verb === "create") { state.account = { name: args[2], vault: flag("--vault").split(":")[0] }; save(); process.stdout.write("${fakeValue}\\n"); }
 else if (noun === "item" && verb === "create") {
+  if (!args.includes("--category")) { console.error("[ERROR] provide the item category with '--category' flag"); process.exit(1); }
   const item = { id: "id" + Math.random().toString(36).slice(2), ...stdin() };
   if (args.includes("--vault")) (state.items[flag("--vault")] ??= []).push(item); else state.private.push(item);
   save();
@@ -88,6 +89,11 @@ describe("pnpm secrets:init", () => {
     expect(calls().split("\n").filter((line) => line.endsWith("[token]"))).toEqual(["vault list --format json [token]"]);
     // OP_ACCOUNT keeps choosing the owner's account for owner calls.
     expect(calls()).toContain("vault create app [account]\n");
+    // The real op requires these exact category names; the fake only checks the flag is present.
+    expect(calls().split("\n").filter((line) => line.startsWith("item create"))).toEqual([
+      "item create --category API Credential - [account]",
+      "item create --category Secure Note --vault app - [account]",
+    ]);
     const after = state();
     expect(after.vaults).toContain("app");
     expect(after.items.app[0].title).toBe("runtime");
