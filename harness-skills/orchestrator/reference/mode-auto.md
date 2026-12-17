@@ -1,10 +1,10 @@
 # Auto mode: run an epic in stacked slices
 
 In auto mode the user hands you a whole epic and steps away. You
-take each slice of parallel issues through implementation and paired review,
-stack the next slice on the branches it depends on, and keep going until every
-PR is ready for the user's review. The [main skill](../SKILL.md) still applies,
-with these changes:
+put the epic's issues on one stack (main skill, section 1), take each slice of
+issues through implementation and paired review in parallel sessions, and keep
+going until every PR is ready for the user's review. The
+[main skill](../SKILL.md) still applies, with these changes:
 
 - The user's request authorizes the session starts, go messages, pushes and PRs
   of this run: starting the already-filed, unblocked issues the user asked for,
@@ -31,15 +31,20 @@ that report (step 8) is sent.
 
 1. Run [backlog-select](../../backlog-select/SKILL.md) scoped to the epic.
 2. Slice 1 is the ready issues that share no files and no contracts (tokens,
-   exported types, shared CSS, a schema). Each starts from `main`.
-3. Put an issue coupled to a slice-1 issue in a later slice, based on the branch
-   it depends on. For example, a page-frame issue that uses another issue's
-   width tokens is based on that issue's branch.
-4. Leave out issues that are blocked, `needs-triage` or `ready-for-human`, and
+   exported types, shared CSS, a schema), so their sessions can work at once.
+3. Put an issue coupled to a slice-1 issue in a later slice, so it starts once
+   the branch it depends on is reviewed. For example, a page-frame issue that
+   uses another issue's width tokens goes in a later slice.
+4. Stack every planned issue, across slices, in one chain: dependency order,
+   then backlog-select rank. The first issue's base is `main`; each other
+   issue's base is the branch of the issue before it in the chain, even when
+   they share nothing. Record the merge order in the notes file and tell the
+   user.
+5. Leave out issues that are blocked, `needs-triage` or `ready-for-human`, and
    name each one with its reason in the notes file and the final report.
-5. Pick a Storybook port for every reviewer, distinct from each other and from
+6. Pick a Storybook port for every reviewer, distinct from each other and from
    the implementers' ports, and put it in that reviewer's brief.
-6. Run step 5 now for any question an issue already leaves open, so its
+7. Run step 5 now for any question an issue already leaves open, so its
    implementer starts with only the unblocked parts.
 
 ## 2. Pre-start every session
@@ -76,19 +81,14 @@ From then on, wake each session with a `SendMessage` go message.
 
 ## 3. Stack branches
 
-1. Push the base branch before you create a stacked worktree:
-   `git -C <base worktree> push -u origin <branch>`. This is a push, not a PR.
-   `pnpm worktree --refresh --base <branch> <project> <issue> "<title>"` needs
-   the branch on origin.
-2. Slice-1 PRs target `main`. A stacked PR targets its base branch, and its
-   body names the PR it stacks on.
-3. A branch that another branch stacks on only gains new commits: its review
-   fixes land as new commits, never as an amend, rebase or force-push. Tell its
-   implementer this when the stack forms.
-4. When a base gains commits, push them (`git -C <base worktree> push`), then
-   have each stacked session run
-   `git merge origin/<base>`, rerun its gates, and ask its reviewer for a
-   re-review.
+Follow the main skill's [stack rules](../SKILL.md#stack-by-default). Sessions
+in the same slice work at once on stacked branches:
+
+1. Push each branch as soon as its worktree exists, so the next branch in the
+   chain can be created from it, even before it has commits.
+2. Each time a branch gains commits, push them and have every branch above it
+   merge them in, bottom up, rerun its gates and get re-reviewed. Conflicts
+   surface there, in the sessions, instead of after the user's review.
 
 ## 4. Review loop
 
@@ -138,7 +138,7 @@ progress, report the runner as stuck to the user.
 Keep one notes file in the shared side-session notes folder, or under ignored
 `docs/.scratch/`. Update it as each event happens:
 
-- the slice plan, each issue's branch, base and worktree, and skipped issues
+- the slice plan, the merge order, each issue's branch, base and worktree, and skipped issues
 - every session's name, `local_…` id, role and state (parked, working, done)
 - Storybook ports
 - open questions and follow-ups: each one filed (with its number) or proposed,
@@ -160,6 +160,7 @@ slice. When no eligible epic work is left:
 
 Then send the final report:
 
+- the merge order
 - each PR: link, base, the PR it stacks on, head commit, paired and manual review state, and CI state
 - open questions and follow-ups: each one filed or proposed, and what it blocks
 - skipped issues and why

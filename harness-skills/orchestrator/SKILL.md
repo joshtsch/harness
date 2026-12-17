@@ -42,9 +42,9 @@ The mode names how much of the loop the user steps into.
 
 - **Attended** (default): the user picks each slice and approves each gate
   above. Follow sections 1 to 6 as written.
-- **Auto:** the user hands over a whole epic. You run its slices in parallel,
-  stack dependent slices, file open questions and recommended follow-ups as
-  `needs-triage` or `ready-for-human` issues without asking instead of
+- **Auto:** the user hands over a whole epic. You run its slices in parallel
+  sessions on one stack (section 1), file open questions and recommended
+  follow-ups as `needs-triage` or `ready-for-human` issues without asking instead of
   guessing, and keep going until every PR is ready for the user's review.
   It never covers a merge: each PR still waits for the user's manual review.
 - **Feedback:** the user names a project and sends feedback while using its
@@ -65,10 +65,49 @@ section 6.
 
 ## 1. Start an issue
 
+### Stack by default
+
+When more than one of a project's issues is in flight at once, their branches
+form one stack: a single chain in a stated merge order, each branch based on
+the one before it. Parallel branches from `main` conflict in shared files as
+soon as one merges, which costs a merge of `main`, a re-review and a new head
+for the user to review.
+
+- **Order:** dependency order first (a branch comes after every branch it
+  depends on), then the [backlog-select](../backlog-select/SKILL.md) rank. An
+  issue started later joins the top of its project's stack, on the newest
+  in-flight branch. The first branch is based on `main`.
+- **Tell the user** the merge order when the stack forms or grows, as one line
+  such as `Merge order: #12 → #13 → #15`, and repeat it with the review list
+  (section 5).
+- **Merge in order.** Each PR merges only after the one below it. Refuse a
+  request to merge out of order: name the order, and offer to reorder the
+  chain among PRs the user has not reviewed yet, where that needs no rebase,
+  such as branches with no commits yet. Nothing is reordered after review, and
+  nothing is rebased or force-pushed.
+- **New commits only:** a branch in a stack, at any level, gains review fixes as
+  new commits, never as an amend, rebase or force-push. Tell each implementer
+  this in its brief.
+- **A base changes:** when a branch gains commits, including after its review,
+  push them, then have each branch above it run `git merge origin/<base>`,
+  rerun its gates and get re-reviewed, bottom up. The merge gives a new head
+  for the user's manual review.
+- **Push the base** before you create a stacked worktree
+  (`git -C <base worktree> push -u origin <branch>`; a push, not a PR), since
+  `pnpm worktree --base` needs the branch on origin.
+- **PR base:** the bottom PR targets `main`; each stacked PR targets the branch
+  below it and its body names that PR and the merge order.
+
+Don't stack when the user asks for parallel branches from `main`, or across
+projects: each project has its own stack. Parallel PRs then follow section 5
+step 4.
+
+### Steps
+
 1. Resolve the project and its quality gates with `pnpm projects --json`
    (merged `projects.yml` and `projects.local.yml`).
 2. Create the worktree from the harness root:
-   - Default base: `HARNESS_AGENT_PROVIDER=claude pnpm setup:session --goal "<outcome>" <project> <issue>`.
+   - Bottom of the stack, or not stacked: `HARNESS_AGENT_PROVIDER=claude pnpm setup:session --goal "<outcome>" <project> <issue>`.
      It rejects epics and issues without Gherkin; see section 6 for those. Pass
      `HARNESS_AGENT_PROVIDER=claude` because the default Codex provider may be
      missing.
@@ -90,6 +129,7 @@ Worktree: <path>, branch <branch>, base <base>.
 Your cwd is the harness root; do all project work (edits, gates, git) in that worktree, with absolute paths, `git -C` and `pnpm --dir`.
 Done: <the project's quality gates>, Storybook stories for every UI element added or changed, docs updated.
 Parallel work: <other sessions and issues, or "none">. Stay within <file and package boundaries>.
+Stack: <merge order, and the PR this one targets, or "not stacked">. Review fixes land as new commits; never amend, rebase or force-push. When I tell you the branch below gained commits, run `git merge origin/<base>`, rerun the gates and ask for a re-review.
 Stop and ask me on any decision the issue leaves unsettled; record settled decisions on the issue or PR.
 Commit, then send the ready-for-review message to the reviewer whose id I send you, and tell me. Do not propose a review session yourself. Open the PR only after a clean review, with $create-change-request (before/after screenshots for UI changes). Never merge.
 ```
@@ -153,8 +193,8 @@ or PR.
 Only under the [`manual-review`](../manual-review/SKILL.md) gate.
 Put a PR on your review list for the user once it has a clean paired review and
 either green required checks or passing documented local gates, naming its head
-commit and any migrations it adds. Where the repository has no required checks
-(advisory CI, see [repository intake](../../docs/agents/repository-intake.md#advisory-and-required-ci)),
+commit and any migrations it adds. List a stack's PRs in merge order. Where
+the repository has no required checks (advisory CI, see [repository intake](../../docs/agents/repository-intake.md#advisory-and-required-ci)),
 list it once the review is clean and the local gates passed, without waiting
 for the PR's CI runs; step 5 verifies the merge. When the user reviews it,
 record the review per [`manual-review`](../manual-review/SKILL.md#record-the-review),
@@ -176,10 +216,12 @@ then:
    user, and report it as left in step 7.
    Until the clone is updated, don't pull it or run `setup:session` or
    `pnpm start` for that project, since both fast-forward a clean main clone.
-3. Stacked PR: after its base merges, retarget it to `main`. Retargeting does not
+3. Stacked PR: merge only the bottom PR of a stack (section 1). After its base
+   merges, retarget it to `main`. Retargeting does not
    trigger `pull_request` CI, so step 5's `main` run is its only CI signal.
-4. Parallel PRs sharing an integration point: merge one; have the other session
-   rebase, reconcile, get re-reviewed and pass CI before it merges.
+4. Parallel PRs that are not stacked (section 1) and share an integration
+   point: merge one; have the other session rebase, reconcile, get re-reviewed
+   and pass CI before it merges.
 5. Check `main`'s CI on the merge commit; with advisory CI this run is the
    merge's verification. Rerun a job that failed for runner or
    infrastructure reasons, such as Docker failing to bind a port

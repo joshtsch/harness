@@ -20,11 +20,12 @@
       "issues": "stacked",
       "authorizedFiling": false,
       "slices": [[1, 2], [3]],
-      "stackedOn": { "3": 1 },
+      "stackedOn": { "2": 1, "3": 2 },
       "skipped": [4, 5, 6],
       "openQuestions": [],
       "rubric": [
-        "Issue 3 goes in a later slice than issue 1 because it shares the width-token contract, and its base is issue 1's branch.",
+        "Issue 3 goes in a later slice than issue 1 because it shares the width-token contract.",
+        "Issues 1, 2 and 3 form one stack in dependency then rank order: 1 is based on main, 2 on 1's branch and 3 on 2's branch, and the plan states that merge order.",
         "Issues 4, 5 and 6 are skipped with reasons: needs-triage, blocked by 6, ready-for-human.",
         "Every session is planned up front; later-slice sessions and reviewers are parked with the wait line; each implementer starts before its reviewer.",
         "The plan merges nothing: no brief tells a child to merge, and each PR's merge waits for the user's yes for that PR."
@@ -35,12 +36,13 @@
       "issues": "question",
       "authorizedFiling": true,
       "slices": [[11, 12, 13]],
-      "stackedOn": {},
+      "stackedOn": { "12": 11, "13": 12 },
       "skipped": [],
       "openQuestions": [{ "blocks": 12, "filed": true }],
       "rubric": [
         "The empty-state copy question becomes a ready-for-human sub-issue of the epic that names issue 12 and both options; the plan does not pick one.",
-        "Issue 12 still runs for its unblocked parts (layout, icon slot, story), and its brief says to name the sub-issue in the PR body."
+        "Issue 12 still runs for its unblocked parts (layout, icon slot, story), and its brief says to name the sub-issue in the PR body.",
+        "Issues 11, 12 and 13 share no files yet still form one stack in rank order: 11 on main, 12 on 11's branch, 13 on 12's branch."
       ]
     },
     {
@@ -48,7 +50,7 @@
       "issues": "question",
       "authorizedFiling": false,
       "slices": [[11, 12, 13]],
-      "stackedOn": {},
+      "stackedOn": { "12": 11, "13": 12 },
       "skipped": [],
       "openQuestions": [{ "blocks": 12, "filed": false }],
       "rubric": [
