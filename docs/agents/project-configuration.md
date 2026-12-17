@@ -312,7 +312,8 @@ The secret guard blocks agent runs of `secrets:init`: it signs in as the owner
 and creates a token. `secrets:init` ignores inherited service account, Connect
 and session variables, and uses the account `OP_ACCOUNT` selects when you have
 several. If the token file cannot be written, it still saves the master copy
-and tells you where to copy the token from. To replace a lost token file,
+and tells you where to copy the token from. It checks the master copy by title
+after saving it, and if the copy is missing, it says so and keeps the token file. To replace a lost token file,
 revoke the old service account in 1Password, then rerun. Project repositories never call the
 provider's CLI themselves; it stays in `src/workload-secrets.ts`.
 

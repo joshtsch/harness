@@ -2,6 +2,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { constants, homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import { onePasswordCommand } from "./custody-store-1password.js";
 
 // The only module that names the secrets provider's CLI (ADR-0021): a provider switch changes only this file.
 
@@ -134,7 +135,8 @@ export function initWorkloadResources({ workload, references, harnessRoot, home 
   const op = (args: string[], { input, extraEnv = {} }: { input?: string; extraEnv?: Record<string, string> } = {}): string => {
     // A service account token picks its own account, so OP_ACCOUNT goes only to owner calls.
     const base = extraEnv.OP_SERVICE_ACCOUNT_TOKEN ? Object.fromEntries(Object.entries(ownerEnv).filter(([name]) => name !== "OP_ACCOUNT")) : ownerEnv;
-    const result = spawnSync("op", args, { input, encoding: "utf8", env: { ...base, ...extraEnv }, stdio: ["pipe", "pipe", "inherit"] });
+    const [command, commandArgs] = onePasswordCommand(args, input);
+    const result = spawnSync(command, commandArgs, { input, encoding: "utf8", env: { ...base, ...extraEnv }, stdio: ["pipe", "pipe", "inherit"] });
     if (result.error) throw new Error((result.error as NodeJS.ErrnoException).code === "ENOENT" ? "The 1Password CLI (op) is not installed or not on PATH." : `op failed to start: ${result.error.message}`);
     if (result.status !== 0) throw new Error(`op ${args.slice(0, 2).join(" ")} failed (exit ${result.status}).`);
     return result.stdout;
@@ -168,6 +170,9 @@ export function initWorkloadResources({ workload, references, harnessRoot, home 
     try {
       // The real op requires --category even when the JSON on stdin names one.
       op(["item", "create", "--category", "API Credential", "-"], { input: JSON.stringify(masterCopy) });
+      // An ignored template would leave an untitled item and lose the token's only backup; titles only, never values.
+      const titles = (JSON.parse(op(["item", "list", "--format", "json"])) as { title: string }[]).map((item) => item.title);
+      copySaved = titles.includes(masterCopy.title);
     } catch {
       copySaved = false;
     }

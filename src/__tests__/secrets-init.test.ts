@@ -22,7 +22,8 @@ const file = path.join(root, "state.json");
 const state = JSON.parse(fs.readFileSync(file, "utf8"));
 const args = process.argv.slice(2);
 fs.appendFileSync(path.join(root, "calls.txt"), args.join(" ") + (process.env.OP_ACCOUNT ? " [account]" : "") + (process.env.OP_SERVICE_ACCOUNT_TOKEN ? " [token]" : "") + "\\n");
-const stdin = () => JSON.parse(fs.readFileSync(0, "utf8"));
+// Like the real op, stdin counts only from a named pipe; otherwise the item is created untitled and empty.
+const stdin = () => fs.fstatSync(0).isFIFO() ? JSON.parse(fs.readFileSync(0, "utf8")) : { title: "Untitled Item", fields: [] };
 const flag = (name) => args[args.indexOf(name) + 1];
 const save = () => fs.writeFileSync(file, JSON.stringify(state));
 const [noun, verb] = args;
@@ -36,7 +37,7 @@ else if (noun === "item" && verb === "create") {
   const item = { id: "id" + Math.random().toString(36).slice(2), ...stdin() };
   if (args.includes("--vault")) (state.items[flag("--vault")] ??= []).push(item); else state.private.push(item);
   save();
-} else if (noun === "item" && verb === "list") console.log(JSON.stringify((state.items[flag("--vault")] ?? []).map(({ id, title }) => ({ id, title }))));
+} else if (noun === "item" && verb === "list") console.log(JSON.stringify((args.includes("--vault") ? state.items[flag("--vault")] ?? [] : state.private).map(({ id, title }) => ({ id, title }))));
 else if (noun === "item" && verb === "get") console.log(JSON.stringify(state.items[flag("--vault")].find((item) => item.id === args[2])));
 else if (noun === "item" && verb === "edit") {
   const item = state.items[flag("--vault")].find((entry) => entry.id === args[2]);

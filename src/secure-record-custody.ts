@@ -118,40 +118,46 @@ export type CustodyCopyReport = { copied: string[]; alreadyPresent: string[]; ve
  * Owner-run provider migration: copies both custody notes and every secure record (the configuration
  * backup included) from one store to another, then verifies each copy decrypts with both copied identities.
  * Never deletes from the source, and refuses an item the target already holds with other contents.
+ * Store names appear in every error, so the owner can tell whether the source or the target is missing an item.
  */
-export async function copyCustodyStore(from: CustodyStore, to: CustodyStore): Promise<CustodyCopyReport> {
+export async function copyCustodyStore(from: CustodyStore, to: CustodyStore, stores = { source: "the source store", target: "the target store" }): Promise<CustodyCopyReport> {
   const report: CustodyCopyReport = { copied: [], alreadyPresent: [], verified: [] };
   const copy = async <T>(label: string, source: T, existing: T | undefined, same: (a: T, b: T) => boolean, put: () => Promise<void>) => {
     if (existing === undefined) {
       await put();
       report.copied.push(label);
     } else if (same(existing, source)) report.alreadyPresent.push(label);
-    else throw new Error(`${label} already exists in the target store with other contents; resolve it before migrating`);
+    else throw new Error(`${label} already exists in ${stores.target} with other contents; resolve it before migrating`);
   };
   const sourceIdentities = { primary: await from.getIdentity("primary"), recovery: await from.getIdentity("recovery") };
   for (const role of ["primary", "recovery"] as const) {
     const identity = sourceIdentities[role];
-    if (!identity) throw new Error(`the source store has no ${role} custody note; nothing to migrate until it does`);
+    if (!identity) throw new Error(`${stores.source} has no ${role} custody note; nothing to migrate until it does`);
     await copy(`${role} custody note`, identity, await to.getIdentity(role),
       (a, b) => a.recipient === b.recipient && a.identity === b.identity, () => to.putIdentity(identity));
   }
   const recordIds = await from.listRecords();
   for (const recordId of recordIds) {
     const ciphertext = await from.getRecord(recordId);
-    if (!ciphertext) throw new Error(`secure record ${recordId} disappeared from the source store`);
+    if (!ciphertext) throw new Error(`secure record ${recordId} disappeared from ${stores.source}`);
     await copy(`secure record ${recordId}`, ciphertext, await to.getRecord(recordId), (a, b) => a.equals(b), () => to.putRecord(recordId, ciphertext));
   }
-  const primary = await requireIdentity(to, "primary");
-  const recovery = await requireIdentity(to, "recovery");
+  const copied = async (role: CustodyIdentity["role"]) => {
+    const identity = await to.getIdentity(role);
+    if (!identity) throw new Error(`verification failed: ${stores.target} has no ${role} custody note after copying it`);
+    return identity;
+  };
+  const primary = await copied("primary");
+  const recovery = await copied("recovery");
   for (const copied of [primary, recovery]) {
     const source = sourceIdentities[copied.role]!;
-    if (copied.recipient !== source.recipient || copied.identity !== source.identity) throw new Error(`verification failed: the ${copied.role} custody note differs in the target store`);
+    if (copied.recipient !== source.recipient || copied.identity !== source.identity) throw new Error(`verification failed: the ${copied.role} custody note differs in ${stores.target}`);
   }
   await withTemporaryIdentity(primary, async (primaryPath) => {
     await withTemporaryIdentity(recovery, async (recoveryPath) => {
       for (const recordId of recordIds) {
         const ciphertext = await to.getRecord(recordId);
-        if (!ciphertext || !ciphertext.equals((await from.getRecord(recordId))!)) throw new Error(`verification failed: secure record ${recordId} differs in the target store`);
+        if (!ciphertext || !ciphertext.equals((await from.getRecord(recordId))!)) throw new Error(`verification failed: secure record ${recordId} differs in ${stores.target}`);
         // Compared in memory only; the plaintext is never printed or written outside the staging directory.
         if (await decryptCiphertext(recordId, ciphertext, primaryPath) !== await decryptCiphertext(recordId, ciphertext, recoveryPath)) {
           throw new Error(`verification failed: secure record ${recordId} decrypts differently with the two identities`);
