@@ -247,7 +247,10 @@ sessions started in `projects/`.
   user's settings.
 - **Commit guard** (`scripts/claude-hooks/git-guard.mjs`, Bash) blocks commits
   on `main` or `master`, commits of `projects.local.yml` or environment files
-  other than `.env.example`, and staged diffs the sensitive-content scan flags.
+  other than `.env.example` and `.env.op`, a staged `.env.op` with any line that
+  is not blank or a `NAME=op://<vault>/runtime/NAME` reference (see
+  [Project 1Password resources](project-configuration.md#project-1password-resources)),
+  and staged diffs the sensitive-content scan flags.
   Pushes are not guarded, and `main` has no active branch protection yet; see
   [required checks](contributing.md#executable-ci-and-required-checks). The same hook checks
   the body of `gh issue` and `gh pr` `create`, `edit`, and `comment` calls

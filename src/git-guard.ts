@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import { posix, resolve } from "node:path";
 import { markdownViolations } from "./markdown-policy.js";
 import { findSensitiveContent, findSensitiveText } from "./sensitive-content.js";
+import { badRuntimeReferenceLines } from "./workload-secrets.js";
 
 export interface CommitInvocation {
   directory: string;
@@ -134,17 +135,32 @@ export function parseCommitInvocation(command: string, cwd: string): CommitInvoc
   return undefined;
 }
 
+// A `.env.op` references file (ADR-0021) is committed only when its staged content passes `referencesFileViolation`.
+export const referencesFileName = ".env.op";
+
 export function forbiddenStagedPath(path: string): boolean {
   const name = posix.basename(path);
   if (name === "projects.local.yml") return true;
-  return name.endsWith(".env") || (name.startsWith(".env.") && name !== ".env.example");
+  return name.endsWith(".env") || (name.startsWith(".env.") && name !== ".env.example" && name !== referencesFileName);
 }
 
-export function commitGuardViolations(input: { branch: string | undefined; stagedPaths: string[]; stagedDiff: string; stagesChanges: boolean }): string[] {
+/** Why a staged `.env.op` may not be committed, naming line numbers only since a bad line may be a pasted value; undefined when every line is blank or a runtime reference. */
+export function referencesFileViolation(path: string, stagedText: string | undefined): string | undefined {
+  if (stagedText === undefined) return `${path}: cannot read its staged content; unstage it`;
+  const bad = badRuntimeReferenceLines(stagedText);
+  if (bad.length > 0) return `${path} may hold only blank lines and NAME=op://<vault>/runtime/NAME references; fix line ${bad.join(", ")} or unstage it`;
+  return undefined;
+}
+
+export function commitGuardViolations(input: { branch: string | undefined; stagedPaths: string[]; stagedDiff: string; stagesChanges: boolean; stagedReferences?: Record<string, string | undefined> }): string[] {
   const violations: string[] = [];
   if (input.stagesChanges) violations.push("stage changes in a separate command, then commit without paths or -a/-i/-o, so the guard checks exactly what is committed");
   if (input.branch === "main" || input.branch === "master") violations.push(`commits on ${input.branch} are not allowed; create a feature branch`);
   for (const path of input.stagedPaths.filter(forbiddenStagedPath)) violations.push(`${path} must never be committed; unstage it`);
+  for (const path of input.stagedPaths.filter((path) => posix.basename(path) === referencesFileName)) {
+    const violation = referencesFileViolation(path, input.stagedReferences?.[path]);
+    if (violation) violations.push(violation);
+  }
   for (const finding of findSensitiveContent(input.stagedDiff)) violations.push(`likely ${finding.kind} in the staged diff; inspect it locally and remove it`);
   return [...new Set(violations)];
 }

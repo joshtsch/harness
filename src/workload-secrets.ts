@@ -95,20 +95,23 @@ export async function runWithWorkloadSecrets({ workload, references, command, cw
 
 const runtimeReference = /^([A-Za-z_][A-Za-z0-9_]*)=op:\/\/([A-Za-z0-9_. -]+)\/runtime\/([A-Za-z_][A-Za-z0-9_]*)$/;
 
+/** Line numbers that are neither blank nor `NAME=op://<vault>/runtime/NAME` with the field named after its variable. */
+export function badRuntimeReferenceLines(text: string): number[] {
+  return text.split(/\r?\n/).flatMap((line, index) => {
+    const match = runtimeReference.exec(line);
+    return line === "" || (match && match[1] === match[3]) ? [] : [index + 1];
+  });
+}
+
 /** The one vault and the variable names a references file declares; each field must be named after its variable. */
 export function parseWorkloadReferences(path: string): { vault: string; names: string[] } {
   checkReferencesFile(path);
-  const vaults = new Set<string>();
-  const names: string[] = [];
-  const bad: number[] = [];
-  readFileSync(path, "utf8").split(/\r?\n/).forEach((line, index) => {
-    if (line === "") return;
-    const match = runtimeReference.exec(line);
-    if (!match || match[1] !== match[3]) return void bad.push(index + 1);
-    vaults.add(match[2]);
-    names.push(match[1]);
-  });
+  const text = readFileSync(path, "utf8");
+  const bad = badRuntimeReferenceLines(text);
   if (bad.length > 0) throw new Error(`References file ${path} must use NAME=op://<vault>/runtime/NAME; fix line ${bad.join(", ")}.`);
+  const matches = text.split(/\r?\n/).filter(Boolean).map((line) => runtimeReference.exec(line)!);
+  const vaults = new Set(matches.map((match) => match[2]));
+  const names = matches.map((match) => match[1]);
   if (vaults.size !== 1) throw new Error(`References file ${path} must name exactly one vault; found ${vaults.size}.`);
   return { vault: [...vaults][0], names };
 }
