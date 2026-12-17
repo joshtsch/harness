@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setupCustody } from "../src/custody-setup.js";
 import { custodyStoreOn, InMemoryVault, type CustodyStore } from "../src/custody-store.js";
 import { backupProjectConfig, projectConfigRecordId, restoreProjectConfig } from "../src/project-config-sync.js";
-import { listCustodyRecords, migrateCustodyRecord, readCustodyRecord, rotateCustodyRecord, writeCustodyRecord } from "../src/secure-record-custody.js";
+import { copyCustodyStore, listCustodyRecords, migrateCustodyRecord, readCustodyRecord, rotateCustodyRecord, writeCustodyRecord } from "../src/secure-record-custody.js";
 import { secureRecordPath } from "../src/secure-records.js";
 
 const harness = { type: "harness" as const };
@@ -91,5 +91,73 @@ describe("configuration backup through the custody store", () => {
 
   it("reports a missing backup", async () => {
     await expect(restoreProjectConfig(store, publicConfigPath, join(directory, "projects.local.yml"), false)).rejects.toThrow("backup not found");
+  });
+});
+
+describe("provider migration", () => {
+  async function sourceWithRecord(): Promise<CustodyStore> {
+    const input = join(directory, "input.md");
+    await writeFile(input, record);
+    await writeCustodyRecord(store, root, "coverage", input, recipients);
+    return store;
+  }
+
+  it("copies both notes and every record, verifies both identities and leaves the source", async () => {
+    const source = await sourceWithRecord();
+    const before = await source.listRecords();
+    const target = custodyStoreOn(new InMemoryVault());
+    const report = await copyCustodyStore(source, target);
+    expect(report).toEqual({ copied: ["primary custody note", "recovery custody note", "secure record coverage"], alreadyPresent: [], verified: ["coverage"] });
+    expect(await target.getIdentity("recovery")).toEqual(await source.getIdentity("recovery"));
+    expect(await target.getRecord("coverage")).toEqual(await source.getRecord("coverage"));
+    await expect(source.listRecords()).resolves.toEqual(before);
+    await expect(readCustodyRecord(target, root, "coverage", harness)).resolves.toBe(record);
+  });
+
+  it("can rerun after a partial copy", async () => {
+    const source = await sourceWithRecord();
+    const target = custodyStoreOn(new InMemoryVault());
+    await target.putIdentity((await source.getIdentity("primary"))!);
+    const report = await copyCustodyStore(source, target);
+    expect(report.alreadyPresent).toEqual(["primary custody note"]);
+    expect(report.verified).toEqual(["coverage"]);
+  });
+
+  it("refuses to overwrite a different item in the target", async () => {
+    const source = await sourceWithRecord();
+    const target = custodyStoreOn(new InMemoryVault());
+    await target.putRecord("coverage", Buffer.from("other"));
+    await expect(copyCustodyStore(source, target)).rejects.toThrow("secure record coverage already exists in the target store with other contents");
+    expect(await target.getRecord("coverage")).toEqual(Buffer.from("other"));
+  });
+
+  it("fails before copying when the source has no custody notes", async () => {
+    const target = custodyStoreOn(new InMemoryVault());
+    await expect(copyCustodyStore(custodyStoreOn(new InMemoryVault()), target)).rejects.toThrow("the source store has no primary custody note");
+    await expect(target.getIdentity("primary")).resolves.toBeUndefined();
+  });
+});
+
+describe("before migration, on an empty custody store", () => {
+  const empty = () => custodyStoreOn(new InMemoryVault());
+
+  it("refuses record writes and plaintext migration without creating keys", async () => {
+    const target = empty();
+    const input = join(directory, "input.md");
+    await writeFile(input, record);
+    await expect(writeCustodyRecord(target, root, "coverage", input, recipients)).rejects.toThrow("pnpm secure:migrate-1password");
+    await expect(migrateCustodyRecord(target, root, "coverage", input)).rejects.toThrow("pnpm secure:migrate-1password");
+    await expect(readFile(input, "utf8")).resolves.toBe(record);
+    await expect(target.getIdentity("primary")).resolves.toBeUndefined();
+    await expect(target.listRecords()).resolves.toEqual([]);
+  });
+
+  it("refuses a configuration backup", async () => {
+    process.env.HARNESS_SECURE_AGE_RECIPIENTS = recipients.join(",");
+    const target = empty();
+    const localConfigPath = join(directory, "projects.local.yml");
+    await writeFile(localConfigPath, "provider_accounts: {}\n");
+    await expect(backupProjectConfig(target, resolve(import.meta.dirname, "../projects.yml"), localConfigPath, true)).rejects.toThrow("pnpm secure:migrate-1password");
+    await expect(target.listRecords()).resolves.toEqual([]);
   });
 });

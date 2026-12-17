@@ -66,9 +66,20 @@ export interface ProjectDefinition {
   envFiles?: ProjectEnvFile[];
   /** References file for `pnpm secrets:run`, relative to the checkout it runs in. */
   secretReferences?: string;
+  /** Platforms `pnpm secrets:sync` may copy the run-time variables to. */
+  secretSync?: SecretSyncTargets;
   start?: ProjectStart;
   verification: WorkflowCommand[];
   workflows: WorkflowCommand[];
+}
+
+export interface SecretSyncTargets {
+  /** Wrangler reads the Worker from the checkout's config unless `worker` names it. */
+  workers?: { worker?: string; env?: string };
+  vercel?: { environment: string };
+  /** Uses the project's `hcp_workspace` and `hcp_organization`. */
+  hcp?: Record<string, never>;
+  github?: { repo: string; environment?: string };
 }
 
 export const providerAccountCategories = ["ai", "analytics", "auth", "backups", "cdn", "ci", "crm", "database", "dns", "email", "hosting", "infrastructure", "monitoring", "object-storage", "payments", "productivity", "queues", "search", "secrets"] as const;
@@ -111,6 +122,7 @@ interface RawProject {
   quality?: unknown;
   env_files?: unknown;
   secret_references?: unknown;
+  secret_sync?: unknown;
   start?: unknown;
   verification?: unknown;
   workflows?: unknown;
@@ -129,7 +141,7 @@ export interface LoadProjectsConfigOptions {
   environment?: Record<string, string | undefined>;
 }
 
-const rawProjectFields = new Set(["purpose", "topics", "excludes", "remote", "hcp_workspace", "hcp_organization", "default_branch", "setup_script", "issue_tracker", "crm", "wiki", "business_lines", "tool_mappings", "quality", "env_files", "secret_references", "start", "verification", "workflows"]);
+const rawProjectFields = new Set(["purpose", "topics", "excludes", "remote", "hcp_workspace", "hcp_organization", "default_branch", "setup_script", "issue_tracker", "crm", "wiki", "business_lines", "tool_mappings", "quality", "env_files", "secret_references", "secret_sync", "start", "verification", "workflows"]);
 const defaultFields = new Set(["default_branch", "setup_script", "issue_tracker", "crm", "quality", "verification", "workflows"]);
 const businessLineFields = new Set(["display_name", "tool_mappings"]);
 const providerAccountFields = new Set(["plan", "categories", "business_line", "notes"]);
@@ -273,6 +285,32 @@ function parseEnvFiles(value: unknown, label: string): ProjectEnvFile[] {
   return envFiles;
 }
 
+const secretSyncFields: Record<keyof SecretSyncTargets, { required: string[]; optional: string[] }> = {
+  workers: { required: [], optional: ["worker", "env"] },
+  vercel: { required: ["environment"], optional: [] },
+  hcp: { required: [], optional: [] },
+  github: { required: ["repo"], optional: ["environment"] },
+};
+
+function parseSecretSync(value: unknown, label: string, hcpWorkspace: string | undefined): SecretSyncTargets {
+  assertKnownFields(value, new Set(Object.keys(secretSyncFields)), label);
+  if (Object.keys(value).length === 0) throw new Error(`${label} must name at least one target`);
+  if (value.hcp !== undefined && !hcpWorkspace) throw new Error(`${label}.hcp requires hcp_workspace`);
+  return Object.fromEntries(Object.entries(value).map(([target, options]) => {
+    const { required, optional } = secretSyncFields[target as keyof SecretSyncTargets];
+    const targetLabel = `${label}.${target}`;
+    assertKnownFields(options ?? {}, new Set([...required, ...optional]), targetLabel);
+    const entries = Object.entries(options ?? {}).map(([field, option]) => {
+      const text = requiredString(option, `${targetLabel}.${field}`);
+      // Options become platform CLI arguments; a leading "-" would read as a flag.
+      if (text.startsWith("-")) throw new Error(`${targetLabel}.${field} must not start with "-"`);
+      return [field, text];
+    });
+    for (const field of required) requiredString((options as Record<string, unknown> | null)?.[field], `${targetLabel}.${field}`);
+    return [target, Object.fromEntries(entries)];
+  })) as SecretSyncTargets;
+}
+
 function parseStart(value: unknown, label: string): ProjectStart {
   assertKnownFields(value, startFields, label);
   const command = (entry: unknown, entryLabel: string) => parseCommands([entry], entryLabel, true)[0]!;
@@ -350,6 +388,11 @@ export async function loadHarnessConfig(filePath: string, options: LoadProjectsC
   if (localConfigPath && isRecord(publicRaw) && "provider_accounts" in publicRaw) {
     throw new Error("provider_accounts is private account metadata; move it from projects.yml to projects.local.yml");
   }
+  if (localConfigPath && isRecord(publicRaw) && isRecord(publicRaw.projects)) {
+    for (const [name, project] of Object.entries(publicRaw.projects)) {
+      if (isRecord(project) && "secret_sync" in project) throw new Error(`projects.${name}.secret_sync names hosting targets for this installation; move it from projects.yml to projects.local.yml`);
+    }
+  }
   if (localConfigPath) {
     try {
       const localRaw = parse(await readFile(localConfigPath, "utf8"));
@@ -406,6 +449,7 @@ export async function loadHarnessConfig(filePath: string, options: LoadProjectsC
         quality: parseQuality(definition.quality ?? defaults.quality, `projects.${name}.quality`),
         ...(definition.env_files === undefined ? {} : { envFiles: parseEnvFiles(definition.env_files, `projects.${name}.env_files`) }),
         ...(definition.secret_references === undefined ? {} : { secretReferences: relativePath(definition.secret_references, `projects.${name}.secret_references`) }),
+        ...(definition.secret_sync === undefined ? {} : { secretSync: parseSecretSync(definition.secret_sync, `projects.${name}.secret_sync`, definition.hcp_workspace === undefined ? undefined : String(definition.hcp_workspace)) }),
         ...(definition.start === undefined ? {} : { start: parseStart(definition.start, `projects.${name}.start`) }),
         verification: parseCommands(definition.verification ?? defaults.verification, `projects.${name}.verification`, true),
         workflows: parseCommands(definition.workflows ?? defaults.workflows, `projects.${name}.workflows`, false),

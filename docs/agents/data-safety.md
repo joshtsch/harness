@@ -94,7 +94,9 @@ with `pnpm secrets:run <project> -- <command>`
 `op run --env-file .env.op` with the workload's service account token file.
 Agents run only `op run`, `op whoami` and `op service-account ratelimit`; never
 `op read`, `op item`, `op inject`, `op signin` or any other `op` command. Never
-ask the user for a value: they add it in the 1Password app. Workloads not yet moved still use Bitwarden Secrets Manager with
+ask the user for a value: they add it in the 1Password app. Hosted apps get
+copies through `pnpm secrets:sync`, which the owner runs; agents run only its
+`--dry-run` ([hosted copies](project-configuration.md#hosted-copies)). Workloads not yet moved still use Bitwarden Secrets Manager with
 `bws run`; never read their values with `bws secret`.
 
 The 1Password Developer Tools plugin, installed at user scope, gives agents

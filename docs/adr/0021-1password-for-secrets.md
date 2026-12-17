@@ -85,8 +85,9 @@ The Families plan allows 1,000 service-account requests a day across the whole
 account. Hosted apps therefore never fetch from 1Password per request or per
 cold start. Their values are copied to the platform's own secrets (Cloudflare
 Worker secrets, Vercel, HCP Terraform, GitHub Actions) by the owner, through
-`pnpm secrets:sync` once it exists
-([#344](https://github.com/joshtsch/harness/issues/344)). Local runs and
+`pnpm secrets:sync`
+([#344](https://github.com/joshtsch/harness/issues/344),
+[hosted copies](../agents/project-configuration.md#hosted-copies)). Local runs and
 scripts read at run time. If the daily limit is reached, revisit the plan,
 not the layout.
 
@@ -116,8 +117,9 @@ custody store module, so the next provider switch is one new adapter
   contents. Writes refuse to overwrite an item unless the caller sets
   `replace`.
 - Scripts get the store from one factory, which picks the adapter from
-  `HARNESS_CUSTODY_PROVIDER`. The default is `bitwarden` until #350 migrates
-  the items, then `1password`; the `bitwarden` value is removed with #348. The
+  `HARNESS_CUSTODY_PROVIDER`. The default is `1password` from #350 on; until
+  the owner migrates, commands fail and name the migration and the
+  `bitwarden` override, which is removed with #348. The
   migration opens both adapters explicitly and copies items
   through the interface.
 - Workload variables are a separate module: they use service account tokens,

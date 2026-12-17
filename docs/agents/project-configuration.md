@@ -30,6 +30,7 @@ Each project entry should identify:
   `quality.format`);
 - optional `env_files` to copy into new worktrees (see [worktree env files](#worktree-env-files));
 - optional `secret_references` for `pnpm secrets:run` (see [run-time variables](#run-time-variables));
+- optional `secret_sync` targets for `pnpm secrets:sync` (see [hosted copies](#hosted-copies));
 - an optional `start` block for `pnpm start` (see [starting a project's app](#starting-a-projects-app));
 - verification and other optional workflow commands.
 
@@ -314,6 +315,51 @@ several. If the token file cannot be written, it still saves the master copy
 and tells you where to copy the token from. To replace a lost token file,
 revoke the old service account in 1Password, then rerun. Project repositories never call the
 provider's CLI themselves; it stays in `src/workload-secrets.ts`.
+
+### Hosted copies
+
+Hosted apps read the platform's own secrets, never 1Password, because the
+account's daily request cap is shared
+([ADR-0021](../adr/0021-1password-for-secrets.md#hosted-runs-read-copies)).
+The owner copies the variables named in `secret_references` with:
+
+```sh
+pnpm -C <harness root> secrets:sync <project> --to workers|vercel|hcp|github [--dry-run]
+```
+
+Run it from the project checkout, as with `secrets:run`. Each target the
+project may receive is declared in `projects.local.yml`; `secret_sync` is
+rejected in `projects.yml` and in defaults:
+
+```yaml
+secret_sync:
+  workers: { worker: my-worker, env: production }  # both optional
+  vercel: { environment: production }               # environment required
+  hcp: {}                                           # uses hcp_workspace
+  github: { repo: owner/name, environment: prod }   # repo required
+```
+
+`--dry-run` checks the configuration and references file and prints the
+variable names and the target; it makes no 1Password request. Without it, the
+command re-runs itself under `op run` and writes each value only on the
+platform tool's standard input or in an HTTPS request body, never in arguments,
+files or output:
+
+| Target | Write |
+| --- | --- |
+| `workers` | `wrangler secret bulk` with a JSON object on stdin, run in the checkout; its `node_modules/.bin` is searched first |
+| `vercel` | `vercel env add NAME <environment> --force --yes` per variable, value on stdin |
+| `hcp` | HCP Terraform workspace variables API: updates or creates `env` variables with `sensitive = true`, using the owner's `TFE_TOKEN` and `TFE_ADDRESS` (default `https://app.terraform.io`) |
+| `github` | `gh secret set NAME --repo <repo> [--env <environment>]` per variable, value on stdin |
+
+`hcp` uses the project's `hcp_workspace`, in `hcp_organization` or else
+`TF_VAR_tfe_organization`. Name a variable `TF_VAR_<name>` to use it as a
+Terraform input. The platform tools run without the synced names in their
+environment, so a variable such as `GH_TOKEN` cannot change how they sign in.
+Vercel stores `production` and `preview` values as sensitive by default; `development` values stay readable in the dashboard. A workload variable named `TFE_TOKEN`, `TFE_ADDRESS` or `TF_VAR_tfe_organization` cannot go to `hcp`, because the sync reads those from your own environment. The first failing write stops the run. Each sync spends 1Password requests, so
+run it when a value changes, not on every deploy. Agents may run only
+`--dry-run`; the secret guard blocks the rest and sends the user to their own
+terminal.
 
 ## Starting a project's app
 

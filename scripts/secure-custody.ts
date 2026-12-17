@@ -1,4 +1,4 @@
-import { importRecoveryCustody, setupCustody } from "../src/custody-setup.js";
+import { importRecoveryCustody, requireCustody, setupCustody } from "../src/custody-setup.js";
 import { openCustodyStore } from "../src/custody-store.js";
 import { runRecoveryDrill } from "../src/recovery-drill.js";
 import { exportRecoveryIdentity, importRecoveryIdentity } from "../src/recovery-export.js";
@@ -16,7 +16,8 @@ async function run(): Promise<void> {
     console.log("imported recovery custody note; run secure:custody -- drill before real-record access");
     return;
   }
-  const custody = await setupCustody(store);
+  // Only setup creates keys: on an empty store, drill and export must not create a pair a later migration would conflict with.
+  const custody = command === "setup" ? await setupCustody(store) : { created: false, ...await requireCustody(store) };
   if (command === "drill") await runRecoveryDrill(custody.primary, custody.recovery);
   if (command === "export") {
     const output = option("--output");

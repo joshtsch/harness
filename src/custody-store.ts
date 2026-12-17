@@ -1,3 +1,4 @@
+import { OnePasswordVault } from "./custody-store-1password.js";
 import { BitwardenVault } from "./custody-store-bitwarden.js";
 import { custodyNoteNames, type CustodyIdentity, type EncryptionIdentityRole, parseCustodyIdentity, serializeCustodyIdentity } from "./key-custody.js";
 
@@ -26,7 +27,7 @@ export interface CustodyVault {
   names(prefix: string): Promise<string[]>;
 }
 
-export const custodyProviders = ["bitwarden"] as const;
+export const custodyProviders = ["1password", "bitwarden"] as const;
 export type CustodyProvider = (typeof custodyProviders)[number];
 
 export const secureRecordItemPrefix = "Harness Secure Record: ";
@@ -35,10 +36,16 @@ export function secureRecordItemName(recordId: string): string {
   return `${secureRecordItemPrefix}${recordId}`;
 }
 
-/** Opens the store for HARNESS_CUSTODY_PROVIDER, default bitwarden. Nothing authenticates until first use. */
-export function openCustodyStore(provider = process.env.HARNESS_CUSTODY_PROVIDER || "bitwarden"): CustodyStore {
+/** Opens the store for HARNESS_CUSTODY_PROVIDER, default 1password. Nothing authenticates until first use. */
+export function openCustodyStore(provider = process.env.HARNESS_CUSTODY_PROVIDER || "1password"): CustodyStore {
+  if (provider === "1password") return custodyStoreOn(new OnePasswordVault());
   if (provider === "bitwarden") return custodyStoreOn(new BitwardenVault());
   throw new Error(`unknown HARNESS_CUSTODY_PROVIDER: ${provider}; expected one of ${custodyProviders.join(", ")}`);
+}
+
+/** Names the migration and the Bitwarden override, for an owner whose notes have not moved to 1Password yet (#348 removes the override). */
+export function custodyNoteMissing(role: EncryptionIdentityRole): Error {
+  return new Error(`${role} custody note not found; if your custody notes are still in Bitwarden, run pnpm secure:migrate-1password (or set HARNESS_CUSTODY_PROVIDER=bitwarden until you do); on a new installation, run pnpm secure:custody -- setup`);
 }
 
 export function custodyStoreOn(vault: CustodyVault): CustodyStore {

@@ -30,6 +30,8 @@ export async function backupProjectConfig(store: CustodyStore, publicConfigPath:
     await writeFile(sourcePath, projectConfigRecordSource(config), { mode: 0o600 });
     await encryptSecureRecord(staging, projectConfigRecordId, sourcePath, recipientFromEnvironment());
     const ciphertext = await readFile(secureRecordPath(staging, projectConfigRecordId));
+    // A store without custody notes is not migrated yet; a backup there would block the copy from Bitwarden.
+    await requireIdentity(store, "primary");
     await store.putRecord(projectConfigRecordId, ciphertext, { replace });
   } finally {
     await rm(staging, { recursive: true, force: true });
