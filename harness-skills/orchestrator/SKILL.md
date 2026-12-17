@@ -5,7 +5,7 @@ description: Act as the orchestrator session that starts, relays for, previews, 
 
 # Orchestrate implementation and review sessions
 
-An orchestrator session is defined in [Agent Context](../../CONTEXT.md#agent-context).
+An orchestrator session is defined in [Agent Context](../../GLOSSARY.md#agent-context).
 It stays in the harness root and does only orchestration: starting and briefing
 sessions, relaying between them and the user (including looking up a fact
 stated in the issue thread, the project docs or a sibling PR), verifying

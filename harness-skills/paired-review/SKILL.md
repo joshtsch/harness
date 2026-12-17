@@ -7,7 +7,7 @@ description: Run the paired review loop between an implementation session and a 
 
 This skill executes [the paired review loop](../../docs/agents/session-completion.md#5a-run-the-paired-review-loop),
 which defines the rules. An implementation session and a review session are
-defined in [Agent Context](../../CONTEXT.md#agent-context). Its review session
+defined in [Agent Context](../../GLOSSARY.md#agent-context). Its review session
 runs the pre-PR readiness review gate; it does not replace the routing review gates
 in [contributing](../../docs/agents/contributing.md).
 

@@ -1,6 +1,6 @@
 # Contributing
 
-Start from the repository root. Read [AGENTS.md](AGENTS.md) and [CONTEXT.md](CONTEXT.md)
+Start from the repository root. Read [AGENTS.md](AGENTS.md) and [GLOSSARY.md](GLOSSARY.md)
 before changing the harness.
 
 Use a feature branch. Link work to a GitHub issue. Keep private project

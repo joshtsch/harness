@@ -37,7 +37,7 @@ describe("routing skill behavioral evaluation", () => {
   it("gives knowledge-routing cases a harness snapshot with the synthetic project inventory", async () => {
     const root = await fixture("knowledge-routing");
     const workspace = join(root, "runs/existing-vocabulary/workspace");
-    expect(await readFile(join(workspace, "CONTEXT.md"), "utf8")).toContain("**Change request**");
+    expect(await readFile(join(workspace, "GLOSSARY.md"), "utf8")).toContain("**Change request**");
     await access(join(workspace, "docs/agents/repository-intake.md"));
     expect(await readFile(join(workspace, "projects.yml"), "utf8")).toContain("copper:");
     await access(join(root, "harness-skills/enforcement-routing/SKILL.md"));

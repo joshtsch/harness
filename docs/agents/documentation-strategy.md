@@ -16,7 +16,7 @@ knowledge sources; retained in-harness wiki pages are historical rollback copies
 | Knowledge | Authoritative surface |
 | --- | --- |
 | Agent rules | `AGENTS.md` and applicable skill files |
-| Domain vocabulary | `CONTEXT.md` |
+| Domain vocabulary | `GLOSSARY.md` |
 | Harness workflow and policy | `docs/agents/` |
 | Information classification, access, and processing boundaries | [data-safety.md](data-safety.md) |
 | Architectural trade-offs | `docs/adr/` |
@@ -32,7 +32,7 @@ knowledge sources; retained in-harness wiki pages are historical rollback copies
 1. Classify the information before writing it.
 2. Use the applicable write workflow for the authoritative surface, as described below.
 3. Link supporting or dependent surfaces instead of duplicating the decision.
-4. Update `CONTEXT.md` when terminology changes.
+4. Update `GLOSSARY.md` when terminology changes.
 5. Create an ADR only for a hard-to-reverse, surprising trade-off.
 6. Keep non-memory transient handoffs and recovery metadata in ignored `docs/.scratch/`.
 

@@ -5,7 +5,7 @@ description: Decide which project, if any, owns a task or a new capability, incl
 
 # Discover the task's owning project
 
-Run from the harness root. Read `AGENTS.md` and `CONTEXT.md`, then run
+Run from the harness root. Read `AGENTS.md` and `GLOSSARY.md`, then run
 `pnpm projects --json`. This validates and merges public and local configuration
 without resolving environment references or contacting remote services.
 The command includes projects without wikis; `pnpm wikis` alone is insufficient.

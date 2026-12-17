@@ -4,7 +4,7 @@ The harness improves its own workflows and coordinates agent work across indepen
 
 Public defaults live in `projects.yml`; installation-specific projects belong in ignored `projects.local.yml`. Projects are cloned under ignored `projects/` and worked on exclusively through isolated worktrees outside the harness tree.
 
-Start at the repository root and read [AGENTS.md](AGENTS.md) for workflow routing. Domain vocabulary lives in [CONTEXT.md](CONTEXT.md); durable workflow guidance lives under [docs/agents/](docs/agents/).
+Start at the repository root and read [AGENTS.md](AGENTS.md) for workflow routing. Domain vocabulary lives in [GLOSSARY.md](GLOSSARY.md); durable workflow guidance lives under [docs/agents/](docs/agents/).
 
 Infrastructure changes follow [Terraform-first management](docs/agents/infrastructure.md): use Terraform when provider coverage exists, keep shared state remote and locked, and record why any manual fallback was necessary.
 For Next.js deployment policy, see [deployment guidance](docs/agents/tooling.md#deployment).

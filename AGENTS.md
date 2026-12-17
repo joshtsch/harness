@@ -1,6 +1,6 @@
 # Agent Instructions
 
-This harness improves its own workflows and coordinates work across independent Git repositories. It owns orchestration, not project code. Start at the harness root. Domain vocabulary lives in [CONTEXT.md](CONTEXT.md), the legacy form of the `GLOSSARY.md` that upstream skills name; before writing a term, follow [Legacy CONTEXT.md](docs/agents/domain.md#legacy-contextmd).
+This harness improves its own workflows and coordinates work across independent Git repositories. It owns orchestration, not project code. Start at the harness root. Domain vocabulary lives in [GLOSSARY.md](GLOSSARY.md); for a project repository that still uses the legacy glossary file, follow [the legacy glossary rules](docs/agents/domain.md#legacy-contextmd).
 
 ## Core boundaries
 
