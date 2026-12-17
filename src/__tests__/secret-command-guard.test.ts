@@ -110,6 +110,9 @@ describe("secret command guard", () => {
     "cat tls.key",
     "base64 < bundle.p12",
     "cat ~/.ssh/id_ed25519",
+    "grep -e GOOGLE .dev.vars",
+    "rg -n --regexp=KEY .env.local",
+    "jq .token ~/.config/gh/hosts.yml",
   ])("blocks %s and sends the user to their own terminal", (command) => {
     const result = run(command);
     expect(result.status).toBe(2);
@@ -164,6 +167,12 @@ describe("secret command guard", () => {
     "pnpm secrets:run home -- pnpm dev",
     "terraform -chdir=infrastructure/hcp plan -var-file=onboarding.auto.tfvars",
     "gh auth status",
+    'grep -rn ".env" docs',
+    "rg -n '.dev.vars' docs",
+    "grep -n '.env.op' docs/agents/data-safety.md",
+    "cat x.md | grep .env",
+    "grep -e .env -e .dev.vars docs/agents/data-safety.md",
+    "jq .env package.json",
   ])(
     "allows %s",
     (command) => expect(run(command).status).toBe(0),

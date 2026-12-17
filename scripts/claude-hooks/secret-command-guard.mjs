@@ -75,8 +75,18 @@ const credentialFile = (word) => {
     (/\.ssh\/id_/.test(path) && !name.endsWith(".pub"))
   );
 };
-const reader = new RegExp(String.raw`${commandWord}(?:\S*/)?(?:cat|tac|less|more|head|tail|sed|awk|gawk|grep|egrep|fgrep|rg|ag|strings|xxd|od|hexdump|bat|nl|cut|sort|uniq|diff|cmp|base64|jq|yq|source|\.)(?=$|\s)([^;&|\n)\x60]*)`, "g");
-const readArgs = [...command.matchAll(reader)].flatMap((match) => match[1].split(/\s+/));
+const reader = new RegExp(String.raw`${commandWord}(?:\S*/)?(cat|tac|less|more|head|tail|sed|awk|gawk|grep|egrep|fgrep|rg|ag|strings|xxd|od|hexdump|bat|nl|cut|sort|uniq|diff|cmp|base64|jq|yq|source|\.)(?=$|\s)([^;&|\n)\x60]*)`, "g");
+// These take a pattern, script or filter before their files (`grep -n .env docs` reads docs), unless -e supplies it.
+const takesProgram = /^(?:sed|awk|gawk|grep|egrep|fgrep|rg|ag|jq|yq)$/;
+const readArgs = [...command.matchAll(reader)].flatMap(([, name, args]) => {
+  const words = args.split(/\s+/).filter(Boolean);
+  if (!takesProgram.test(name)) return words;
+  if (words.some((word) => /^(?:-e|--regexp|--expression)(?:=|$)/.test(word))) {
+    return words.filter((word, index) => !/^(?:-e|--regexp|--expression)$/.test(words[index - 1] ?? ""));
+  }
+  const program = words.findIndex((word) => !word.startsWith("-"));
+  return words.filter((_, index) => index !== program);
+});
 const redirects = [...command.matchAll(/<\s*([^\s;&|)<]+)/g)].map((match) => match[1]);
 if ([...readArgs, ...redirects].some(credentialFile)) {
   blocked.push("a read of a credential file (env, `.dev.vars`, key, Terraform or CLI token file)");

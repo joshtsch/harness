@@ -307,6 +307,8 @@ sessions started in `projects/`.
   themselves, such as `pnpm secrets:run`, `op run --env-file .env.op`,
   `node --env-file`, `wrangler`, `terraform` and `gh`, still run.
   `grep -r` over a directory and copies such as `cp .env x` get through.
+  So do commands that print state themselves, such as `terraform show -json`
+  and `terraform state pull`.
 - **Default-clone guard** (`scripts/claude-hooks/default-clone-guard.mjs`, Edit,
   Write, NotebookEdit, and Bash) blocks writes inside `projects/<project>/` for
   configured projects and points to `pnpm worktree`. For Bash it sees only
