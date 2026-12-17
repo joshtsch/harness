@@ -39,7 +39,8 @@ Keep policy in approved operator-controlled storage outside repositories, scratc
 logs, and general vaults. It contains private source identifiers and grants.
 Use an owner-only regular JSON file (mode `0600`, owned by the gateway user).
 Use protected parent directories, and replace policy atomically when editing.
-The operator also supplies the scoped token through external secret custody.
+The scoped token, `NOTION_EXPERIENCE_TOKEN`, lives in the `runtime` item of the
+harness's 1Password vault ([harness run-time variables](project-configuration.md#harness-run-time-variables)).
 
 `HARNESS_KNOWLEDGE_POLICY` names that file. `HARNESS_KNOWLEDGE_SESSION` names the
 chat's operator-issued grant. Neither is accepted as a tool argument. The token
@@ -136,9 +137,11 @@ before upgrading the pinned version.
 
 For an authorized operator, `pnpm knowledge discover` lists selected source and
 document aliases, classifications, and historical status. `pnpm knowledge serve`
-starts a line-delimited stdio MCP endpoint. A host should launch it directly with
-`node --import tsx scripts/knowledge.ts serve` from the harness root to avoid
-package-manager banners in the MCP stream. It exposes only:
+starts a line-delimited stdio MCP endpoint. Both run through
+`pnpm secrets:run harness`, which injects `NOTION_EXPERIENCE_TOKEN` from the
+harness's 1Password vault. A host should launch it from the harness root with
+`node --import tsx scripts/secrets-run.ts harness -- node --import tsx scripts/knowledge.ts serve`
+to avoid package-manager banners in the MCP stream. It exposes only:
 
 - `knowledge_discover`: the authorized source set and reviewed document aliases.
 - `knowledge_read`: `selections`, a list of up to eight `{source, document}` pairs.

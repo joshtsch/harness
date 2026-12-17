@@ -45,11 +45,12 @@ are never stored in the harness `.env`.
 | `GRANOLA_API_KEY` | 2 | Granola hosted MCP server. The API key is human-only. |
 | `VERCEL_API_TOKEN` | 2 | Vercel plugin MCP server. Deploys run through the Git integration. |
 | `SUPABASE_ACCESS_TOKEN` | 2 for agent work, 4 for account management | Supabase plugin MCP server, scoped to one project and read-only by default. |
-| `B2_APPLICATION_KEY_ID`, `B2_APPLICATION_KEY` | 3 | An application key restricted to one bucket and name prefix, with only the capabilities the workflow needs. |
-| HCP Terraform agent token | 3 | A team token whose workspace access allows plans, not applies. |
+| `B2_APPLICATION_KEY_ID`, `B2_APPLICATION_KEY` | 3 | An application key restricted to one bucket and name prefix, with only the capabilities the workflow needs. No harness script reads it, so the harness's 1Password vault does not hold it ([#347](https://github.com/joshtsch/harness/issues/347)). |
+| HCP Terraform agent token | 3 | A team token whose workspace access allows plans, not applies. No harness script reads it, so the harness's 1Password vault does not hold it ([#347](https://github.com/joshtsch/harness/issues/347)). |
 | `TFE_TOKEN` user token | 4 | None. Onboarding, rotation, and applies are run by the user. |
 | 1Password desktop app unlock; `BW_SESSION` and `HARNESS_BITWARDEN_SESSION*` until Bitwarden is retired | 4 | None. Unlock is interactive. |
-| `NOTION_EXPERIENCE_TOKEN` | 3 | An isolated Notion integration shared only with the approved pages, loaded by the operator-run gateway. |
+| `NOTION_EXPERIENCE_TOKEN` | 3 | An isolated Notion integration shared only with the approved pages. It lives in the harness's 1Password vault and reaches the operator-run gateway through `pnpm secrets:run harness` (ADR-0021). |
+| Shared portfolio Actions token | 3 | No harness script reads it, so the harness's 1Password vault does not hold it ([#347](https://github.com/joshtsch/harness/issues/347)). |
 | Supabase service-role key, project JWT secret, database password | 4 | None. Kept in the owner's 1Password Private vault and HCP. |
 | `project_workspace_variables` map | 4 | None. A 1Password item in the owner's Private vault that the user pipes into `hcp:projects --variables-file -`. |
 | 1Password service account tokens | 3 | One read-only service account per workload vault, used through `op run` (ADR-0021). |
