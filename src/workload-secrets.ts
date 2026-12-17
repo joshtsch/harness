@@ -34,8 +34,8 @@ export function readWorkloadToken(workload: string, harnessRoot: string, home = 
 
 const referenceLine = /^[A-Za-z_][A-Za-z0-9_]*=op:\/\/\S(?:.*\S)?$/;
 
-/** Accepts only blank lines and `NAME=op://…` references, so the file can never carry a value. */
-export function checkReferencesFile(path: string): void {
+/** Accepts only blank lines and `NAME=op://…` references, so the file can never carry a value; returns the names. */
+export function checkReferencesFile(path: string): string[] {
   let text;
   try {
     text = readFileSync(path, "utf8");
@@ -45,6 +45,7 @@ export function checkReferencesFile(path: string): void {
   // Report line numbers only: a bad line may be a pasted value.
   const bad = text.split(/\r?\n/).flatMap((line, index) => (line === "" || referenceLine.test(line) ? [] : [index + 1]));
   if (bad.length > 0) throw new Error(`References file ${path} may hold only NAME=op://… lines; fix line ${bad.join(", ")}.`);
+  return text.split(/\r?\n/).filter(Boolean).map((line) => line.slice(0, line.indexOf("=")));
 }
 
 export interface RunWithWorkloadSecretsOptions {
