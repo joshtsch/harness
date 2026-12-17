@@ -110,7 +110,8 @@ describe("pnpm secrets:init", () => {
     expect(result.stdout).toContain("added empty fields C");
     expect(calls().match(/service-account create/g)).toHaveLength(1);
     expect(state().items.app[0].fields.map((field: { label: string }) => field.label)).toEqual(["A", "C"]);
-  });
+    // Two tsx start-ups; the default 5 s limit is too tight on a loaded machine.
+  }, 20_000);
 
   it("still saves the master copy and says where the token is when the token file cannot be written", () => {
     const { run, state, tokenPath } = setup("A=op://app/runtime/A\n");
