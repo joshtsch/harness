@@ -94,7 +94,8 @@ interface HcpVariable {
 }
 
 async function upsertHcpVariables(values: Record<string, string>, { organization, workspace }: HcpWorkspace, env: NodeJS.ProcessEnv): Promise<void> {
-  const credential = env.TFE_TOKEN || (await readOwnerHcpToken());
+  const credential = env.TFE_TOKEN;
+  if (!credential) throw new Error("TFE_TOKEN was not passed to the resolved run.");
   const base = `${(env.TFE_ADDRESS ?? "https://app.terraform.io").replace(/\/+$/, "")}/api/v2`;
   const api = async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(`${base}${path}`, {
@@ -116,8 +117,11 @@ async function upsertHcpVariables(values: Record<string, string>, { organization
   }
 }
 
-/** Reads the token as the owner (desktop app unlock); it stays in memory and goes only into the Authorization header. */
-async function readOwnerHcpToken(): Promise<string> {
+/**
+ * Reads the token as the owner (desktop app unlock, OP_ACCOUNT kept). Call it before `op run`, which strips every OP_ variable;
+ * the token then reaches the resolved run only as TFE_TOKEN in its environment, never argv, files or output.
+ */
+export async function readOwnerHcpToken(): Promise<string> {
   let credential;
   try {
     credential = (await runOnePassword(["read", hcpTokenReference])).trim();
