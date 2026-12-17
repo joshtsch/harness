@@ -29,7 +29,7 @@ Checked on 2026-12-16 against the official developer docs, now served from
 
 | Fact | Source |
 | --- | --- |
-| Up to 100 service accounts per account. Whether Families may create them is not stated; [#341](https://github.com/joshtsch/harness/issues/341) confirms it in the account. | [Service accounts](https://www.1password.dev/service-accounts/) |
+| Up to 100 service accounts per account. The docs do not state plan gating, but the owner's Families account offers them: its web app opens the Create a Service Account wizard (checked in the account on 2026-12-16, [#341](https://github.com/joshtsch/harness/issues/341)). | [Service accounts](https://www.1password.dev/service-accounts/) |
 | Individual, Families and Teams: 1,000 reads and 100 writes per hour per token (Business: 10,000 and 1,000). Daily, reads and writes combined, for the whole account and shared by every service account: 1,000 for Individual and Families, 5,000 for Teams, 50,000 for Business. | [Rate limits](https://www.1password.dev/service-accounts/rate-limits/) |
 | Most CLI commands make one request; `op read` and `op item get` make three unless given IDs. The docs do not say how many requests `op run` makes per reference. | [Use with 1Password CLI](https://www.1password.dev/service-accounts/use-with-1password-cli/) |
 | Access is per vault, with `read_items`, `write_items` and `share_items`. Built-in Personal, Private and Employee vaults and the default Shared vault can never be granted. Vault access and permissions cannot change after creation. | [Get started](https://www.1password.dev/service-accounts/get-started/) |
@@ -37,7 +37,7 @@ Checked on 2026-12-16 against the official developer docs, now served from
 | `op run` resolves `op://` references from environment variables or `--env-file` and passes the values only to the child process. | [Load secrets into the environment](https://www.1password.dev/cli/secrets-environment-variables/) |
 | `op inject` writes plaintext values into an output file. | [Load secrets into config files](https://www.1password.dev/cli/secrets-config-files/) |
 | References are `op://<vault>/<item>/[<section>/]<field>`, case-insensitive; names may hold letters, digits, `-`, `_`, `.` and spaces. Any other character needs the item's ID. | [Secret reference syntax](https://www.1password.dev/cli/secret-reference-syntax/) |
-| 1Password Environments store key-value pairs outside vaults; service accounts can read them with `op run --environment <id>`. An owner or administrator must turn on the Environments policy, and plan availability is not stated. | [Environments](https://www.1password.dev/environments/) |
+| 1Password Environments store key-value pairs outside vaults; service accounts can read them with `op run --environment <id>`. An owner or administrator must turn on the Environments policy. The docs do not state plan availability, but the owner's Families account offers them: its desktop app shows Developer › Environments, and its service account wizard has an Environment access step (checked in the account on 2026-12-16, [#341](https://github.com/joshtsch/harness/issues/341)). | [Environments](https://www.1password.dev/environments/) |
 
 ## Decision
 
@@ -148,7 +148,6 @@ vault or another vault no service account can read.
   or a misconfigured hosted fetch can exhaust it for all of them.
 - Service-account access cannot be edited, so every scope change means a new
   token on each machine.
-- Families support for service accounts is unconfirmed until #341.
 - Migrating custody items and secure records needs a verified copy before the
   Bitwarden originals are removed
   ([#345](https://github.com/joshtsch/harness/issues/345)).
@@ -170,9 +169,10 @@ Compared by the user and not chosen.
 ### 1Password Environments instead of vault items
 
 Deferred. Environments fit app variables and service accounts can read them,
-but plan availability is not stated and an owner or administrator must turn
-on their policy. Revisit
-once #341 shows whether the Families account offers them.
+and the owner's Families account offers them once an owner turns on the
+Environments policy. Vault items with `op run --env-file` already cover every
+workload, so moving to Environments needs its own decision that supersedes
+this one.
 
 ### 1Password Connect server
 
