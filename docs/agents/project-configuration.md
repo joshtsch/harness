@@ -284,6 +284,34 @@ Error messages never include the token. Each run spends requests from the
 account's shared daily service-account allowance, so do not call it in a tight
 loop. `secret_references` is project-specific and cannot be set in defaults.
 
+### Project 1Password resources
+
+Every harness project whose app reads run-time variables follows one pattern:
+
+1. **Declare.** The project commits its references file (`.env.op`), one
+   `NAME=op://<vault>/runtime/NAME` line per variable, all in one vault named
+   after the project, and sets `secret_references` in its project entry. The
+   field name always equals the variable name.
+2. **Initialize.** The owner runs `pnpm -C <harness root> secrets:init <project>`
+   from the project checkout, in their own terminal. Each step creates what is
+   missing and skips what exists, so it is safe to rerun after adding a
+   variable:
+   - the vault;
+   - the read-only service account `<project>-read`, its token file at
+     `~/.config/harness/op/<project>.token` (mode 600) and the token's master
+     copy in the owner's Private vault, skipped when the token file exists;
+   - the `runtime` item, with an empty concealed field for each missing
+     variable;
+   - a check that the service account sees only that vault.
+3. **Fill.** The owner enters values in the 1Password app. No value passes
+   through the command, its output or its arguments.
+4. **Run.** Agents and scripts use `pnpm secrets:run <project> -- …`.
+
+The secret guard blocks agent runs of `secrets:init`: it signs in as the owner
+and creates a token. To replace a lost token file, revoke the old service
+account in 1Password, then rerun. Project repositories never call the
+provider's CLI themselves; it stays in `src/workload-secrets.ts`.
+
 ## Starting a project's app
 
 `pnpm start <project>` runs a project's app from its main clone
