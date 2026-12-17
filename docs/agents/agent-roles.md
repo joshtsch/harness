@@ -118,6 +118,8 @@ or run slowly, in the harness or a registered project, run
 `pnpm capabilities route <provider> flaky-tests` and read its
 [skill](../../harness-skills/flaky-tests/SKILL.md). It runs suites locally in a
 harness-managed worktree and reports; fixing a reported test is separate work.
+Use it to find which tests in a suite are flaky or slow; once one known failure
+needs its cause, use [diagnosis](#diagnosis-routing).
 
 ## Interview routing
 
@@ -220,7 +222,9 @@ unknown causes, intermittent behavior, and performance regressions. Its
 work-shape capability is `diagnosis`. Run its feedback-loop, reproduction,
 hypothesis, and instrumentation phases; run the fix and cleanup phases only
 when the task authorizes implementation, otherwise report the cause and proof.
-`investigate-first` is no longer locked.
+For a survey of which tests in a suite are flaky or slow, use
+[`flaky-tests`](#flaky-test-routing) instead; it reruns whole suites and reports
+rather than tracing one cause. `investigate-first` is no longer locked.
 
 ## Precedence
 
