@@ -73,6 +73,11 @@ describe("secret command guard", () => {
     "pnpm run-script secrets:sync app --to hcp",
     "bun scripts/secrets-sync.ts app --to hcp",
     "bun run secrets:sync app --to hcp",
+    "pnpm run --silent secrets:sync app --to hcp",
+    "npm run -s secrets:sync -- app --to hcp",
+    "yarn run --silent secrets:sync app --to hcp",
+    "npm run --dry-run secrets:sync -- app --to hcp",
+    "pnpm run --silent hcp:projects plan",
   ])("blocks %s and sends the user to their own terminal", (command) => {
     const result = run(command);
     expect(result.status).toBe(2);
@@ -108,6 +113,7 @@ describe("secret command guard", () => {
     "pnpm secrets:sync app --dry-run --to workers",
     "npm run secrets:sync -- app --to hcp --dry-run",
     "pnpm run-script secrets:sync app --to vercel --dry-run",
+    "pnpm run --silent secrets:sync app --to hcp --dry-run",
     "git add scripts/secrets-sync.ts src/secret-sync.ts",
     "vitest run src/__tests__/secrets-sync.test.ts",
   ])(
