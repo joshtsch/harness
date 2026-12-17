@@ -37,7 +37,7 @@ Checked on 2026-12-16 against the official developer docs, now served from
 | `op run` resolves `op://` references from environment variables or `--env-file` and passes the values only to the child process. | [Load secrets into the environment](https://www.1password.dev/cli/secrets-environment-variables/) |
 | `op inject` writes plaintext values into an output file. | [Load secrets into config files](https://www.1password.dev/cli/secrets-config-files/) |
 | References are `op://<vault>/<item>/[<section>/]<field>`, case-insensitive; names may hold letters, digits, `-`, `_`, `.` and spaces. Any other character needs the item's ID. | [Secret reference syntax](https://www.1password.dev/cli/secret-reference-syntax/) |
-| 1Password Environments store key-value pairs outside vaults; service accounts can read them with `op run --environment <id>`. An owner or administrator must turn on the Environments policy. The docs do not state plan availability, but the owner's Families account shows Developer › Environments, and its service account wizard has an Environment access step (checked in the account on 2026-12-16). | [Environments](https://www.1password.dev/environments/) |
+| 1Password Environments store key-value pairs outside vaults; service accounts can read them with `op run --environment <id>`. An owner or administrator must turn on the Environments policy. The docs do not state plan availability, but the owner's Families account offers them: its desktop app shows Developer › Environments, and its service account wizard has an Environment access step (checked in the account on 2026-12-16, [#341](https://github.com/joshtsch/harness/issues/341)). | [Environments](https://www.1password.dev/environments/) |
 
 ## Decision
 
@@ -169,9 +169,10 @@ Compared by the user and not chosen.
 ### 1Password Environments instead of vault items
 
 Deferred. Environments fit app variables and service accounts can read them,
-and the owner's Families account offers them. Vault items with
-`op run --env-file` already cover every workload, so moving to Environments
-needs its own decision that supersedes this one.
+and the owner's Families account offers them once an owner turns on the
+Environments policy. Vault items with `op run --env-file` already cover every
+workload, so moving to Environments needs its own decision that supersedes
+this one.
 
 ### 1Password Connect server
 
