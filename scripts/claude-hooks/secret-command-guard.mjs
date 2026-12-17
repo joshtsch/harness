@@ -15,7 +15,8 @@ const command = JSON.parse(input || "{}").tool_input?.command ?? "";
 
 // A backtick always starts a command. After a quote the command must start at once
 // (`'x' path` is an argument), unless the quote follows -c (`sh -c " bw …"`).
-const commandWord = String.raw`(?:(?:^|[\n;&|(\x60])\s*|-c\s+["']\s*|["'])(?:(?:env|command|sudo|exec|eval|xargs|nohup|time)\s+)*(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\$\([^)]*\)|\S)*\s+)*`;
+// ` -- ` starts one too, so `op run -- op read …` cannot hide a read in the child command.
+const commandWord = String.raw`(?:(?:^|[\n;&|(\x60])\s*|\s--\s+|-c\s+["']\s*|["'])(?:(?:env|command|sudo|exec|eval|xargs|nohup|time)\s+)*(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\$\([^)]*\)|\S)*\s+)*`;
 const bitwarden = new RegExp(String.raw`${commandWord}(?:\S*/)?bw(?=$|[\s;&|)"'\x60])(?:\s+([^\s;&|)"'\x60]+))?`, "g");
 const blocked = [];
 for (const match of command.matchAll(bitwarden)) {
@@ -34,7 +35,9 @@ for (const match of command.matchAll(secretsManager)) {
 const onePassword = new RegExp(String.raw`${commandWord}(?:\S*/)?op(?=$|[\s;&|)"'\x60])(?:\s+([^\s;&|)"'\x60]+))?(?:\s+([^\s;&|)"'\x60]+))?`, "g");
 for (const match of command.matchAll(onePassword)) {
   const [, sub = "", next = ""] = match;
-  if (!["run", "whoami", "--help", "-h", "--version"].includes(sub) && !(sub === "service-account" && next === "ratelimit")) {
+  // `--no-masking` turns off the masking `op run` applies to values in child output.
+  const unmasked = sub === "run" && /\s--no-masking\b/.test(command);
+  if (unmasked || (!["run", "whoami", "--help", "-h", "--version"].includes(sub) && !(sub === "service-account" && next === "ratelimit"))) {
     blocked.push("the 1Password CLI (`op`) outside `op run`, `op whoami` and `op service-account ratelimit`");
   }
 }

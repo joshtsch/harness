@@ -260,7 +260,10 @@ sessions started in `projects/`.
   `--help` and `--version`, so agents do not print tier 3 values. It blocks
   the 1Password CLI (`op`) the same way, except `run`, `whoami`,
   `service-account ratelimit`, `--help` and `--version`; `op inject` is
-  blocked because it writes plaintext files. It tells the
+  blocked because it writes plaintext files, and so is `op run --no-masking`.
+  A secret CLI after ` -- ` counts as a command, so `op run -- op read …` is
+  blocked. A quoted argument that starts with `op ` is blocked too; pass such
+  text with `--body-file`. It tells the
   agent to
   ask the user to run the command in their own terminal. It matches command
   text, not a shell parse: `bw` counts where a command starts, including after

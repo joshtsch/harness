@@ -51,6 +51,9 @@ describe("secret command guard", () => {
     "export K=$(op read op://a/b/c)",
     "/opt/homebrew/bin/op read op://a/b/c",
     "op run -- true && op read op://a/b/c",
+    "op run --env-file .env.op -- op read op://a/b/c",
+    "op run --no-masking -- env",
+    "bws run -- bws secret get x",
   ])("blocks %s and sends the user to their own terminal", (command) => {
     const result = run(command);
     expect(result.status).toBe(2);
