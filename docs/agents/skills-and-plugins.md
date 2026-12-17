@@ -146,6 +146,22 @@ scope must remain explicit:
 The manifest records identity, source, and installation instructions; it does not
 contain credentials or plugin output.
 
+## Overlapping skills
+
+Skills may overlap in purpose when each has an explicit reason to be there. A
+skill that overlaps a routed skill keeps its own route only when it states a
+distinct use: its audience (an agent or a human reader), its output, or its
+method. Its routing section in [Agent role routing](agent-roles.md) names that
+use and says when to pick each skill. A skill that cannot state a distinct use
+is consolidated: it stays only as an `available` dependency, or it leaves the
+lock. For example, `codebase-design` serves an agent doing the design work,
+while `improve-codebase-architecture` writes an HTML report for the user to read.
+
+`pnpm capabilities check` allows one canonical skill per capability, so two
+routed skills always have separate capabilities. Whether two capabilities
+overlap is a judgment call, so the routing review in
+[contributing](contributing.md) checks it when a change adds or reroutes a skill.
+
 ## Local skill development
 
 For local development, link a skill with:

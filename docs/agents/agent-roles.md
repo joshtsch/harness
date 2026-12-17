@@ -56,9 +56,18 @@ Impeccable supplies design direction and quality checks. Ponytail governs code
 generation, while `/implement` and `/code-review` retain the development gates.
 Use Product Design for image exploration and Stitch for design references.
 Honor an explicit user tool choice; ask when the intent remains ambiguous.
-Backend-only work does not use `ui-design`. Paired review of any change that
-adds or changes a UI element includes an Impeccable critique; see
-[UI critique](session-completion.md#ui-critique).
+Backend-only work does not use `ui-design`.
+
+`ui-consistency-audit` overlaps Impeccable's audit but has a different output
+and method. It changes nothing: it measures a frontend codebase against that
+project's own tokens, shared components, and design docs, and reports each
+inconsistency with optional draft tracker issues. Route it with
+`pnpm capabilities route <provider> ui-consistency-audit` when the user wants a
+list of drift to triage. Use `ui-design` to judge or improve the interface
+itself.
+
+Paired review of any change that adds or changes a UI element includes an
+Impeccable critique; see [UI critique](session-completion.md#ui-critique).
 
 Resolve the installed skill's absolute base directory, then run its launcher
 with the target project's harness-managed worktree as the working directory.
@@ -109,6 +118,8 @@ or run slowly, in the harness or a registered project, run
 `pnpm capabilities route <provider> flaky-tests` and read its
 [skill](../../harness-skills/flaky-tests/SKILL.md). It runs suites locally in a
 harness-managed worktree and reports; fixing a reported test is separate work.
+Use it to find which tests in a suite are flaky or slow; once one known failure
+needs its cause, use [diagnosis](#diagnosis-routing).
 
 ## Interview routing
 
@@ -206,12 +217,14 @@ implementation workflow.
 
 ## Diagnosis routing
 
-`diagnosing-bugs` is the one route for diagnosing a failure before editing:
-unknown causes, intermittent behavior, and performance regressions. Its
+`diagnosing-bugs` is the route for diagnosing one known failure before
+editing: unknown causes, intermittent behavior, and performance regressions. Its
 work-shape capability is `diagnosis`. Run its feedback-loop, reproduction,
 hypothesis, and instrumentation phases; run the fix and cleanup phases only
 when the task authorizes implementation, otherwise report the cause and proof.
-`investigate-first` is no longer locked.
+For a survey of which tests in a suite are flaky or slow, use
+[`flaky-tests`](#flaky-test-routing) instead; it reruns whole suites and reports
+rather than tracing one cause. `investigate-first` is no longer locked.
 
 ## Precedence
 
@@ -226,7 +239,9 @@ Use one primary route for each task. For work-shape requests, run
 `pnpm capabilities list`, then run `pnpm capabilities route <provider>
 <capability>`. Add declared companions to the same route call. Route session modes
 with `pnpm capabilities mode <provider> <mode>`. Ask the user when routing reports
-overlapping or unmatched intent; unsupported routes fail closed.
+overlapping or unmatched intent; unsupported routes fail closed. Skills that
+overlap in purpose each keep a route only under the
+[overlapping skills](skills-and-plugins.md#overlapping-skills) rule.
 
 Bug-fix selection requires a requested repair action (`fix`, `patch`, `repair`,
 or `resolve`) at the start of the request, after optional polite wording, plus a
