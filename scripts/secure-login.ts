@@ -1,4 +1,4 @@
-import { saveBitwardenSession, unlockBitwardenSession } from "../src/bitwarden-session.js";
+import { saveBitwardenSession, unlockBitwardenSession } from "../src/custody-store-bitwarden.js";
 
 try {
   const session = await unlockBitwardenSession();

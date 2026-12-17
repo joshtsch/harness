@@ -1,5 +1,6 @@
 import { rename, writeFile } from "node:fs/promises";
 import { Document, isMap, isScalar, parseDocument } from "yaml";
+import { openCustodyStore } from "./custody-store.js";
 import { backupProjectConfig } from "./project-config-sync.js";
 
 export interface ProviderAccountChanges {
@@ -66,7 +67,7 @@ export async function saveProviderAccountChange(publicConfigPath: string, localC
   await rename(temporaryPath, localConfigPath);
   if (skipBackup) return { backup: "skipped" };
   try {
-    await backupProjectConfig(publicConfigPath, localConfigPath, true);
+    await backupProjectConfig(openCustodyStore(), publicConfigPath, localConfigPath, true);
     return { backup: "updated" };
   } catch (error) {
     return { backup: "failed", error: error instanceof Error ? error : new Error(String(error)) };

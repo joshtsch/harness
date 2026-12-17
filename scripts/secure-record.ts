@@ -1,19 +1,8 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { resolve, join } from "node:path";
+import { join, resolve } from "node:path";
+import { openCustodyStore } from "../src/custody-store.js";
 import { loadProjectsConfig } from "../src/project-config.js";
-import { BitwardenKeyCustody } from "../src/bitwarden-custody.js";
-import {
-  decryptSecureRecord,
-  encryptSecureRecord,
-  listSecureRecords,
-  parseActor,
-  recipientFromEnvironment,
-  rootFromEnvironment,
-  secureRecordPath,
-} from "../src/secure-records.js";
-import { BitwardenSecureRecordStore } from "../src/bitwarden-records.js";
-import { resolveBitwardenSession } from "../src/bitwarden-session.js";
-import { withTemporaryIdentity } from "../src/identity-files.js";
+import { listCustodyRecords, readCustodyRecord, writeCustodyRecord } from "../src/secure-record-custody.js";
+import { parseActor, recipientFromEnvironment, rootFromEnvironment } from "../src/secure-records.js";
 
 const repoRoot = resolve(import.meta.dirname, "..");
 const rawArgs = process.argv.slice(2);
@@ -34,35 +23,12 @@ async function actor() {
   return parseActor(value, project.businessLines);
 }
 
-async function withReadIdentity<T>(session: string, action: (identity: string) => Promise<T>): Promise<T> {
-  const configuredIdentity = process.env.HARNESS_SECURE_AGE_IDENTITY;
-  if (configuredIdentity) return action(configuredIdentity);
-  const custodyIdentity = await new BitwardenKeyCustody().get("primary", session);
-  return withTemporaryIdentity(custodyIdentity, action);
-}
-
 async function run(): Promise<void> {
   const root = rootFromEnvironment(repoRoot);
   if (command === "list") {
     const authorizedActor = await actor();
     if (!args.includes("--authorize")) throw new Error("secure-record lists require --authorize");
-    const session = await resolveBitwardenSession();
-    await withReadIdentity(session, async (identity) => {
-      const localRecords = await listSecureRecords(root, identity, authorizedActor, true);
-      const store = new BitwardenSecureRecordStore();
-      const bitwardenRecords: string[] = [];
-      for (const recordId of await store.list(session)) {
-        const ciphertext = await store.get(recordId, session);
-        if (!ciphertext) continue;
-        const staging = await mkdtemp(join(root, ".bitwarden-record-"));
-        try {
-          await writeFile(join(staging, `${recordId}.md.age`), ciphertext);
-          await decryptSecureRecord(staging, recordId, identity, authorizedActor, true);
-          bitwardenRecords.push(`${recordId}.md.age`);
-        } finally { await rm(staging, { recursive: true, force: true }); }
-      }
-      for (const record of [...new Set([...localRecords, ...bitwardenRecords])].sort()) console.log(record);
-    });
+    for (const record of await listCustodyRecords(openCustodyStore(), root, authorizedActor)) console.log(record);
     return;
   }
   const recordId = args[0];
@@ -70,27 +36,13 @@ async function run(): Promise<void> {
   if (command === "read") {
     const authorizedActor = await actor();
     if (!args.includes("--authorize")) throw new Error("secure-record reads require --authorize");
-    const session = await resolveBitwardenSession();
-    await withReadIdentity(session, async (identity) => {
-      const ciphertext = await new BitwardenSecureRecordStore().get(recordId, session);
-      if (!ciphertext) {
-        process.stdout.write(await decryptSecureRecord(root, recordId, identity, authorizedActor, true));
-      } else {
-        const staging = await mkdtemp(join(root, ".bitwarden-record-"));
-        try {
-          await writeFile(join(staging, `${recordId}.md.age`), ciphertext);
-          process.stdout.write(await decryptSecureRecord(staging, recordId, identity, authorizedActor, true));
-        } finally { await rm(staging, { recursive: true, force: true }); }
-      }
-    });
+    process.stdout.write(await readCustodyRecord(openCustodyStore(), root, recordId, authorizedActor));
     return;
   }
   if (command === "write") {
     const input = option("--input");
     if (!input) throw new Error("--input is required");
-    await encryptSecureRecord(root, recordId, input, recipientFromEnvironment());
-    const session = await resolveBitwardenSession();
-    await new BitwardenSecureRecordStore().put(recordId, await readFile(secureRecordPath(root, recordId)), session);
+    await writeCustodyRecord(openCustodyStore(), root, recordId, input, recipientFromEnvironment());
     console.log(`stored encrypted secure note ${recordId}`);
     return;
   }

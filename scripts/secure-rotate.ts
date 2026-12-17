@@ -1,12 +1,7 @@
 import { resolve } from "node:path";
-import { BitwardenKeyCustody } from "../src/bitwarden-custody.js";
-import { withGeneratedCustodyPair } from "../src/custody-setup.js";
-import { withTemporaryIdentity } from "../src/identity-files.js";
-import { runRecoveryDrill } from "../src/recovery-drill.js";
-import { cleanupRotatedSecureRecord, rootFromEnvironment, rotateSecureRecord, secureRecordPath } from "../src/secure-records.js";
-import { readFile } from "node:fs/promises";
-import { BitwardenSecureRecordStore } from "../src/bitwarden-records.js";
-import { resolveBitwardenSession } from "../src/bitwarden-session.js";
+import { openCustodyStore } from "../src/custody-store.js";
+import { rotateCustodyRecord } from "../src/secure-record-custody.js";
+import { cleanupRotatedSecureRecord, rootFromEnvironment } from "../src/secure-records.js";
 
 function option(name: string): string | undefined {
   const index = process.argv.indexOf(name);
@@ -24,23 +19,7 @@ async function run(): Promise<void> {
     console.log(`cleaned up rollback ciphertext for ${recordId}`);
     return;
   }
-  const session = await resolveBitwardenSession();
-  const provider = new BitwardenKeyCustody();
-  const oldPrimary = await provider.get("primary", session);
-  await provider.get("recovery", session);
-  await withGeneratedCustodyPair(async (primary, recovery) => {
-    await runRecoveryDrill(primary, recovery);
-    await withTemporaryIdentity(oldPrimary, async (oldPath) => {
-      await withTemporaryIdentity(primary, async (primaryPath) => {
-        await withTemporaryIdentity(recovery, async (recoveryPath) => {
-          await rotateSecureRecord(root, recordId, oldPath, [primary.recipient, recovery.recipient], [primaryPath, recoveryPath]);
-          await new BitwardenSecureRecordStore().put(recordId, await readFile(secureRecordPath(root, recordId)), session, true);
-        });
-      });
-    });
-    await provider.put(primary, session, true);
-    await provider.put(recovery, session, true);
-  });
+  await rotateCustodyRecord(openCustodyStore(), root, recordId);
   console.log(`rotated ${recordId}; rollback ciphertext remains until secure-rotate cleanup`);
 }
 

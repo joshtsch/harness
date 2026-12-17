@@ -6,11 +6,6 @@ export type CustodyIdentity = {
   identity: string;
 };
 
-export interface KeyCustodyProvider {
-  get(role: EncryptionIdentityRole, session: string): Promise<CustodyIdentity>;
-  put(identity: CustodyIdentity, session: string, replace?: boolean): Promise<void>;
-}
-
 export const custodyNoteNames: Record<EncryptionIdentityRole, string> = {
   primary: "Harness Primary Encryption Identity",
   recovery: "Harness Recovery Encryption Identity",
