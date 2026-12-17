@@ -95,6 +95,15 @@ Agents run only `op run`, `op whoami` and `op service-account ratelimit`; never
 ask the user for a value: they add it in the 1Password app. Workloads not yet moved still use Bitwarden Secrets Manager with
 `bws run`; never read their values with `bws secret`.
 
+The 1Password Developer Tools plugin, installed at user scope, gives agents
+MCP tools for 1Password Environments. Agents may call only those that never
+carry a value: `authenticate`, `list_environments`, `list_secrets`,
+`list_local_env_files`, `create_environment` and `rename_environment`. The
+owner's user settings (`~/.claude/settings.json`) deny `append_secrets`, which
+would pass a value through the agent, and `create_local_env_file`, which
+mounts values as a plaintext `.env` file any process can read. Keep both
+denied wherever the plugin is installed.
+
 Never run a command that reads or unlocks tier 4 secrets, such as `bw` or
 `hcp:projects`, even when asked. Give the user the command to run in their own
 terminal, outside any agent session, and ask only for the outcome. The
