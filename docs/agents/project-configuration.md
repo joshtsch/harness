@@ -380,7 +380,7 @@ files or output:
 exported `TF_VAR_tfe_organization`, else the project's own
 `TF_CLOUD_ORGANIZATION` when the references file declares it. It reads the user token from `TFE_TOKEN` when that
 is exported, and otherwise from an API Credential item titled
-`HCP Terraform user token` in your Private vault, field `credential`. That read
+`HCP Terraform` in your Private vault, field `credential`. That read
 runs as you, unlocked by the 1Password app, with any inherited service account,
 Connect or session variables dropped; the token goes only into the request's
 `Authorization` header. Save the item once in the 1Password app; no service

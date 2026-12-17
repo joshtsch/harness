@@ -13,8 +13,8 @@ export function isSyncTarget(value: string): value is SyncTarget {
   return (syncTargets as readonly string[]).includes(value);
 }
 
-/** The owner's HCP Terraform user token (tier 4): in the Private vault, which no service account can read. */
-export const hcpTokenItem = "HCP Terraform user token";
+/** Item holding the owner's HCP Terraform user token (tier 4), in the Private vault, which no service account can read. */
+export const hcpTokenItem = "HCP Terraform";
 export const hcpTokenReference = `op://${custodyVault}/${hcpTokenItem}/credential`;
 
 /** Settings the hcp target reads from the owner's environment; a workload variable of the same name would replace them under op run. */

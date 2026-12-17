@@ -191,7 +191,7 @@ describe("pnpm secrets:sync", () => {
     const { requests, address } = await startHcp();
     const result = await run(["app", "--to", "hcp"], { TFE_ADDRESS: address, OP_SERVICE_ACCOUNT_TOKEN: "inherited", OP_CONNECT_HOST: "http://connect" });
     expect(result.status).toBe(0);
-    expect(calls()).toContain("op read op://Private/HCP Terraform user token/credential\n");
+    expect(calls()).toContain("op read op://Private/HCP Terraform/credential\n");
     expect(calls()).not.toContain("read-not-as-owner");
     expect(calls() + result.output).not.toContain(vaultMark);
     expect(requests).toHaveLength(4);
@@ -227,7 +227,7 @@ describe("pnpm secrets:sync", () => {
     const { requests, address } = await startHcp();
     const result = await run(["app", "--to", "hcp"], { TFE_ADDRESS: address, FAKE_OP_NO_ITEM: "1" });
     expect(result.status).toBe(1);
-    expect(result.output).toContain('titled "HCP Terraform user token", or set TFE_TOKEN');
+    expect(result.output).toContain('titled "HCP Terraform", or set TFE_TOKEN');
     expect(requests).toEqual([]);
   });
 
