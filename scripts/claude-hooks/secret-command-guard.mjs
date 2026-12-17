@@ -44,6 +44,9 @@ for (const match of command.matchAll(onePassword)) {
 if (new RegExp(String.raw`${commandWord}(?:pnpm|npm|yarn)\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*(?:run\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*)?hcp:projects(?=$|[\s;&|)"'\x60])|hcp-projects\.ts\s+(?:plan|apply)\b`).test(command)) {
   blocked.push("`hcp:projects`, which reads the protected project inputs");
 }
+if (new RegExp(String.raw`${commandWord}(?:pnpm|npm|yarn)\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*(?:run\s+)?secrets:init(?=$|[\s;&|)"'\x60])|\b(?:node|tsx)\b[^;&|\n]*secrets-init\.ts\b`).test(command)) {
+  blocked.push("`secrets:init`, which creates 1Password resources as the owner");
+}
 // `secrets:sync` copies workload values to hosting platforms (ADR-0021); only its dry run, which prints names, is the agent's.
 const secretsSync = new RegExp(String.raw`${commandWord}(?<runner>pnpm|npm|yarn|bun)\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*(?:run(?:-script)?\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*)?secrets:sync(?=$|[\s;&|)"'\x60])(?<args>[^;&|\n#]*)|\b(?:tsx|node|bun)\s[^;&|\n#]*?secrets-sync\.ts\b(?<direct>[^;&|\n#]*)`, "g");
 for (const match of command.matchAll(secretsSync)) {

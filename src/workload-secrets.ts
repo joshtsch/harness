@@ -1,7 +1,7 @@
-import { spawn } from "node:child_process";
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { constants, homedir } from "node:os";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, sep } from "node:path";
 
 // The only module that names the secrets provider's CLI (ADR-0021): a provider switch changes only this file.
 
@@ -90,4 +90,113 @@ export async function runWithWorkloadSecrets({ workload, references, command, cw
     for (const signal of forwardedSignals) process.off(signal, forward);
     process.off("SIGINT", ignore);
   }
+}
+
+const runtimeReference = /^([A-Za-z_][A-Za-z0-9_]*)=op:\/\/([A-Za-z0-9_. -]+)\/runtime\/([A-Za-z_][A-Za-z0-9_]*)$/;
+
+/** The one vault and the variable names a references file declares; each field must be named after its variable. */
+export function parseWorkloadReferences(path: string): { vault: string; names: string[] } {
+  checkReferencesFile(path);
+  const vaults = new Set<string>();
+  const names: string[] = [];
+  const bad: number[] = [];
+  readFileSync(path, "utf8").split(/\r?\n/).forEach((line, index) => {
+    if (line === "") return;
+    const match = runtimeReference.exec(line);
+    if (!match || match[1] !== match[3]) return void bad.push(index + 1);
+    vaults.add(match[2]);
+    names.push(match[1]);
+  });
+  if (bad.length > 0) throw new Error(`References file ${path} must use NAME=op://<vault>/runtime/NAME; fix line ${bad.join(", ")}.`);
+  if (vaults.size !== 1) throw new Error(`References file ${path} must name exactly one vault; found ${vaults.size}.`);
+  return { vault: [...vaults][0], names };
+}
+
+export type InitStep = { step: string; outcome: "created" | "skipped" | "checked"; detail?: string };
+
+export interface InitWorkloadOptions {
+  workload: string;
+  references: string;
+  harnessRoot: string;
+  home?: string;
+  env?: NodeJS.ProcessEnv;
+}
+
+/**
+ * Owner-run: creates the workload's vault, read-only service account, token file and `runtime` fields, skipping each that exists.
+ * Every op call runs as the owner (desktop app unlock); the token passes only through stdin and the mode-600 file.
+ */
+export function initWorkloadResources({ workload, references, harnessRoot, home = homedir(), env = process.env }: InitWorkloadOptions): InitStep[] {
+  const { vault, names } = parseWorkloadReferences(references);
+  // Drop what would make op sign in as a service account, Connect server or stale session; OP_ACCOUNT still picks the owner's account.
+  const signIn = (name: string) => name === "OP_SERVICE_ACCOUNT_TOKEN" || name.startsWith("OP_CONNECT_") || name.startsWith("OP_SESSION_");
+  const ownerEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !signIn(name)));
+  const op = (args: string[], { input, extraEnv = {} }: { input?: string; extraEnv?: Record<string, string> } = {}): string => {
+    // A service account token picks its own account, so OP_ACCOUNT goes only to owner calls.
+    const base = extraEnv.OP_SERVICE_ACCOUNT_TOKEN ? Object.fromEntries(Object.entries(ownerEnv).filter(([name]) => name !== "OP_ACCOUNT")) : ownerEnv;
+    const result = spawnSync("op", args, { input, encoding: "utf8", env: { ...base, ...extraEnv }, stdio: ["pipe", "pipe", "inherit"] });
+    if (result.error) throw new Error((result.error as NodeJS.ErrnoException).code === "ENOENT" ? "The 1Password CLI (op) is not installed or not on PATH." : `op failed to start: ${result.error.message}`);
+    if (result.status !== 0) throw new Error(`op ${args.slice(0, 2).join(" ")} failed (exit ${result.status}).`);
+    return result.stdout;
+  };
+  const steps: InitStep[] = [];
+
+  const vaultNames = (extraEnv?: Record<string, string>) => (JSON.parse(op(["vault", "list", "--format", "json"], { extraEnv })) as { name: string }[]).map((entry) => entry.name);
+  if (vaultNames().includes(vault)) steps.push({ step: `vault ${vault}`, outcome: "skipped" });
+  else {
+    op(["vault", "create", vault]);
+    steps.push({ step: `vault ${vault}`, outcome: "created" });
+  }
+
+  const tokenPath = workloadTokenPath(workload, home);
+  const account = `${workload}-read`;
+  if (existsSync(tokenPath)) steps.push({ step: `service account ${account}`, outcome: "skipped", detail: `token file ${tokenPath} exists` });
+  else {
+    const credential = op(["service-account", "create", account, "--vault", `${vault}:read_items`, "--raw"]).trim();
+    if (credential === "" || /\s/.test(credential)) throw new Error(`op service-account create returned no single token; revoke ${account} in Developer > Directory and rerun.`);
+    // Try both copies before failing: the token exists only in memory until one of them is saved.
+    let fileError: string | undefined;
+    try {
+      mkdirSync(dirname(tokenPath), { recursive: true, mode: 0o700 });
+      writeFileSync(tokenPath, `${credential}\n`, { mode: 0o600, flag: "wx" });
+    } catch (error) {
+      fileError = (error as NodeJS.ErrnoException).code ?? "unknown error";
+    }
+    // Master copy in the owner's default vault (Private), which no service account can read.
+    const masterCopy = { title: `${account} service account token`, category: "API_CREDENTIAL", fields: [{ id: "credential", type: "CONCEALED", label: "credential", value: credential }] };
+    let copySaved = true;
+    try {
+      op(["item", "create", "-"], { input: JSON.stringify(masterCopy) });
+    } catch {
+      copySaved = false;
+    }
+    if (fileError && !copySaved) throw new Error(`Neither ${tokenPath} (${fileError}) nor the master copy could be saved; revoke ${account} in Developer > Directory and rerun.`);
+    if (fileError) throw new Error(`Writing ${tokenPath} failed (${fileError}); copy the token from the Private vault item "${masterCopy.title}" into it with mode 600.`);
+    if (!copySaved) throw new Error(`Saving the token's master copy failed; copy ${tokenPath} into a Private vault item yourself.`);
+    steps.push({ step: `service account ${account}`, outcome: "created", detail: `token written to ${tokenPath}` });
+    steps.push({ step: "token master copy", outcome: "created", detail: `"${masterCopy.title}" in your Private vault` });
+  }
+
+  const runtime = (JSON.parse(op(["item", "list", "--vault", vault, "--format", "json"])) as { id: string; title: string }[]).filter((item) => item.title === "runtime");
+  if (runtime.length > 1) throw new Error(`Vault ${vault} holds ${runtime.length} items titled runtime; keep one.`);
+  if (runtime.length === 0) {
+    const item = { title: "runtime", category: "SECURE_NOTE", fields: names.map((name) => ({ label: name, type: "CONCEALED", value: "" })) };
+    op(["item", "create", "--vault", vault, "-"], { input: JSON.stringify(item) });
+    steps.push({ step: "runtime item", outcome: "created", detail: `empty fields ${names.join(", ")}` });
+  } else {
+    // Only labels are kept; values are dropped as soon as the JSON is parsed.
+    const labels = new Set((JSON.parse(op(["item", "get", runtime[0].id, "--vault", vault, "--format", "json"])) as { fields?: { label?: string }[] }).fields?.map((field) => field.label));
+    const missing = names.filter((name) => !labels.has(name));
+    if (missing.length === 0) steps.push({ step: "runtime item", outcome: "skipped", detail: "every field exists" });
+    else {
+      op(["item", "edit", runtime[0].id, "--vault", vault, ...missing.map((name) => `${name}[password]=`)]);
+      steps.push({ step: "runtime item", outcome: "created", detail: `added empty fields ${missing.join(", ")}` });
+    }
+  }
+
+  const scoped = readWorkloadToken(workload, harnessRoot, home);
+  const visible = vaultNames({ OP_SERVICE_ACCOUNT_TOKEN: scoped });
+  if (visible.length !== 1 || visible[0] !== vault) throw new Error(`Service account ${account} should see only vault ${vault} but sees ${visible.length}; revoke it and rerun.`);
+  steps.push({ step: "service account scope", outcome: "checked", detail: `sees only ${vault}` });
+  return steps;
 }
