@@ -23,6 +23,13 @@ describe("secret command guard", () => {
     "env FOO=1 bw sync",
     "./scripts/hcp-inputs-note-wizard.sh",
     "pnpm -C . hcp:projects plan",
+    "pnpm secrets:init app",
+    "pnpm -C ~/projects/harness-public run secrets:init app",
+    "node --import tsx scripts/secrets-init.ts app",
+    "npx tsx scripts/secrets-init.ts app",
+    "pnpm exec tsx scripts/secrets-init.ts app",
+    "pnpm tsx scripts/secrets-init.ts app",
+    "./node_modules/.bin/tsx scripts/secrets-init.ts app",
     "pnpm --dir /x hcp:projects apply",
     "pnpm -s hcp:projects plan",
     'sh -c "pnpm hcp:projects"',
@@ -65,6 +72,10 @@ describe("secret command guard", () => {
   });
 
   it.each([
+    "cat scripts/secrets-init.ts",
+    "pnpm vitest run src/__tests__/secrets-init.test.ts",
+    "node --test src/__tests__/secrets-init.test.ts",
+    "git commit -m 'add pnpm secrets:init'",
     "bw status",
     "bw --help",
     "git commit -m 'bwrap'",
