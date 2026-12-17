@@ -217,8 +217,8 @@ implementation workflow.
 
 ## Diagnosis routing
 
-`diagnosing-bugs` is the one route for diagnosing a failure before editing:
-unknown causes, intermittent behavior, and performance regressions. Its
+`diagnosing-bugs` is the route for diagnosing one known failure before
+editing: unknown causes, intermittent behavior, and performance regressions. Its
 work-shape capability is `diagnosis`. Run its feedback-loop, reproduction,
 hypothesis, and instrumentation phases; run the fix and cleanup phases only
 when the task authorizes implementation, otherwise report the cause and proof.
