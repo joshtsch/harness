@@ -127,10 +127,13 @@ export interface InitWorkloadOptions {
  */
 export function initWorkloadResources({ workload, references, harnessRoot, home = homedir(), env = process.env }: InitWorkloadOptions): InitStep[] {
   const { vault, names } = parseWorkloadReferences(references);
-  // Without OP_* variables, op signs in as the owner rather than a service account or Connect server.
-  const ownerEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith("OP_")));
+  // Drop what would make op sign in as a service account, Connect server or stale session; OP_ACCOUNT still picks the owner's account.
+  const signIn = (name: string) => name === "OP_SERVICE_ACCOUNT_TOKEN" || name.startsWith("OP_CONNECT_") || name.startsWith("OP_SESSION_");
+  const ownerEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !signIn(name)));
   const op = (args: string[], { input, extraEnv = {} }: { input?: string; extraEnv?: Record<string, string> } = {}): string => {
-    const result = spawnSync("op", args, { input, encoding: "utf8", env: { ...ownerEnv, ...extraEnv }, stdio: ["pipe", "pipe", "inherit"] });
+    // A service account token picks its own account, so OP_ACCOUNT goes only to owner calls.
+    const base = extraEnv.OP_SERVICE_ACCOUNT_TOKEN ? Object.fromEntries(Object.entries(ownerEnv).filter(([name]) => name !== "OP_ACCOUNT")) : ownerEnv;
+    const result = spawnSync("op", args, { input, encoding: "utf8", env: { ...base, ...extraEnv }, stdio: ["pipe", "pipe", "inherit"] });
     if (result.error) throw new Error((result.error as NodeJS.ErrnoException).code === "ENOENT" ? "The 1Password CLI (op) is not installed or not on PATH." : `op failed to start: ${result.error.message}`);
     if (result.status !== 0) throw new Error(`op ${args.slice(0, 2).join(" ")} failed (exit ${result.status}).`);
     return result.stdout;
@@ -150,17 +153,27 @@ export function initWorkloadResources({ workload, references, harnessRoot, home 
   else {
     const credential = op(["service-account", "create", account, "--vault", `${vault}:read_items`, "--raw"]).trim();
     if (credential === "" || /\s/.test(credential)) throw new Error(`op service-account create returned no single token; revoke ${account} in Developer > Directory and rerun.`);
-    mkdirSync(dirname(tokenPath), { recursive: true, mode: 0o700 });
-    writeFileSync(tokenPath, `${credential}\n`, { mode: 0o600, flag: "wx" });
-    steps.push({ step: `service account ${account}`, outcome: "created", detail: `token written to ${tokenPath}` });
+    // Try both copies before failing: the token exists only in memory until one of them is saved.
+    let fileError: string | undefined;
+    try {
+      mkdirSync(dirname(tokenPath), { recursive: true, mode: 0o700 });
+      writeFileSync(tokenPath, `${credential}\n`, { mode: 0o600, flag: "wx" });
+    } catch (error) {
+      fileError = (error as NodeJS.ErrnoException).code ?? "unknown error";
+    }
     // Master copy in the owner's default vault (Private), which no service account can read.
     const masterCopy = { title: `${account} service account token`, category: "API_CREDENTIAL", fields: [{ id: "credential", type: "CONCEALED", label: "credential", value: credential }] };
+    let copySaved = true;
     try {
       op(["item", "create", "-"], { input: JSON.stringify(masterCopy) });
-      steps.push({ step: "token master copy", outcome: "created", detail: `"${masterCopy.title}" in your Private vault` });
     } catch {
-      throw new Error(`Saving the token's master copy failed; copy ${tokenPath} into a Private vault item yourself.`);
+      copySaved = false;
     }
+    if (fileError && !copySaved) throw new Error(`Neither ${tokenPath} (${fileError}) nor the master copy could be saved; revoke ${account} in Developer > Directory and rerun.`);
+    if (fileError) throw new Error(`Writing ${tokenPath} failed (${fileError}); copy the token from the Private vault item "${masterCopy.title}" into it with mode 600.`);
+    if (!copySaved) throw new Error(`Saving the token's master copy failed; copy ${tokenPath} into a Private vault item yourself.`);
+    steps.push({ step: `service account ${account}`, outcome: "created", detail: `token written to ${tokenPath}` });
+    steps.push({ step: "token master copy", outcome: "created", detail: `"${masterCopy.title}" in your Private vault` });
   }
 
   const runtime = (JSON.parse(op(["item", "list", "--vault", vault, "--format", "json"])) as { id: string; title: string }[]).filter((item) => item.title === "runtime");

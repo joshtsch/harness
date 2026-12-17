@@ -21,7 +21,7 @@ const root = path.join(__dirname, "..");
 const file = path.join(root, "state.json");
 const state = JSON.parse(fs.readFileSync(file, "utf8"));
 const args = process.argv.slice(2);
-fs.appendFileSync(path.join(root, "calls.txt"), args.join(" ") + (process.env.OP_SERVICE_ACCOUNT_TOKEN ? " [token]" : "") + "\\n");
+fs.appendFileSync(path.join(root, "calls.txt"), args.join(" ") + (process.env.OP_ACCOUNT ? " [account]" : "") + (process.env.OP_SERVICE_ACCOUNT_TOKEN ? " [token]" : "") + "\\n");
 const stdin = () => JSON.parse(fs.readFileSync(0, "utf8"));
 const flag = (name) => args[args.indexOf(name) + 1];
 const save = () => fs.writeFileSync(file, JSON.stringify(state));
@@ -69,7 +69,7 @@ function setup(references: string) {
   const run = () => spawnSync(process.execPath, ["--import", tsx, script, "app"], {
     cwd: directory,
     encoding: "utf8",
-    env: { PATH: `${join(directory, "bin")}:${process.env.PATH}`, HOME: home, INIT_CWD: checkout, OP_SERVICE_ACCOUNT_TOKEN: "ops_x" },
+    env: { PATH: `${join(directory, "bin")}:${process.env.PATH}`, HOME: home, INIT_CWD: checkout, OP_SERVICE_ACCOUNT_TOKEN: "ops_x", OP_ACCOUNT: "family" },
   });
   const state = () => JSON.parse(readFileSync(join(directory, "state.json"), "utf8"));
   const calls = () => (existsSync(join(directory, "calls.txt")) ? readFileSync(join(directory, "calls.txt"), "utf8") : "");
@@ -86,6 +86,8 @@ describe("pnpm secrets:init", () => {
     expect(calls()).toContain("service-account create app-read --vault app:read_items --raw");
     // The inherited token is dropped: only the final scope check runs as the service account.
     expect(calls().split("\n").filter((line) => line.endsWith("[token]"))).toEqual(["vault list --format json [token]"]);
+    // OP_ACCOUNT keeps choosing the owner's account for owner calls.
+    expect(calls()).toContain("vault create app [account]\n");
     const after = state();
     expect(after.vaults).toContain("app");
     expect(after.items.app[0].title).toBe("runtime");
@@ -108,6 +110,17 @@ describe("pnpm secrets:init", () => {
     expect(result.stdout).toContain("added empty fields C");
     expect(calls().match(/service-account create/g)).toHaveLength(1);
     expect(state().items.app[0].fields.map((field: { label: string }) => field.label)).toEqual(["A", "C"]);
+  });
+
+  it("still saves the master copy and says where the token is when the token file cannot be written", () => {
+    const { run, state, tokenPath } = setup("A=op://app/runtime/A\n");
+    mkdirSync(join(tokenPath, "..", ".."), { recursive: true });
+    writeFileSync(join(tokenPath, ".."), "not a directory");
+    const result = run();
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('copy the token from the Private vault item "app-read service account token"');
+    expect(result.stderr).not.toContain(fakeValue);
+    expect(state().private[0].fields[0].value).toBe(fakeValue);
   });
 
   it("refuses references to more than one vault before calling op", () => {

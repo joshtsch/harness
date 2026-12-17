@@ -44,7 +44,7 @@ for (const match of command.matchAll(onePassword)) {
 if (new RegExp(String.raw`${commandWord}(?:pnpm|npm|yarn)\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*(?:run\s+)?hcp:projects(?=$|[\s;&|)"'\x60])|hcp-projects\.ts\s+(?:plan|apply)\b`).test(command)) {
   blocked.push("`hcp:projects`, which reads the protected project inputs");
 }
-if (new RegExp(String.raw`${commandWord}(?:pnpm|npm|yarn)\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*(?:run\s+)?secrets:init(?=$|[\s;&|)"'\x60])|${commandWord}(?:node|tsx)\b[^;&|\n]*secrets-init\.ts\b`).test(command)) {
+if (new RegExp(String.raw`${commandWord}(?:pnpm|npm|yarn)\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*(?:run\s+)?secrets:init(?=$|[\s;&|)"'\x60])|\b(?:node|tsx)\b[^;&|\n]*secrets-init\.ts\b`).test(command)) {
   blocked.push("`secrets:init`, which creates 1Password resources as the owner");
 }
 if (new RegExp(String.raw`${commandWord}(?:bash\s+|sh\s+)?(?:[\w.~/-]*/)?hcp-inputs-note-wizard\.sh(?=$|[\s;&|)"'\x60])`).test(command)) {
