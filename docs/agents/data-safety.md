@@ -96,12 +96,13 @@ ask the user for a value: they add it in the 1Password app. Workloads not yet mo
 `bws run`; never read their values with `bws secret`.
 
 The 1Password Developer Tools plugin, installed at user scope, gives agents
-MCP tools for 1Password Environments. Agents may call only those that never
-carry a value: `authenticate`, `list_environments`, `list_secrets`,
-`list_local_env_files`, `create_environment` and `rename_environment`. The
-owner's user settings (`~/.claude/settings.json`) deny `append_secrets`, which
-would pass a value through the agent, and `create_local_env_file`, which
-mounts values as a plaintext `.env` file any process can read. Keep both
+MCP tools for 1Password Environments. Agents may call `authenticate` and the
+`list_*` tools, which return names only. ADR-0021 has not adopted
+Environments, so agents call `create_environment` or `rename_environment` only
+when the owner asks. The owner's user settings (`~/.claude/settings.json`)
+deny `append_secrets`, which would pass a value through the agent, and
+`create_local_env_file`, which mounts values at a `.env` path that any
+process, an agent included, can read once 1Password is unlocked. Keep both
 denied wherever the plugin is installed.
 
 Never run a command that reads or unlocks tier 4 secrets, such as `bw` or
