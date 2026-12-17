@@ -47,8 +47,10 @@ function fakeOnePasswordCli(items: Item[]): OnePasswordRunner {
     }
     if (verb === "create") {
       expect(args.at(-1)).toBe("-");
-      if (!args.includes("--category")) throw new Error("1Password operation op item create failed: [ERROR] provide the item category with '--category' flag");
-      stored.push({ id: `id-${stored.length}`, ...JSON.parse(input!) });
+      const template = JSON.parse(input!);
+      if (args.includes("--category") && template.category) throw new Error("1Password operation op item create failed: [ERROR] cannot provide the item category with both the JSON template and the `--category` flag");
+      if (!args.includes("--category") && !template.category) throw new Error("1Password operation op item create failed: [ERROR] provide the item category with '--category' flag");
+      stored.push({ id: `id-${stored.length}`, ...template });
       return "";
     }
     if (verb === "edit") {

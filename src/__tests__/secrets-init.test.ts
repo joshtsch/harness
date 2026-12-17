@@ -33,8 +33,10 @@ if (noun === "vault" && verb === "list") {
 } else if (noun === "vault" && verb === "create") { state.vaults.push(args[2]); save(); }
 else if (noun === "service-account" && verb === "create") { state.account = { name: args[2], vault: flag("--vault").split(":")[0] }; save(); process.stdout.write("${fakeValue}\\n"); }
 else if (noun === "item" && verb === "create") {
-  if (!args.includes("--category")) { console.error("[ERROR] provide the item category with '--category' flag"); process.exit(1); }
-  const item = { id: "id" + Math.random().toString(36).slice(2), ...stdin() };
+  const template = stdin();
+  if (args.includes("--category") && template.category) { console.error("[ERROR] unable to process line 1: cannot provide the item category with both the JSON template and the \`--category\` flag - only specify the category in one location"); process.exit(1); }
+  if (!args.includes("--category") && !template.category) { console.error("[ERROR] provide the item category with '--category' flag"); process.exit(1); }
+  const item = { id: "id" + Math.random().toString(36).slice(2), ...template };
   if (args.includes("--vault")) (state.items[flag("--vault")] ??= []).push(item); else state.private.push(item);
   save();
 } else if (noun === "item" && verb === "list") console.log(JSON.stringify((args.includes("--vault") ? state.items[flag("--vault")] ?? [] : state.private).map(({ id, title }) => ({ id, title }))));
@@ -90,16 +92,17 @@ describe("pnpm secrets:init", () => {
     expect(calls().split("\n").filter((line) => line.endsWith("[token]"))).toEqual(["vault list --format json [token]"]);
     // OP_ACCOUNT keeps choosing the owner's account for owner calls.
     expect(calls()).toContain("vault create app [account]\n");
-    // The real op requires these exact category names; the fake only checks the flag is present.
+    // The category comes only from the JSON: the real op refuses a create that also passes --category.
     expect(calls().split("\n").filter((line) => line.startsWith("item create"))).toEqual([
-      "item create --category API Credential - [account]",
-      "item create --category Secure Note --vault app - [account]",
+      "item create - [account]",
+      "item create --vault app - [account]",
     ]);
     const after = state();
     expect(after.vaults).toContain("app");
     expect(after.items.app[0].title).toBe("runtime");
     expect(after.items.app[0].fields.map((field: { label: string }) => field.label)).toEqual(["A", "B"]);
     expect(after.private[0].fields[0].value).toBe(fakeValue);
+    expect([after.private[0].category, after.items.app[0].category]).toEqual(["API_CREDENTIAL", "SECURE_NOTE"]);
     expect(readFileSync(tokenPath, "utf8").trim()).toBe(fakeValue);
     expect(statSync(tokenPath).mode & 0o777).toBe(0o600);
     expect(result.stdout).toMatch(/created\s+vault app/);

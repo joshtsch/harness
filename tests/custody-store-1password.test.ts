@@ -23,8 +23,9 @@ const items = fs.existsSync(vault) ? JSON.parse(fs.readFileSync(vault, "utf8")) 
 if (args[1] === "list") console.log(JSON.stringify(items.map(({ id, title }) => ({ id, title }))));
 if (args[1] === "get") console.log(JSON.stringify(items.find((item) => item.id === args[2])));
 if (args[1] === "create") {
-  if (!flag("--category")) { console.error("[ERROR] provide the item category with '--category' flag"); process.exit(1); }
   const template = stdin ? JSON.parse(stdin) : {};
+  if (flag("--category") && template.category) { console.error("[ERROR] unable to process line 1: cannot provide the item category with both the JSON template and the \`--category\` flag - only specify the category in one location"); process.exit(1); }
+  if (!flag("--category") && !template.category) { console.error("[ERROR] provide the item category with '--category' flag"); process.exit(1); }
   items.push({ title: "Untitled Secure Note", fields: [{ id: "notesPlain", purpose: "NOTES", value: "" }], ...template, id: "item-" + items.length });
   fs.writeFileSync(vault, JSON.stringify(items));
 }
@@ -66,7 +67,7 @@ describe("1Password adapter against the op CLI", () => {
     const store = custodyStoreOn(new OnePasswordVault());
     await store.putRecord("coverage", Buffer.from("ciphertext"));
     const create = calls().find((call) => call.args[1] === "create")!;
-    expect(create.args).toEqual(["item", "create", "--category", "Secure Note", "--vault", "Private", "-"]);
+    expect(create.args).toEqual(["item", "create", "--vault", "Private", "-"]);
     expect(create.args.join(" ")).not.toContain(Buffer.from("ciphertext").toString("base64"));
     expect(JSON.parse(create.stdin)).toMatchObject({ title: "Harness Secure Record: coverage", category: "SECURE_NOTE" });
     await expect(store.getRecord("coverage")).resolves.toEqual(Buffer.from("ciphertext"));
