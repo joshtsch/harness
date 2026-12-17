@@ -262,7 +262,7 @@ sessions started in `projects/`.
   `service-account ratelimit`, `--help` and `--version`; `op inject` is
   blocked because it writes plaintext files, and so is `op run --no-masking`.
   A secret CLI after ` -- ` counts as a command, so `op run -- op read …` is
-  blocked. A quoted argument that starts with `op ` is blocked too; pass such
+  blocked. A quoted argument that starts with a secret CLI name is blocked too; pass such
   text with `--body-file`. It tells the
   agent to
   ask the user to run the command in their own terminal. It matches command

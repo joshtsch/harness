@@ -54,6 +54,10 @@ describe("secret command guard", () => {
     "op run --env-file .env.op -- op read op://a/b/c",
     "op run --no-masking -- env",
     "bws run -- bws secret get x",
+    "OP_RUN_NO_MASKING=true op run -- env",
+    "op run -- /usr/bin/env op read op://a/b/c",
+    "op run -- timeout 5 op read op://a/b/c",
+    "nice bw unlock",
   ])("blocks %s and sends the user to their own terminal", (command) => {
     const result = run(command);
     expect(result.status).toBe(2);
@@ -77,6 +81,7 @@ describe("secret command guard", () => {
     "bws project list",
     "bws --version",
     "op run --env-file .env.op -- pnpm dev",
+    'OP_SERVICE_ACCOUNT_TOKEN="$(cat ~/.config/harness/op/x.token)" op run --env-file .env.op -- pnpm dev',
     "op whoami",
     "op service-account ratelimit",
     "op --help",
