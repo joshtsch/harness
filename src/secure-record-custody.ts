@@ -1,12 +1,14 @@
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { CustodyStore } from "./custody-store.js";
+import { custodyNoteMissing, type CustodyStore } from "./custody-store.js";
 import { setupCustody, withGeneratedCustodyPair } from "./custody-setup.js";
 import { withTemporaryIdentity } from "./identity-files.js";
 import type { CustodyIdentity } from "./key-custody.js";
 import { runRecoveryDrill } from "./recovery-drill.js";
 import {
   decryptSecureRecord,
+  decryptSource,
   encryptSecureRecord,
   listSecureRecords,
   rotateSecureRecord,
@@ -23,7 +25,7 @@ export async function withReadIdentity<T>(store: CustodyStore, action: (identity
 
 export async function requireIdentity(store: CustodyStore, role: CustodyIdentity["role"]): Promise<CustodyIdentity> {
   const identity = await store.getIdentity(role);
-  if (!identity) throw new Error(`${role} custody note not found; run secure:custody -- setup first`);
+  if (!identity) throw custodyNoteMissing(role);
   return identity;
 }
 
@@ -106,4 +108,59 @@ export async function rotateCustodyRecord(store: CustodyStore, root: string, rec
     await store.putIdentity(primary, { replace: true });
     await store.putIdentity(recovery, { replace: true });
   });
+}
+
+export type CustodyCopyReport = { copied: string[]; alreadyPresent: string[]; verified: string[] };
+
+/**
+ * Owner-run provider migration: copies both custody notes and every secure record (the configuration
+ * backup included) from one store to another, then verifies each copy decrypts with both copied identities.
+ * Never deletes from the source, and refuses an item the target already holds with other contents.
+ */
+export async function copyCustodyStore(from: CustodyStore, to: CustodyStore): Promise<CustodyCopyReport> {
+  const report: CustodyCopyReport = { copied: [], alreadyPresent: [], verified: [] };
+  const copy = async <T>(label: string, source: T, existing: T | undefined, same: (a: T, b: T) => boolean, put: () => Promise<void>) => {
+    if (existing === undefined) {
+      await put();
+      report.copied.push(label);
+    } else if (same(existing, source)) report.alreadyPresent.push(label);
+    else throw new Error(`${label} already exists in the target store with other contents; resolve it before migrating`);
+  };
+  for (const role of ["primary", "recovery"] as const) {
+    const identity = await requireIdentity(from, role);
+    await copy(`${role} custody note`, identity, await to.getIdentity(role),
+      (a, b) => a.recipient === b.recipient && a.identity === b.identity, () => to.putIdentity(identity));
+  }
+  const recordIds = await from.listRecords();
+  for (const recordId of recordIds) {
+    const ciphertext = await from.getRecord(recordId);
+    if (!ciphertext) throw new Error(`secure record ${recordId} disappeared from the source store`);
+    await copy(`secure record ${recordId}`, ciphertext, await to.getRecord(recordId), (a, b) => a.equals(b), () => to.putRecord(recordId, ciphertext));
+  }
+  const primary = await requireIdentity(to, "primary");
+  const recovery = await requireIdentity(to, "recovery");
+  await withTemporaryIdentity(primary, async (primaryPath) => {
+    await withTemporaryIdentity(recovery, async (recoveryPath) => {
+      for (const recordId of recordIds) {
+        const ciphertext = await to.getRecord(recordId);
+        if (!ciphertext || !ciphertext.equals((await from.getRecord(recordId))!)) throw new Error(`verification failed: secure record ${recordId} differs in the target store`);
+        // Compared in memory only; the plaintext is never printed or written outside the staging directory.
+        if (await decryptCiphertext(recordId, ciphertext, primaryPath) !== await decryptCiphertext(recordId, ciphertext, recoveryPath)) {
+          throw new Error(`verification failed: secure record ${recordId} decrypts differently with the two identities`);
+        }
+        report.verified.push(recordId);
+      }
+    });
+  });
+  return report;
+}
+
+async function decryptCiphertext(recordId: string, ciphertext: Buffer, identityPath: string): Promise<string> {
+  const staging = await mkdtemp(join(tmpdir(), "harness-custody-verify-"));
+  try {
+    await writeFile(secureRecordPath(staging, recordId), ciphertext, { mode: 0o600 });
+    return await decryptSource(staging, recordId, identityPath);
+  } finally {
+    await rm(staging, { recursive: true, force: true });
+  }
 }

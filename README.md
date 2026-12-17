@@ -195,7 +195,7 @@ same sensitive-content and transcript checks as other continuation artifacts.
    | `HARNESS_SECURE_AGE_RECIPIENTS` | Comma-separated, distinct primary and recovery public age recipients. |
    | `HARNESS_SECURE_AGE_IDENTITY` | The path to a protected age identity file outside the repository. Save needs it for the retry queue; resume uses it for decryption. |
 
-   Use the existing Bitwarden primary and recovery custody notes described in
+   Use the existing primary and recovery custody notes described in
    [secure document storage](docs/agents/secure-documents.md). Keep the private
    identity file restricted to its owner. Supply the file path, rather than its
    private key, as `HARNESS_SECURE_AGE_IDENTITY`.
@@ -295,6 +295,7 @@ pnpm secure:custody -- drill
 pnpm secure:custody -- export --output <recovery-export.age> --recipient <age-recipient> --confirm-export
 pnpm secure:custody -- import --input <recovery-export.age> --identity <age-identity-file> --confirm-import
 pnpm secure:migrate -- --record-id <record-id> --input <plaintext-markdown-file> --confirm-delete-plaintext
+pnpm secure:migrate-1password
 pnpm secure:rotate -- rotate --record-id <record-id> --confirm
 pnpm secure:rotate -- cleanup --record-id <record-id> --confirm
 pnpm secure:list -- --authorize --actor harness
@@ -308,21 +309,30 @@ never prints the private key. After writing a record, read it back successfully
 before removing any plaintext source. New writes require the comma-separated
 `HARNESS_SECURE_AGE_RECIPIENTS` value containing both primary and recovery
 recipients.
+Custody notes and secure records live in the owner's 1Password `Private`
+vault by default. Commands reach them through `op` with desktop app
+integration, so each use asks for the owner's unlock; a service account token
+in the shell is ignored. Until the move is confirmed, set
+`HARNESS_CUSTODY_PROVIDER=bitwarden` to keep using Bitwarden; then
 `secure:custody`, `secure:migrate`, and `secure:rotate` accept an explicit
 `HARNESS_BITWARDEN_SESSION`/`BW_SESSION` or interactively unlock Bitwarden for
-that command only. The session stays in memory. They run the disposable
+that command only, and the session stays in memory. Run
+`pnpm secure:migrate-1password` once to copy both custody notes and every
+record from Bitwarden to 1Password and verify each copy with both identities;
+the Bitwarden copies stay until you confirm cleanup.
+`secure:custody`, `secure:migrate`, and `secure:rotate` run the disposable
 recovery drill before real records are touched; migration additionally requires
 dual recipients, verification with both identities, and explicit
 `--confirm-delete-plaintext` before removing a plaintext source.
-When the visible Codex terminal is the only interactive shell, run
-`pnpm secure:login` there once. It stores the short-lived session in a
+With the Bitwarden override, when the visible Codex terminal is the only
+interactive shell, run `pnpm secure:login` there once. It stores the short-lived session in a
 user-scoped, permission-restricted temporary file outside the repository so
 subsequent secure commands can reuse it without copying the token between
 terminal tabs.
 Secure-record writes encrypt the note with the configured age recipients and
-store that ciphertext in a Bitwarden Secure Note named
+store that ciphertext in a custody store Secure Note named
 `Harness Secure Record: <record-id>`; local `.md.age` files remain as a
-compatibility mirror. Reads and lists prefer Bitwarden and fall back to local
+compatibility mirror. Reads and lists prefer the custody store and fall back to local
 records that have not been migrated yet.
 
 See [secure document storage](docs/agents/secure-documents.md) for environment
@@ -346,7 +356,7 @@ See [decision memory guidance](docs/agents/decision-memory.md) for scope,
 precedence, and privacy rules.
 
 Back up or restore ignored local project configuration explicitly after
-Bitwarden and age custody are ready:
+key custody and age are ready:
 
 ```text
 pnpm config:backup
@@ -356,7 +366,8 @@ pnpm config:restore -- --replace
 ```
 
 Backup validates the merged configuration before encrypting the complete local
-file into the harness-scoped Bitwarden secure record `projects-config`.
+file into the harness-scoped secure record `projects-config` in the custody
+store, 1Password by default.
 
 Harness knowledge lives in the registered harness vault. Discover it with
 `pnpm wikis --json` and follow [vault access](docs/agents/harness-memory.md#knowledge-repository-access).

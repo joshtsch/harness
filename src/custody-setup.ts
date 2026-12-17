@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { CustodyStore } from "./custody-store.js";
+import { custodyNoteMissing, type CustodyStore } from "./custody-store.js";
 import type { CustodyIdentity } from "./key-custody.js";
 import { initializeAgeIdentity } from "./secure-setup.js";
 
@@ -56,7 +56,7 @@ export async function importRecoveryCustody(store: CustodyStore, recovered: Cust
   const exists = await store.getIdentity("recovery") !== undefined;
   if (exists && !replace) throw new Error("recovery custody note exists; pass --replace with --confirm-import");
   const primary = await store.getIdentity("primary");
-  if (!primary) throw new Error("primary custody note not found; run secure:custody -- setup first");
+  if (!primary) throw custodyNoteMissing("primary");
   assertDistinct(primary, recovered);
   await store.putIdentity(recovered, { replace: exists });
 }
