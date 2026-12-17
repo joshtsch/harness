@@ -290,6 +290,12 @@ sessions started in `projects/`.
   text, not a shell parse: `bw` counts where a command starts, including after
   `$(` or a quote, so `sh -c "bw …"` is blocked and a mention in a commit
   message is not.
+  It also blocks shell reads of credential files at any path: a reader command
+  (`cat`, `head`, `sed`, `grep`, `rg`, `source` and similar) or a `<` redirect
+  that names `.env*` other than `.env.example`, `*.env`, or `.dev.vars*` other
+  than `.dev.vars.example`. Tools that load such a file themselves, such as
+  `op run --env-file .env.op`, `node --env-file` and `wrangler dev`, still run.
+  `grep -r` over a directory and copies such as `cp .env x` get through.
 - **Default-clone guard** (`scripts/claude-hooks/default-clone-guard.mjs`, Edit,
   Write, NotebookEdit, and Bash) blocks writes inside `projects/<project>/` for
   configured projects and points to `pnpm worktree`. For Bash it sees only

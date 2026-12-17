@@ -61,6 +61,21 @@ if (new RegExp(String.raw`${commandWord}(?:bash\s+|sh\s+)?(?:[\w.~/-]*/)?hcp-inp
   blocked.push("the project inputs note wizard");
 }
 
+// Credential files: deny rules stop Claude's file tools, not every shell reader. Tools that
+// load these files themselves (`op run --env-file`, `node --env-file`, wrangler) stay allowed.
+// shortcut: checks reader commands and `<` redirects that name the file; `grep -r .`, globs
+// that don't start with the name, and copies (`cp .env x`) get through. Upgrade to a shell parse if that matters.
+const credentialFile = (word) => {
+  const name = word.replace(/["']/g, "").split("/").pop();
+  return /^(?:\.env|\.dev\.vars)/.test(name) ? !/^\.(?:env|dev\.vars)\.example$/.test(name) : /\.env$/.test(name);
+};
+const reader = new RegExp(String.raw`${commandWord}(?:\S*/)?(?:cat|tac|less|more|head|tail|sed|awk|gawk|grep|egrep|fgrep|rg|ag|strings|xxd|od|hexdump|bat|nl|cut|sort|uniq|diff|cmp|base64|jq|yq|source|\.)(?=$|\s)([^;&|\n)\x60]*)`, "g");
+const readArgs = [...command.matchAll(reader)].flatMap((match) => match[1].split(/\s+/));
+const redirects = [...command.matchAll(/<\s*([^\s;&|)<]+)/g)].map((match) => match[1]);
+if ([...readArgs, ...redirects].some(credentialFile)) {
+  blocked.push("a read of a credential file (`.env*` other than `.env.example`, or `.dev.vars*` other than `.dev.vars.example`)");
+}
+
 if (blocked.length > 0) {
   console.error(
     `Harness secret guard blocked this command: it runs ${[...new Set(blocked)].join(" and ")}. ` +
