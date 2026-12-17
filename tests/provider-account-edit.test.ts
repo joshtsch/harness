@@ -85,7 +85,7 @@ describe("saveProviderAccountChange", () => {
     backup.mockResolvedValue();
     expect(await saveProviderAccountChange("projects.yml", localPath, local, false)).toEqual({ backup: "updated" });
     expect(await readFile(localPath, "utf8")).toBe(local);
-    expect(backup).toHaveBeenCalledWith("projects.yml", localPath, true);
+    expect(backup).toHaveBeenCalledWith(expect.anything(), "projects.yml", localPath, true);
   });
 
   it("keeps the local write when the backup fails", async () => {

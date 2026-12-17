@@ -1,11 +1,12 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { KeyCustodyProvider, CustodyIdentity } from "./key-custody.js";
+import type { CustodyStore } from "./custody-store.js";
+import type { CustodyIdentity } from "./key-custody.js";
 import { initializeAgeIdentity } from "./secure-setup.js";
 
-export async function setupCustody(provider: KeyCustodyProvider, session: string): Promise<{ created: boolean; primary: CustodyIdentity; recovery: CustodyIdentity }> {
-  const existing = await readExisting(provider, session);
+export async function setupCustody(store: CustodyStore): Promise<{ created: boolean; primary: CustodyIdentity; recovery: CustodyIdentity }> {
+  const existing = await readExisting(store);
   if (existing.primary && existing.recovery) {
     assertDistinct(existing.primary, existing.recovery);
     return { created: false, primary: existing.primary, recovery: existing.recovery };
@@ -16,9 +17,9 @@ export async function setupCustody(provider: KeyCustodyProvider, session: string
   try {
     const primary = await makeIdentity(join(directory, "primary.txt"), "primary");
     const recovery = await makeIdentity(join(directory, "recovery.txt"), "recovery");
-    await provider.put(primary, session);
-    await provider.put(recovery, session);
-    const verified = await readExisting(provider, session);
+    await store.putIdentity(primary);
+    await store.putIdentity(recovery);
+    const verified = await readExisting(store);
     if (!verified.primary || !verified.recovery
       || verified.primary.recipient !== primary.recipient
       || verified.primary.identity !== primary.identity
@@ -46,16 +47,18 @@ export async function withGeneratedCustodyPair<T>(action: (primary: CustodyIdent
   }
 }
 
-async function readExisting(provider: KeyCustodyProvider, session: string): Promise<Partial<Record<"primary" | "recovery", CustodyIdentity>>> {
-  const result: Partial<Record<"primary" | "recovery", CustodyIdentity>> = {};
-  for (const role of ["primary", "recovery"] as const) {
-    try {
-      result[role] = await provider.get(role, session);
-    } catch (error) {
-      if (!(error instanceof Error) || !error.message.toLowerCase().includes("not found")) throw error;
-    }
-  }
-  return result;
+async function readExisting(store: CustodyStore): Promise<Partial<Record<"primary" | "recovery", CustodyIdentity>>> {
+  return { primary: await store.getIdentity("primary"), recovery: await store.getIdentity("recovery") };
+}
+
+/** Stores an imported recovery identity; an existing recovery note is overwritten only with replace. */
+export async function importRecoveryCustody(store: CustodyStore, recovered: CustodyIdentity, replace: boolean): Promise<void> {
+  const exists = await store.getIdentity("recovery") !== undefined;
+  if (exists && !replace) throw new Error("recovery custody note exists; pass --replace with --confirm-import");
+  const primary = await store.getIdentity("primary");
+  if (!primary) throw new Error("primary custody note not found; run secure:custody -- setup first");
+  assertDistinct(primary, recovered);
+  await store.putIdentity(recovered, { replace: exists });
 }
 
 async function makeIdentity(path: string, role: "primary" | "recovery"): Promise<CustodyIdentity> {
