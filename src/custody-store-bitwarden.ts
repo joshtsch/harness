@@ -117,7 +117,8 @@ export class BitwardenVault implements CustodyVault {
     } catch (error) {
       const message = error instanceof Error ? error.message.toLowerCase() : "";
       if (message.includes("not found")) return undefined;
-      if (message.includes("more than one result")) throw new Error(`duplicate custody item: ${name}`);
+      // A search, not an exact lookup: this is a duplicate or a name that prefixes another item.
+      if (message.includes("more than one result")) throw new Error(`ambiguous custody item name (duplicate or prefix match): ${name}`);
       throw error;
     }
     let item: unknown;

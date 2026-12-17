@@ -12,8 +12,9 @@ const fail = (error: unknown) => {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
 };
-if (command === "backup") backupProjectConfig(openCustodyStore(), publicConfigPath, localConfigPath, replace).then(() => console.log(`stored encrypted project configuration ${projectConfigRecordId}`)).catch(fail);
-else if (command === "restore") restoreProjectConfig(openCustodyStore(), publicConfigPath, localConfigPath, replace).then(() => console.log("restored projects.local.yml")).catch(fail);
+// Open the store inside the chain so an unknown provider reaches fail().
+if (command === "backup") Promise.resolve().then(() => backupProjectConfig(openCustodyStore(), publicConfigPath, localConfigPath, replace)).then(() => console.log(`stored encrypted project configuration ${projectConfigRecordId}`)).catch(fail);
+else if (command === "restore") Promise.resolve().then(() => restoreProjectConfig(openCustodyStore(), publicConfigPath, localConfigPath, replace)).then(() => console.log("restored projects.local.yml")).catch(fail);
 else {
   console.error("usage: sync-project-config <backup|restore> [--replace]");
   process.exitCode = 1;
