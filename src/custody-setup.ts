@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { CustodyStore } from "./custody-store.js";
+import { custodyNoteMissing, type CustodyStore } from "./custody-store.js";
 import type { CustodyIdentity } from "./key-custody.js";
 import { initializeAgeIdentity } from "./secure-setup.js";
 
@@ -34,6 +34,15 @@ export async function setupCustody(store: CustodyStore): Promise<{ created: bool
   }
 }
 
+/** Reads both existing custody notes without creating any; only `secure:custody -- setup` creates keys. */
+export async function requireCustody(store: CustodyStore): Promise<{ primary: CustodyIdentity; recovery: CustodyIdentity }> {
+  const existing = await readExisting(store);
+  if (!existing.primary) throw custodyNoteMissing("primary");
+  if (!existing.recovery) throw custodyNoteMissing("recovery");
+  assertDistinct(existing.primary, existing.recovery);
+  return { primary: existing.primary, recovery: existing.recovery };
+}
+
 function assertDistinct(primary: CustodyIdentity, recovery: CustodyIdentity): void {
   if (primary.recipient === recovery.recipient || primary.identity === recovery.identity) throw new Error("primary and recovery identities must be distinct");
 }
@@ -56,7 +65,7 @@ export async function importRecoveryCustody(store: CustodyStore, recovered: Cust
   const exists = await store.getIdentity("recovery") !== undefined;
   if (exists && !replace) throw new Error("recovery custody note exists; pass --replace with --confirm-import");
   const primary = await store.getIdentity("primary");
-  if (!primary) throw new Error("primary custody note not found; run secure:custody -- setup first");
+  if (!primary) throw custodyNoteMissing("primary");
   assertDistinct(primary, recovered);
   await store.putIdentity(recovered, { replace: exists });
 }

@@ -170,7 +170,8 @@ export async function decryptSecureRecord(root: string, recordId: string, identi
   return source;
 }
 
-async function decryptSource(root: string, recordId: string, identityFile: string): Promise<string> {
+/** Decrypts without the access check; only for verifying a copy, never for showing it. */
+export async function decryptSource(root: string, recordId: string, identityFile: string): Promise<string> {
   const encrypted = secureRecordPath(root, recordId);
   const workspace = await mkdtemp(join(tmpdir(), "harness-secure-record-"));
   const plaintext = join(workspace, `${recordId}.md`);

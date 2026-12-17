@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { OnePasswordVault, type OnePasswordRunner } from "../src/custody-store-1password.js";
 import { BitwardenVault, type BitwardenRunner } from "../src/custody-store-bitwarden.js";
 import { custodyStoreOn, InMemoryVault, openCustodyStore, secureRecordItemName, type CustodyStore } from "../src/custody-store.js";
 import { custodyNoteNames, serializeCustodyIdentity } from "../src/key-custody.js";
@@ -29,9 +30,39 @@ function fakeBitwardenCli(items: Item[]): BitwardenRunner {
   };
 }
 
+/** Emulates the 1Password CLI over secure notes in the Private vault: item list, get, create and edit with JSON on stdin. */
+function fakeOnePasswordCli(items: Item[]): OnePasswordRunner {
+  const note = (value: string) => [{ id: "notesPlain", type: "STRING", purpose: "NOTES", label: "notesPlain", value }];
+  const stored: Array<{ id: string; title: string; category: string; fields: ReturnType<typeof note> }> =
+    items.map((item, index) => ({ id: `id-${index}`, title: item.name, category: "SECURE_NOTE", fields: note(item.notes) }));
+  return async (args, input) => {
+    expect(args).toContain("Private");
+    const [noun, verb, target] = args;
+    if (noun !== "item") throw new Error(`unexpected command ${args.join(" ")}`);
+    if (verb === "list") return JSON.stringify(stored.map(({ id, title, category }) => ({ id, title, category })));
+    if (verb === "get") {
+      const item = stored.find((entry) => entry.id === target);
+      if (!item) throw new Error(`1Password operation op item get failed: "${target}" isn't an item in the "Private" vault.`);
+      return JSON.stringify(item);
+    }
+    if (verb === "create") {
+      expect(args.at(-1)).toBe("-");
+      stored.push({ id: `id-${stored.length}`, ...JSON.parse(input!) });
+      return "";
+    }
+    if (verb === "edit") {
+      const index = stored.findIndex((entry) => entry.id === target);
+      stored[index] = JSON.parse(input!);
+      return "";
+    }
+    throw new Error(`unexpected command ${args.join(" ")}`);
+  };
+}
+
 const adapters: Array<[string, (items?: Item[]) => CustodyStore]> = [
   ["in-memory", (items = []) => custodyStoreOn(new InMemoryVault(items))],
   ["Bitwarden", (items = []) => custodyStoreOn(new BitwardenVault(fakeBitwardenCli(items), async () => "session"))],
+  ["1Password", (items = []) => custodyStoreOn(new OnePasswordVault(fakeOnePasswordCli(items)))],
 ];
 
 const primary = { role: "primary" as const, recipient: "age1primary", identity: "AGE-SECRET-KEY-1PRIMARY" };
@@ -101,13 +132,31 @@ describe.each(adapters)("custody store contract: %s adapter", (_name, open) => {
   });
 });
 
+describe("1Password adapter edge cases", () => {
+  it("throws when an edit leaves the item unchanged", async () => {
+    const notes = (value: string) => [{ id: "notesPlain", purpose: "NOTES", value }];
+    const vault = new OnePasswordVault(async (args) => {
+      if (args[1] === "list") return JSON.stringify([{ id: "id-0", title: secureRecordItemName("coverage") }]);
+      if (args[1] === "get") return JSON.stringify({ id: "id-0", fields: notes(recordNotes("coverage", "old")) });
+      return ""; // edit is a silent no-op
+    });
+    await expect(custodyStoreOn(vault).putRecord("coverage", Buffer.from("new"), { replace: true })).rejects.toThrow(`custody item not updated: ${secureRecordItemName("coverage")}`);
+  });
+
+  it("throws on a malformed item list entry instead of reading it as missing", async () => {
+    const vault = new OnePasswordVault(async () => JSON.stringify([{ id: "id-0" }]));
+    await expect(custodyStoreOn(vault).getRecord("coverage")).rejects.toThrow("invalid 1Password item list");
+  });
+});
+
 describe("openCustodyStore", () => {
-  it("defaults to Bitwarden and rejects an unknown provider", () => {
+  it("defaults to 1Password, accepts the Bitwarden override and rejects an unknown provider", () => {
     const previous = process.env.HARNESS_CUSTODY_PROVIDER;
     delete process.env.HARNESS_CUSTODY_PROVIDER;
     try {
       expect(openCustodyStore()).toBeDefined();
-      expect(() => openCustodyStore("vaultless")).toThrow("unknown HARNESS_CUSTODY_PROVIDER: vaultless");
+      expect(openCustodyStore("bitwarden")).toBeDefined();
+      expect(() => openCustodyStore("vaultless")).toThrow("unknown HARNESS_CUSTODY_PROVIDER: vaultless; expected one of 1password, bitwarden");
       process.env.HARNESS_CUSTODY_PROVIDER = "vaultless";
       expect(() => openCustodyStore()).toThrow("unknown HARNESS_CUSTODY_PROVIDER");
     } finally {

@@ -249,7 +249,7 @@ An encrypted, separately stored copy of the recovery identity used for provider 
 _Avoid_: Plaintext backup, key dump
 
 **Custody store**:
-The harness module that reads and writes custody notes and secure records through one adapter per key-custody provider, chosen by `HARNESS_CUSTODY_PROVIDER`.
+The harness module that reads and writes custody notes and secure records through one adapter per key-custody provider, chosen by `HARNESS_CUSTODY_PROVIDER`: 1Password by default, Bitwarden as an override until it is retired.
 _Avoid_: Secrets manager, vault (workload variables are separate)
 
 **Custody note**:
