@@ -149,6 +149,8 @@ describe("parseWorkloadReferences", () => {
     const path = join(directory, ".env.op");
     writeFileSync(path, "A=op://app/runtime/A\nB=op://app/runtime/OTHER\n");
     expect(() => parseWorkloadReferences(path)).toThrow("fix line 2");
+    writeFileSync(path, "A=op://app/runtime/A\nB=op://app/item/B\n");
+    expect(() => parseWorkloadReferences(path)).toThrow("must use NAME=op://<vault>/runtime/NAME; fix line 2");
     writeFileSync(path, "A=op://app/runtime/A\n\nB=op://app/runtime/B\n");
     expect(parseWorkloadReferences(path)).toEqual({ vault: "app", names: ["A", "B"] });
   });

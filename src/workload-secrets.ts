@@ -108,10 +108,10 @@ export function parseWorkloadReferences(path: string): { vault: string; names: s
   checkReferencesFile(path);
   const text = readFileSync(path, "utf8");
   const bad = badRuntimeReferenceLines(text);
+  if (bad.length > 0) throw new Error(`References file ${path} must use NAME=op://<vault>/runtime/NAME; fix line ${bad.join(", ")}.`);
   const matches = text.split(/\r?\n/).filter(Boolean).map((line) => runtimeReference.exec(line)!);
   const vaults = new Set(matches.map((match) => match[2]));
   const names = matches.map((match) => match[1]);
-  if (bad.length > 0) throw new Error(`References file ${path} must use NAME=op://<vault>/runtime/NAME; fix line ${bad.join(", ")}.`);
   if (vaults.size !== 1) throw new Error(`References file ${path} must name exactly one vault; found ${vaults.size}.`);
   return { vault: [...vaults][0], names };
 }
