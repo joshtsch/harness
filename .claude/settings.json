@@ -6,10 +6,16 @@
       "Read(**/.env.*)",
       "Read(**/*.env)",
       "Read(!**/.env.example)",
+      "Read(**/.dev.vars)",
+      "Read(**/.dev.vars.*)",
+      "Read(!**/.dev.vars.example)",
       "Edit(**/.env)",
       "Edit(**/.env.*)",
       "Edit(**/*.env)",
       "Edit(!**/.env.example)",
+      "Edit(**/.dev.vars)",
+      "Edit(**/.dev.vars.*)",
+      "Edit(!**/.dev.vars.example)",
       "Read(./.secure-documents/**)"
     ]
   },

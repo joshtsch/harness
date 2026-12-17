@@ -244,9 +244,11 @@ started in the harness, and in `projects/.claude/settings.local.json` for
 sessions started in `projects/`.
 
 - **Deny rules** in both settings files block Claude from reading or editing
-  environment files (`.env`, `.env.*` and `*.env`, at any depth). The harness
-  file also blocks reading `.secure-documents/`. `.env.example` stays readable
-  and editable through a `!` carve-out in the deny list. An allow rule can't
+  environment files (`.env`, `.env.*` and `*.env`, at any depth) and
+  Cloudflare Worker local secrets (`.dev.vars` and `.dev.vars.*`). The harness
+  file also blocks reading `.secure-documents/`. `.env.example` and
+  `.dev.vars.example` stay readable and editable through `!` carve-outs in the
+  deny list. An allow rule can't
   override a deny rule, so the carve-out must be in the deny list, after the
   rule it narrows; see [Claude Code permissions](https://code.claude.com/docs/en/permissions).
   The rules also cover the Bash file commands Claude Code recognizes, such as
