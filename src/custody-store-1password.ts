@@ -49,8 +49,11 @@ export class OnePasswordVault implements CustodyVault {
       if (error instanceof SyntaxError) throw new Error("invalid 1Password item list");
       throw error;
     }
-    if (!Array.isArray(items)) throw new Error("invalid 1Password item list");
-    return items.flatMap((item: OnePasswordItem) => typeof item?.id === "string" && typeof item.title === "string" ? [{ id: item.id, title: item.title }] : []);
+    // A dropped entry would read as missing, and the next write would create a duplicate.
+    if (!Array.isArray(items) || !items.every((item: OnePasswordItem) => typeof item?.id === "string" && typeof item.title === "string")) {
+      throw new Error("invalid 1Password item list");
+    }
+    return items.map((item: OnePasswordItem) => ({ id: item.id as string, title: item.title as string }));
   }
 
   /** The one place a missing item becomes undefined: an exact title match over the vault's item list. */
@@ -88,6 +91,8 @@ export class OnePasswordVault implements CustodyVault {
     const item = await this.item(id, name);
     notesField(item)!.value = notes;
     await this.run(["item", "edit", id, "--vault", custodyVault], JSON.stringify(item));
+    // `op item edit` reads stdin only when it detects piped input; a silent no-op during rotation would lose a record.
+    if (await this.find(name) !== notes) throw new Error(`custody item not updated: ${name}`);
   }
 
   async names(prefix: string): Promise<string[]> {

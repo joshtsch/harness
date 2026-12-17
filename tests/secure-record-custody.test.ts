@@ -131,9 +131,33 @@ describe("provider migration", () => {
     expect(await target.getRecord("coverage")).toEqual(Buffer.from("other"));
   });
 
-  it("fails before copying when the source has no custody notes, naming the migration", async () => {
+  it("fails before copying when the source has no custody notes", async () => {
     const target = custodyStoreOn(new InMemoryVault());
-    await expect(copyCustodyStore(custodyStoreOn(new InMemoryVault()), target)).rejects.toThrow("pnpm secure:migrate-1password");
+    await expect(copyCustodyStore(custodyStoreOn(new InMemoryVault()), target)).rejects.toThrow("the source store has no primary custody note");
     await expect(target.getIdentity("primary")).resolves.toBeUndefined();
+  });
+});
+
+describe("before migration, on an empty custody store", () => {
+  const empty = () => custodyStoreOn(new InMemoryVault());
+
+  it("refuses record writes and plaintext migration without creating keys", async () => {
+    const target = empty();
+    const input = join(directory, "input.md");
+    await writeFile(input, record);
+    await expect(writeCustodyRecord(target, root, "coverage", input, recipients)).rejects.toThrow("pnpm secure:migrate-1password");
+    await expect(migrateCustodyRecord(target, root, "coverage", input)).rejects.toThrow("pnpm secure:migrate-1password");
+    await expect(readFile(input, "utf8")).resolves.toBe(record);
+    await expect(target.getIdentity("primary")).resolves.toBeUndefined();
+    await expect(target.listRecords()).resolves.toEqual([]);
+  });
+
+  it("refuses a configuration backup", async () => {
+    process.env.HARNESS_SECURE_AGE_RECIPIENTS = recipients.join(",");
+    const target = empty();
+    const localConfigPath = join(directory, "projects.local.yml");
+    await writeFile(localConfigPath, "provider_accounts: {}\n");
+    await expect(backupProjectConfig(target, resolve(import.meta.dirname, "../projects.yml"), localConfigPath, true)).rejects.toThrow("pnpm secure:migrate-1password");
+    await expect(target.listRecords()).resolves.toEqual([]);
   });
 });

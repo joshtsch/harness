@@ -61,9 +61,12 @@ verifies that each copy in 1Password decrypts with both identities read back
 from 1Password. It prints item names only. An item that already exists in
 1Password with the same contents is skipped, so the command can be rerun; one
 with other contents stops the migration without overwriting it. The Bitwarden
-copies stay until the owner confirms cleanup in #348. Do not run
-`secure:custody -- setup` against 1Password before migrating: it would create
-a new pair that the migration then refuses to overwrite.
+copies stay until the owner confirms cleanup in #348. Until the custody notes
+are in the store, nothing writes to it: only `secure:custody -- setup` creates
+keys (`drill`, `export` and `secure:migrate` require existing notes), and
+`secure:write`, `config:backup` and provider-account backups require the
+primary custody note. Do not run `setup` against 1Password before migrating:
+it would create a new pair that the migration then refuses to overwrite.
 
 For a plaintext source, write the encrypted record, read it back successfully,
 and only then remove the plaintext source with explicit user confirmation:

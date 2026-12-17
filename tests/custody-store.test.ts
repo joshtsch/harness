@@ -132,6 +132,23 @@ describe.each(adapters)("custody store contract: %s adapter", (_name, open) => {
   });
 });
 
+describe("1Password adapter edge cases", () => {
+  it("throws when an edit leaves the item unchanged", async () => {
+    const notes = (value: string) => [{ id: "notesPlain", purpose: "NOTES", value }];
+    const vault = new OnePasswordVault(async (args) => {
+      if (args[1] === "list") return JSON.stringify([{ id: "id-0", title: secureRecordItemName("coverage") }]);
+      if (args[1] === "get") return JSON.stringify({ id: "id-0", fields: notes(recordNotes("coverage", "old")) });
+      return ""; // edit is a silent no-op
+    });
+    await expect(custodyStoreOn(vault).putRecord("coverage", Buffer.from("new"), { replace: true })).rejects.toThrow(`custody item not updated: ${secureRecordItemName("coverage")}`);
+  });
+
+  it("throws on a malformed item list entry instead of reading it as missing", async () => {
+    const vault = new OnePasswordVault(async () => JSON.stringify([{ id: "id-0" }]));
+    await expect(custodyStoreOn(vault).getRecord("coverage")).rejects.toThrow("invalid 1Password item list");
+  });
+});
+
 describe("openCustodyStore", () => {
   it("defaults to 1Password, accepts the Bitwarden override and rejects an unknown provider", () => {
     const previous = process.env.HARNESS_CUSTODY_PROVIDER;

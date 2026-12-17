@@ -34,6 +34,15 @@ export async function setupCustody(store: CustodyStore): Promise<{ created: bool
   }
 }
 
+/** Reads both existing custody notes without creating any; only `secure:custody -- setup` creates keys. */
+export async function requireCustody(store: CustodyStore): Promise<{ primary: CustodyIdentity; recovery: CustodyIdentity }> {
+  const existing = await readExisting(store);
+  if (!existing.primary) throw custodyNoteMissing("primary");
+  if (!existing.recovery) throw custodyNoteMissing("recovery");
+  assertDistinct(existing.primary, existing.recovery);
+  return { primary: existing.primary, recovery: existing.recovery };
+}
+
 function assertDistinct(primary: CustodyIdentity, recovery: CustodyIdentity): void {
   if (primary.recipient === recovery.recipient || primary.identity === recovery.identity) throw new Error("primary and recovery identities must be distinct");
 }

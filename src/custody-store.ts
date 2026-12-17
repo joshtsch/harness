@@ -45,7 +45,7 @@ export function openCustodyStore(provider = process.env.HARNESS_CUSTODY_PROVIDER
 
 /** Names the migration and the Bitwarden override, for an owner whose notes have not moved to 1Password yet (#348 removes the override). */
 export function custodyNoteMissing(role: EncryptionIdentityRole): Error {
-  return new Error(`${role} custody note not found; run pnpm secure:custody -- setup first, or, if your custody notes are still in Bitwarden, run pnpm secure:migrate-1password or set HARNESS_CUSTODY_PROVIDER=bitwarden`);
+  return new Error(`${role} custody note not found; if your custody notes are still in Bitwarden, run pnpm secure:migrate-1password (or set HARNESS_CUSTODY_PROVIDER=bitwarden until you do); on a new installation, run pnpm secure:custody -- setup`);
 }
 
 export function custodyStoreOn(vault: CustodyVault): CustodyStore {

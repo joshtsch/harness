@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { custodyNoteMissing, type CustodyStore } from "./custody-store.js";
-import { setupCustody, withGeneratedCustodyPair } from "./custody-setup.js";
+import { requireCustody, withGeneratedCustodyPair } from "./custody-setup.js";
 import { withTemporaryIdentity } from "./identity-files.js";
 import type { CustodyIdentity } from "./key-custody.js";
 import { runRecoveryDrill } from "./recovery-drill.js";
@@ -64,6 +64,8 @@ export async function readCustodyRecord(store: CustodyStore, root: string, recor
 }
 
 export async function writeCustodyRecord(store: CustodyStore, root: string, recordId: string, inputPath: string, recipients: string[]): Promise<void> {
+  // No record goes into a store without custody notes: before migration it would block the copy from Bitwarden.
+  await requireIdentity(store, "primary");
   await encryptSecureRecord(root, recordId, inputPath, recipients);
   await store.putRecord(recordId, await readFile(secureRecordPath(root, recordId)));
 }
@@ -72,7 +74,7 @@ export async function writeCustodyRecord(store: CustodyStore, root: string, reco
 export async function migrateCustodyRecord(store: CustodyStore, root: string, recordId: string, inputPath: string, configuredRecipients?: string[]): Promise<void> {
   const source = resolve(inputPath);
   if (!(await stat(source)).isFile()) throw new Error("plaintext migration source must be a file");
-  const custody = await setupCustody(store);
+  const custody = await requireCustody(store);
   await runRecoveryDrill(custody.primary, custody.recovery);
   const recipients = configuredRecipients?.length ? configuredRecipients : [custody.primary.recipient, custody.recovery.recipient];
   if (recipients.length < 2) throw new Error("migration requires primary and recovery recipients");
@@ -126,8 +128,10 @@ export async function copyCustodyStore(from: CustodyStore, to: CustodyStore): Pr
     } else if (same(existing, source)) report.alreadyPresent.push(label);
     else throw new Error(`${label} already exists in the target store with other contents; resolve it before migrating`);
   };
+  const sourceIdentities = { primary: await from.getIdentity("primary"), recovery: await from.getIdentity("recovery") };
   for (const role of ["primary", "recovery"] as const) {
-    const identity = await requireIdentity(from, role);
+    const identity = sourceIdentities[role];
+    if (!identity) throw new Error(`the source store has no ${role} custody note; nothing to migrate until it does`);
     await copy(`${role} custody note`, identity, await to.getIdentity(role),
       (a, b) => a.recipient === b.recipient && a.identity === b.identity, () => to.putIdentity(identity));
   }
@@ -139,6 +143,10 @@ export async function copyCustodyStore(from: CustodyStore, to: CustodyStore): Pr
   }
   const primary = await requireIdentity(to, "primary");
   const recovery = await requireIdentity(to, "recovery");
+  for (const copied of [primary, recovery]) {
+    const source = sourceIdentities[copied.role]!;
+    if (copied.recipient !== source.recipient || copied.identity !== source.identity) throw new Error(`verification failed: the ${copied.role} custody note differs in the target store`);
+  }
   await withTemporaryIdentity(primary, async (primaryPath) => {
     await withTemporaryIdentity(recovery, async (recoveryPath) => {
       for (const recordId of recordIds) {
