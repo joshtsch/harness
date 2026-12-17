@@ -81,10 +81,9 @@ for the user to review.
   such as `Merge order: #12 → #13 → #15`, and repeat it with the review list
   (section 5).
 - **Merge in order.** Each PR merges only after the one below it. Refuse a
-  request to merge out of order: name the order, and offer to reorder the
-  chain among PRs the user has not reviewed yet, where that needs no rebase,
-  such as branches with no commits yet. Nothing is reordered after review, and
-  nothing is rebased or force-pushed.
+  request to merge out of order: name the order. Only branches with no commits
+  yet can be reordered; otherwise the order stands, since moving a branch
+  with commits needs a rebase. Nothing is rebased or force-pushed.
 - **New commits only:** a branch in a stack, at any level, gains review fixes as
   new commits, never as an amend, rebase or force-push. Tell each implementer
   this in its brief.
