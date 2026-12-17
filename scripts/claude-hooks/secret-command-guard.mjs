@@ -61,6 +61,38 @@ if (new RegExp(String.raw`${commandWord}(?:bash\s+|sh\s+)?(?:[\w.~/-]*/)?hcp-inp
   blocked.push("the project inputs note wizard");
 }
 
+// Credential files: deny rules stop Claude's file tools, not every shell reader. Tools that
+// load these files themselves (`op run --env-file`, `node --env-file`, wrangler) stay allowed.
+// shortcut: checks reader commands and `<` redirects that name the file; `grep -r .`, globs
+// that don't start with the name, and copies (`cp .env x`) get through. Upgrade to a shell parse if that matters.
+const credentialFile = (word) => {
+  const path = word.replace(/["']/g, "");
+  const name = path.split("/").pop();
+  if (/^(?:\.env|\.dev\.vars)/.test(name)) return !/^\.(?:env|dev\.vars)\.example$/.test(name);
+  return (
+    /\.(?:env|tfvars|pem|key|p12)$|\.tfstate/.test(name) ||
+    /\.config\/harness\/op\/[^/]*\.token$|\.terraform\.d\/credentials\.tfrc\.json$|\.aws\/credentials$|\.config\/gh\/hosts\.yml$|\.wrangler\/config\/[^/]*\.toml$/.test(path) ||
+    (/\.ssh\/id_/.test(path) && !name.endsWith(".pub"))
+  );
+};
+const reader = new RegExp(String.raw`${commandWord}(?:\S*/)?(cat|tac|less|more|head|tail|sed|awk|gawk|grep|egrep|fgrep|rg|ag|strings|xxd|od|hexdump|bat|nl|cut|sort|uniq|diff|cmp|base64|jq|yq|source|\.)(?=$|\s)((?:"[^"]*"|'[^']*'|[^;&|\n)\x60"'])*)`, "g");
+// These take a pattern, script or filter before their files (`grep -n .env docs` reads docs). When a flag
+// supplies it (`-e`, `-f`, also clustered as `-eAPI` or `-of`), only the word after a bare -e is dropped.
+const takesProgram = /^(?:sed|awk|gawk|grep|egrep|fgrep|rg|ag|jq|yq)$/;
+const readArgs = [...command.matchAll(reader)].flatMap(([, name, args]) => {
+  const words = args.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) ?? [];
+  if (!takesProgram.test(name)) return words;
+  if (words.some((word) => /^-[^-]*[ef]|^--(?:regexp|expression|file)(?:=|$)/.test(word))) {
+    return words.filter((word, index) => !/^(?:-e|--regexp|--expression)$/.test(words[index - 1] ?? ""));
+  }
+  const program = words.findIndex((word) => !word.startsWith("-"));
+  return words.filter((_, index) => index !== program);
+});
+const redirects = [...command.matchAll(/<\s*([^\s;&|)<]+)/g)].map((match) => match[1]);
+if ([...readArgs, ...redirects].some(credentialFile)) {
+  blocked.push("a read of a credential file (env, `.dev.vars`, key, Terraform or CLI token file)");
+}
+
 if (blocked.length > 0) {
   console.error(
     `Harness secret guard blocked this command: it runs ${[...new Set(blocked)].join(" and ")}. ` +

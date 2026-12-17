@@ -244,9 +244,13 @@ started in the harness, and in `projects/.claude/settings.local.json` for
 sessions started in `projects/`.
 
 - **Deny rules** in both settings files block Claude from reading or editing
-  environment files (`.env`, `.env.*` and `*.env`, at any depth). The harness
-  file also blocks reading `.secure-documents/`. `.env.example` stays readable
-  and editable through a `!` carve-out in the deny list. An allow rule can't
+  environment files (`.env`, `.env.*` and `*.env`, at any depth) and
+  Cloudflare Worker local secrets (`.dev.vars` and `.dev.vars.*`), Terraform
+  variable and state files (`*.tfvars`, `*.tfstate*`), and key files (`*.pem`,
+  `*.key`, `*.p12`). The harness
+  file also blocks reading `.secure-documents/`. `.env.example` and
+  `.dev.vars.example` stay readable and editable through `!` carve-outs in the
+  deny list. An allow rule can't
   override a deny rule, so the carve-out must be in the deny list, after the
   rule it narrows; see [Claude Code permissions](https://code.claude.com/docs/en/permissions).
   The rules also cover the Bash file commands Claude Code recognizes, such as
@@ -260,7 +264,11 @@ sessions started in `projects/`.
   worktree under the [external worktree root](project-configuration.md#worktree-root),
   or anywhere else outside the harness tree. Those sessions get env deny rules
   only from the project repository's own `.claude/settings.json` or from the
-  user's settings.
+  user's settings. The user's `~/.claude/settings.json` should deny Read and
+  Edit of the CLI credential files above, the key, Terraform variable and
+  state file patterns, and env and `.dev.vars` files under the worktree root.
+  User settings ignore `!` carve-outs, so example files there stay denied;
+  read a template with `git show HEAD:<path>`.
 - **Commit guard** (`scripts/claude-hooks/git-guard.mjs`, Bash) blocks commits
   on `main` or `master`, commits of `projects.local.yml` or environment files
   other than `.env.example` and `.env.op`, a staged `.env.op` with any line that
@@ -288,6 +296,19 @@ sessions started in `projects/`.
   text, not a shell parse: `bw` counts where a command starts, including after
   `$(` or a quote, so `sh -c "bw …"` is blocked and a mention in a commit
   message is not.
+  It also blocks shell reads of credential files at any path: a reader command
+  (`cat`, `head`, `sed`, `grep`, `rg`, `source` and similar) or a `<` redirect
+  that names `.env*` other than `.env.example`, `*.env`, `.dev.vars*` other
+  than `.dev.vars.example`, `*.tfvars`, `*.tfstate*`, `*.pem`, `*.key`,
+  `*.p12`, a private key under `~/.ssh/id_*`, or a CLI credential file:
+  `~/.config/harness/op/*.token`, `~/.terraform.d/credentials.tfrc.json`,
+  `~/.aws/credentials`, `~/.config/gh/hosts.yml` or Wrangler's
+  `~/Library/Preferences/.wrangler/config/*.toml`. Tools that load such a file
+  themselves, such as `pnpm secrets:run`, `op run --env-file .env.op`,
+  `node --env-file`, `wrangler`, `terraform` and `gh`, still run.
+  `grep -r` over a directory and copies such as `cp .env x` get through.
+  So do commands that print state themselves, such as `terraform show -json`
+  and `terraform state pull`.
 - **Default-clone guard** (`scripts/claude-hooks/default-clone-guard.mjs`, Edit,
   Write, NotebookEdit, and Bash) blocks writes inside `projects/<project>/` for
   configured projects and points to `pnpm worktree`. For Bash it sees only

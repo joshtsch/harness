@@ -67,10 +67,11 @@ that belong in the code, such as public build-time constants, stay out.
 ### Injection
 
 - Use `op run --env-file .env.op -- <command>` with `OP_SERVICE_ACCOUNT_TOKEN`
-  set from the token file for that one process. Until `pnpm secrets:run`
-  ([#343](https://github.com/joshtsch/harness/issues/343)) exists, run
-  `OP_SERVICE_ACCOUNT_TOKEN="$(cat ~/.config/harness/op/<project>.token)" op run --env-file .env.op -- <command>`.
-  The value never appears in the command text.
+  set from the token file for that one process. Agents run
+  `pnpm secrets:run <project> -- <command>`
+  ([#343](https://github.com/joshtsch/harness/issues/343)), which reads the
+  token file itself. Agents never read the token file: Claude Code deny rules
+  and the secret guard block it. The value never appears in the command text.
 - Never use `op inject` or write values to files. Agents run only `op run`,
   `op whoami` and `op service-account ratelimit`; the secret guard enforces
   this ([#342](https://github.com/joshtsch/harness/issues/342)).

@@ -6,10 +6,26 @@
       "Read(**/.env.*)",
       "Read(**/*.env)",
       "Read(!**/.env.example)",
+      "Read(**/.dev.vars)",
+      "Read(**/.dev.vars.*)",
+      "Read(!**/.dev.vars.example)",
+      "Read(**/*.tfvars)",
+      "Read(**/*.tfstate*)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*.p12)",
       "Edit(**/.env)",
       "Edit(**/.env.*)",
       "Edit(**/*.env)",
-      "Edit(!**/.env.example)"
+      "Edit(!**/.env.example)",
+      "Edit(**/.dev.vars)",
+      "Edit(**/.dev.vars.*)",
+      "Edit(!**/.dev.vars.example)",
+      "Edit(**/*.tfvars)",
+      "Edit(**/*.tfstate*)",
+      "Edit(**/*.pem)",
+      "Edit(**/*.key)",
+      "Edit(**/*.p12)"
     ]
   },
   "hooks": {
@@ -17,7 +33,8 @@
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/../scripts/claude-hooks/git-guard.mjs\"" }
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/../scripts/claude-hooks/git-guard.mjs\"" },
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/../scripts/claude-hooks/secret-command-guard.mjs\"" }
         ]
       },
       {
