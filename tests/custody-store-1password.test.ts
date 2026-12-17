@@ -116,7 +116,9 @@ function fakeBitwarden(): BitwardenVault {
 }
 
 describe("migration from Bitwarden to an empty 1Password vault", () => {
-  it("copies and verifies the custody notes and records", async () => {
+  it("copies and verifies the custody notes and records, past untitled notes an earlier run left", async () => {
+    const stray = Array.from({ length: 6 }, (_, index) => ({ id: `stray-${index}`, title: "Untitled Secure Note", fields: [{ id: "notesPlain", purpose: "NOTES", value: "" }] }));
+    writeFileSync(join(directory, "items.json"), JSON.stringify(stray));
     const source = custodyStoreOn(fakeBitwarden());
     const custody = await setupCustody(source);
     const root = join(directory, "records");
