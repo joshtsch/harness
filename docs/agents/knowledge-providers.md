@@ -41,6 +41,8 @@ Use an owner-only regular JSON file (mode `0600`, owned by the gateway user).
 Use protected parent directories, and replace policy atomically when editing.
 The scoped token, `NOTION_EXPERIENCE_TOKEN`, lives in the `runtime` item of the
 harness's 1Password vault ([harness run-time variables](project-configuration.md#harness-run-time-variables)).
+The harness's `.env.op` injects only that variable, so the policy's
+`tokenEnvironment` must be `NOTION_EXPERIENCE_TOKEN`.
 
 `HARNESS_KNOWLEDGE_POLICY` names that file. `HARNESS_KNOWLEDGE_SESSION` names the
 chat's operator-issued grant. Neither is accepted as a tool argument. The token

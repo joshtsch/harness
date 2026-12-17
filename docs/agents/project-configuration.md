@@ -319,8 +319,8 @@ provider's CLI themselves; it stays in `src/workload-secrets.ts`.
 
 ### Harness run-time variables
 
-The harness follows the same pattern as the workload `harness`. Its committed
-`.env.op` names the vault `harness`, and the owner registers it in
+The harness is itself a workload, `harness`: its committed `.env.op` names the
+vault `harness`, and the owner registers it in
 `projects.local.yml`:
 
 ```yaml
@@ -331,8 +331,8 @@ projects:
     secret_references: .env.op
 ```
 
-`pnpm projects` then lists `harness`, and `pnpm init:harness` with cloning
-would add a second clone at `projects/harness`. Run harness scripts from the
+`pnpm projects` then lists `harness`. `pnpm init:harness` reports it missing
+without cloning, and with cloning adds a second clone at `projects/harness`. Run harness scripts from the
 harness root or a harness worktree, where `.env.op` resolves. The only consumer
 is `pnpm knowledge`, which reads `NOTION_EXPERIENCE_TOKEN`
 ([knowledge providers](knowledge-providers.md#discovery-retrieval-and-source-set-edits)).
