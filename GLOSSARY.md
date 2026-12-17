@@ -309,7 +309,7 @@ _Avoid_: Transcript, exception note
 ### Agent Context
 
 **Context layer**:
-A bounded category of instructions or facts that shapes agent work. Layers are policy, domain, workflow, mode, skill, session, and memory.
+A bounded category of instructions or facts that shapes agent work. Layers are policy, domain, workflow, mode, skill, session, and memory. Precedence and each layer's contract: [context-layers.md](docs/agents/context-layers.md).
 _Avoid_: Prompt layer, context blob
 
 **Policy**:
