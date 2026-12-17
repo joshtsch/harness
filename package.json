@@ -41,7 +41,7 @@
     "projects": "node --import tsx scripts/list-projects.ts",
     "accounts": "node --import tsx scripts/list-accounts.ts",
     "wikis": "node --import tsx scripts/list-wikis.ts",
-    "knowledge": "node --import tsx scripts/knowledge.ts",
+    "knowledge": "pnpm secrets:run harness -- node --import tsx scripts/knowledge.ts",
     "link:skill": "node --import tsx scripts/link-skill.ts",
     "secure:list": "node --import tsx scripts/secure-record.ts list",
     "secure:read": "node --import tsx scripts/secure-record.ts read",

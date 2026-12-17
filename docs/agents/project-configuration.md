@@ -317,6 +317,29 @@ after saving it, and if the copy is missing, it says so and keeps the token file
 revoke the old service account in 1Password, then rerun. Project repositories never call the
 provider's CLI themselves; it stays in `src/workload-secrets.ts`.
 
+### Harness run-time variables
+
+The harness is itself a workload, `harness`: its committed `.env.op` names the
+vault `harness`, and the owner registers it in
+`projects.local.yml`:
+
+```yaml
+projects:
+  harness:
+    remote: git@github.com:joshtsch/harness.git
+    purpose: The harness itself, registered for its run-time secrets.
+    secret_references: .env.op
+```
+
+`pnpm projects` then lists `harness`. `pnpm init:harness` reports it missing
+without cloning, and with cloning adds a second clone at `projects/harness`. Run harness scripts from the
+harness root or a harness worktree, where `.env.op` resolves. The only consumer
+is `pnpm knowledge`, which reads `NOTION_EXPERIENCE_TOKEN`
+([knowledge providers](knowledge-providers.md#discovery-retrieval-and-source-set-edits)).
+The scoped B2 key, the plan-only HCP token and the shared portfolio Actions
+token have no harness consumer, so they are not declared
+([ADR-0019](../adr/0019-secret-custody-tiers.md#assignments)).
+
 ### Hosted copies
 
 Hosted apps read the platform's own secrets, never 1Password, because the
