@@ -90,8 +90,8 @@ export class OnePasswordVault implements CustodyVault {
 
   async create(name: string, notes: string): Promise<void> {
     const item = { title: name, category: "SECURE_NOTE", fields: [{ id: "notesPlain", type: "STRING", purpose: "NOTES", label: "notesPlain", value: notes }] };
-    // The real op requires --category even when the JSON on stdin names one.
-    await this.run(["item", "create", "--category", "Secure Note", "--vault", custodyVault, "-"], JSON.stringify(item));
+    // The category comes from the JSON only: op refuses a create that also passes --category.
+    await this.run(["item", "create", "--vault", custodyVault, "-"], JSON.stringify(item));
     // An ignored template would leave an untitled item behind instead of failing.
     if (await this.find(name) !== notes) throw new Error(`1Password item not created as expected: ${name}`);
   }
