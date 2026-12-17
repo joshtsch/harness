@@ -133,6 +133,14 @@ Tier 4 values, such as keys that can move money, the `TFE_TOKEN` user token,
 Supabase service-role keys and database passwords, stay in the owner's Private
 vault or another vault no service account can read.
 
+Owner-run commands that need a tier 4 value read it themselves as the owner,
+with inherited service account, Connect and session variables dropped, so the
+desktop app unlock authenticates the read. `pnpm secrets:sync --to hcp` reads
+the `TFE_TOKEN` user token from the Private vault item
+`HCP Terraform user token` (field `credential`) unless `TFE_TOKEN` is exported
+([#374](https://github.com/joshtsch/harness/issues/374)). The secret guard keeps
+agents from running those commands.
+
 ## Consequences
 
 ### Positive

@@ -373,11 +373,18 @@ files or output:
 | --- | --- |
 | `workers` | `wrangler secret bulk` with a JSON object on stdin, run in the checkout; its `node_modules/.bin` is searched first |
 | `vercel` | `vercel env add NAME <environment> --force --yes` per variable, value on stdin |
-| `hcp` | HCP Terraform workspace variables API: updates or creates `env` variables with `sensitive = true`, using the owner's `TFE_TOKEN` and `TFE_ADDRESS` (default `https://app.terraform.io`) |
+| `hcp` | HCP Terraform workspace variables API: updates or creates `env` variables with `sensitive = true`, using the owner's HCP Terraform user token and `TFE_ADDRESS` (default `https://app.terraform.io`) |
 | `github` | `gh secret set NAME --repo <repo> [--env <environment>]` per variable, value on stdin |
 
 `hcp` uses the project's `hcp_workspace`, in `hcp_organization` or else
-`TF_VAR_tfe_organization`. Name a variable `TF_VAR_<name>` to use it as a
+`TF_VAR_tfe_organization`. It reads the user token from `TFE_TOKEN` when that
+is exported, and otherwise from an API Credential item titled
+`HCP Terraform user token` in your Private vault, field `credential`. That read
+runs as you, unlocked by the 1Password app, with any inherited service account,
+Connect or session variables dropped; the token goes only into the request's
+`Authorization` header. Save the item once in the 1Password app; no service
+account can read the Private vault
+([ADR-0021](../adr/0021-1password-for-secrets.md#custody-tiers)). Name a variable `TF_VAR_<name>` to use it as a
 Terraform input. The platform tools run without the synced names in their
 environment, so a variable such as `GH_TOKEN` cannot change how they sign in.
 Vercel stores `production` and `preview` values as sensitive by default; `development` values stay readable in the dashboard. A workload variable named `TFE_TOKEN`, `TFE_ADDRESS` or `TF_VAR_tfe_organization` cannot go to `hcp`, because the sync reads those from your own environment. The first failing write stops the run. Each sync spends 1Password requests, so
