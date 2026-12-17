@@ -64,6 +64,8 @@ export interface ProjectDefinition {
   toolMappings?: Record<string, ToolMapping>;
   quality?: ProjectQualityChecks;
   envFiles?: ProjectEnvFile[];
+  /** References file for `pnpm secrets:run`, relative to the checkout it runs in. */
+  secretReferences?: string;
   start?: ProjectStart;
   verification: WorkflowCommand[];
   workflows: WorkflowCommand[];
@@ -108,6 +110,7 @@ interface RawProject {
   tool_mappings?: unknown;
   quality?: unknown;
   env_files?: unknown;
+  secret_references?: unknown;
   start?: unknown;
   verification?: unknown;
   workflows?: unknown;
@@ -126,7 +129,7 @@ export interface LoadProjectsConfigOptions {
   environment?: Record<string, string | undefined>;
 }
 
-const rawProjectFields = new Set(["purpose", "topics", "excludes", "remote", "hcp_workspace", "hcp_organization", "default_branch", "setup_script", "issue_tracker", "crm", "wiki", "business_lines", "tool_mappings", "quality", "env_files", "start", "verification", "workflows"]);
+const rawProjectFields = new Set(["purpose", "topics", "excludes", "remote", "hcp_workspace", "hcp_organization", "default_branch", "setup_script", "issue_tracker", "crm", "wiki", "business_lines", "tool_mappings", "quality", "env_files", "secret_references", "start", "verification", "workflows"]);
 const defaultFields = new Set(["default_branch", "setup_script", "issue_tracker", "crm", "quality", "verification", "workflows"]);
 const businessLineFields = new Set(["display_name", "tool_mappings"]);
 const providerAccountFields = new Set(["plan", "categories", "business_line", "notes"]);
@@ -402,6 +405,7 @@ export async function loadHarnessConfig(filePath: string, options: LoadProjectsC
         toolMappings: parseToolMappings(definition.tool_mappings, `projects.${name}.tool_mappings`, resolveEnvironment, environment),
         quality: parseQuality(definition.quality ?? defaults.quality, `projects.${name}.quality`),
         ...(definition.env_files === undefined ? {} : { envFiles: parseEnvFiles(definition.env_files, `projects.${name}.env_files`) }),
+        ...(definition.secret_references === undefined ? {} : { secretReferences: relativePath(definition.secret_references, `projects.${name}.secret_references`) }),
         ...(definition.start === undefined ? {} : { start: parseStart(definition.start, `projects.${name}.start`) }),
         verification: parseCommands(definition.verification ?? defaults.verification, `projects.${name}.verification`, true),
         workflows: parseCommands(definition.workflows ?? defaults.workflows, `projects.${name}.workflows`, false),

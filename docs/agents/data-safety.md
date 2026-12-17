@@ -89,7 +89,9 @@ not search for the value.
 
 Variables an app reads at run time, secret or not, live in the workload's
 1Password vault ([ADR-0021](../adr/0021-1password-for-secrets.md)). Run the app
-with `op run --env-file .env.op` and the workload's service account token file.
+with `pnpm secrets:run <project> -- <command>`
+([run-time variables](project-configuration.md#run-time-variables)), which runs
+`op run --env-file .env.op` with the workload's service account token file.
 Agents run only `op run`, `op whoami` and `op service-account ratelimit`; never
 `op read`, `op item`, `op inject`, `op signin` or any other `op` command. Never
 ask the user for a value: they add it in the 1Password app. Workloads not yet moved still use Bitwarden Secrets Manager with

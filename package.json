@@ -51,6 +51,7 @@
     "secure:custody": "node --import tsx scripts/secure-custody.ts",
     "secure:migrate": "node --import tsx scripts/secure-migrate.ts",
     "secure:rotate": "node --import tsx scripts/secure-rotate.ts",
+    "secrets:run": "node --import tsx scripts/secrets-run.ts",
     "config:backup": "node --import tsx scripts/sync-project-config.ts backup",
     "config:restore": "node --import tsx scripts/sync-project-config.ts restore",
     "worktree": "node --import tsx scripts/create-worktree.ts",
