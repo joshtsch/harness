@@ -255,12 +255,11 @@ session manifest:
 
 ## Run-time variables
 
-`pnpm secrets:run <workload> -- <command> [args...]` runs a command with the
+`pnpm secrets:run <project> -- <command> [args...]` runs a command with the
 variables its app reads at run time
 ([ADR-0021](../adr/0021-1password-for-secrets.md)). It is the only interface
 projects, docs and agents name for them; the secrets provider's CLI stays
-inside `src/workload-secrets.ts`. The workload is a configured project, which
-names its references file:
+inside `src/workload-secrets.ts`. The project names its references file:
 
 ```yaml
 secret_references: .env.op   # relative to the checkout the command runs in
@@ -270,10 +269,11 @@ The command runs in the directory `pnpm` was invoked from (`INIT_CWD`), so run
 it from the project checkout with `pnpm -C <harness root> secrets:run`. The
 references file holds only blank lines and `NAME=op://<vault>/runtime/NAME`
 lines, never values. The token comes from
-`~/.config/harness/op/<workload>.token` and is set only for the provider's
-process. The command refuses, before running anything, when:
+`~/.config/harness/op/<project>.token` and is set only for the provider's
+process; the command itself starts without it. Inherited `OP_*` variables are
+dropped, and `SIGINT`, `SIGTERM` and `SIGHUP` are forwarded. The command refuses, before running anything, when:
 
-- the workload is unknown or has no `secret_references`;
+- the project is unknown or has no `secret_references`;
 - the token file is missing, accessible by group or others (fix with
   `chmod 600`), or inside the harness tree;
 - the references file is missing or holds any other line; errors give line

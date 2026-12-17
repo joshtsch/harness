@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { constants, homedir } from "node:os";
 import { isAbsolute, join, relative, sep } from "node:path";
@@ -22,7 +22,7 @@ export function readWorkloadToken(workload: string, harnessRoot: string, home = 
   try {
     stat = statSync(path);
   } catch {
-    throw new Error(`No token file for workload ${workload} at ${path}; save the workload's service account token there with mode 600.`);
+    throw new Error(`No token file for project ${workload} at ${path}; save the project's service account token there with mode 600.`);
   }
   if (!stat.isFile()) throw new Error(`Token path ${path} is not a file.`);
   if (isInside(realpathSync(harnessRoot), realpathSync(path))) throw new Error(`Token file ${path} is inside the harness tree; move it to ~/.config/harness/op/.`);
@@ -57,16 +57,31 @@ export interface RunWithWorkloadSecretsOptions {
   env?: NodeJS.ProcessEnv;
 }
 
-/** Runs `command` with the workload's variables injected; returns its exit status. The token is set only in the provider CLI's environment, never in this process's. */
-export function runWithWorkloadSecrets({ workload, references, command, cwd, harnessRoot, home, env = process.env }: RunWithWorkloadSecretsOptions): number {
+const forwardedSignals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+
+/**
+ * Runs `command` with the workload's variables injected and resolves to its exit status.
+ * The token is set only for the provider CLI: never in this process, and `env -u` strips it before the command starts.
+ */
+export async function runWithWorkloadSecrets({ workload, references, command, cwd, harnessRoot, home, env = process.env }: RunWithWorkloadSecretsOptions): Promise<number> {
   if (command.length === 0) throw new Error("No command to run.");
   const credential = readWorkloadToken(workload, harnessRoot, home);
   checkReferencesFile(references);
-  const result = spawnSync("op", ["run", "--env-file", references, "--", ...command], {
+  // Inherited OP_* settings (Connect host, sessions, accounts) could change how op authenticates.
+  const childEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith("OP_")));
+  const child = spawn("op", ["run", "--env-file", references, "--", "env", "-u", "OP_SERVICE_ACCOUNT_TOKEN", ...command], {
     cwd,
     stdio: "inherit",
-    env: { ...env, OP_SERVICE_ACCOUNT_TOKEN: credential },
+    env: { ...childEnv, OP_SERVICE_ACCOUNT_TOKEN: credential },
   });
-  if (result.error) throw new Error((result.error as NodeJS.ErrnoException).code === "ENOENT" ? "The 1Password CLI (op) is not installed or not on PATH." : `op run failed to start: ${result.error.message}`);
-  return result.status ?? (result.signal ? 128 + (constants.signals[result.signal] ?? 0) : 1);
+  const forward = (signal: NodeJS.Signals) => child.kill(signal);
+  for (const signal of forwardedSignals) process.on(signal, forward);
+  try {
+    return await new Promise<number>((resolve, reject) => {
+      child.once("error", (error: NodeJS.ErrnoException) => reject(new Error(error.code === "ENOENT" ? "The 1Password CLI (op) is not installed or not on PATH." : `op run failed to start: ${error.message}`)));
+      child.once("exit", (status, signal) => resolve(status ?? (signal ? 128 + (constants.signals[signal] ?? 0) : 1)));
+    });
+  } finally {
+    for (const signal of forwardedSignals) process.off(signal, forward);
+  }
 }

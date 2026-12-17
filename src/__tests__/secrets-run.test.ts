@@ -1,10 +1,10 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkReferencesFile, readWorkloadToken } from "../workload-secrets.js";
 
 const script = resolve("scripts/secrets-run.ts");
@@ -43,6 +43,7 @@ function setup({ tokenMode = 0o600, references = "X=op://app/runtime/X\n" as str
 root="$(dirname "$0")/.."
 echo "$*" >> "$root/calls.txt"
 [ "$OP_SERVICE_ACCOUNT_TOKEN" = "${token}" ] && echo token-set >> "$root/calls.txt"
+[ -n "$OP_CONNECT_HOST" ] && echo connect-set >> "$root/calls.txt"
 if [ -n "$FAKE_OP_FAIL" ]; then echo "[ERROR] authentication failed" >&2; exit 3; fi
 [ "$1" = run ] && [ "$2" = --env-file ] && [ "$4" = -- ] || exit 9
 for name in $(cut -d= -f1 "$3"); do export "$name=resolved"; done
@@ -50,11 +51,12 @@ shift 4
 exec "$@"
 `);
   chmodSync(join(directory, "bin", "op"), 0o755);
-  const run = (args: string[], extraEnv: Record<string, string> = {}) => spawnSync(process.execPath, ["--import", tsx, script, ...args], {
+  const options = (extraEnv: Record<string, string>) => ({
     cwd: directory,
-    encoding: "utf8",
     env: { PATH: `${join(directory, "bin")}:${process.env.PATH}`, HOME: home, INIT_CWD: checkout, ...extraEnv },
   });
+  const run = (args: string[], extraEnv: Record<string, string> = {}) => spawnSync(process.execPath, ["--import", tsx, script, ...args], { ...options(extraEnv), encoding: "utf8" });
+  const start = (args: string[]) => spawn(process.execPath, ["--import", tsx, script, ...args], options({}));
   const calls = () => {
     try {
       return readFileSync(join(directory, "calls.txt"), "utf8");
@@ -62,16 +64,27 @@ exec "$@"
       return "";
     }
   };
-  return { run, calls, home, checkout };
+  return { run, start, calls, home, checkout };
 }
 
 describe("pnpm secrets:run", () => {
-  it("runs the command through op run with the workload's references file and token", () => {
+  it("runs the command through op run with the project's references file and token, hiding the token from the command", () => {
     const { run, calls, checkout } = setup();
-    const result = run(["app", "--", "node", "-e", "process.exit(process.env.X === 'resolved' ? 0 : 1)"]);
+    const result = run(["app", "--", "node", "-e", "process.exit(process.env.X === 'resolved' && !process.env.OP_SERVICE_ACCOUNT_TOKEN ? 0 : 1)"], { OP_CONNECT_HOST: "http://localhost:8080" });
     expect(result.status).toBe(0);
-    expect(calls()).toContain(`run --env-file ${join(checkout, ".env.op")} -- node -e`);
+    expect(calls()).toContain(`run --env-file ${join(checkout, ".env.op")} -- env -u OP_SERVICE_ACCOUNT_TOKEN node -e`);
     expect(calls()).toContain("token-set");
+    expect(calls()).not.toContain("connect-set");
+  });
+
+  it("forwards SIGTERM to the command", async () => {
+    const { start, calls } = setup();
+    const child = start(["app", "--", "sleep", "30"]);
+    await vi.waitFor(() => expect(calls()).toContain("sleep 30"), { timeout: 10_000 });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    child.kill("SIGTERM");
+    const status = await new Promise((resolve) => child.once("exit", resolve));
+    expect(status).toBe(143);
   });
 
   it("passes the command's exit status through", () => {
@@ -115,7 +128,7 @@ describe("pnpm secrets:run", () => {
 
   it("refuses unknown workloads and a missing command", () => {
     const { run } = setup();
-    expect(run(["other", "--", "true"]).stderr).toContain("Unknown workload other");
+    expect(run(["other", "--", "true"]).stderr).toContain("Unknown project other");
     expect(run(["app"]).stderr).toContain("Usage:");
   });
 });

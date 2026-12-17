@@ -91,7 +91,7 @@ Application runtime secrets that a machine may read live in Bitwarden Secrets
 Manager ([ADR-0020](../adr/0020-bitwarden-secrets-manager-for-deployments.md)).
 Run the app with `bws run` and the project's token file. Never read values with
 `bws secret`, and never ask the user for a value: they add it in the Bitwarden
-web app. Workloads on 1Password run with `pnpm secrets:run <workload> -- <command>`
+web app. Projects on 1Password run with `pnpm secrets:run <project> -- <command>`
 ([run-time variables](project-configuration.md#run-time-variables)), never a
 direct provider CLI call.
 
