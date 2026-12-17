@@ -37,7 +37,8 @@ that report (step 8) is sent.
    uses another issue's width tokens goes in a later slice.
 4. Stack every planned issue, across slices, in one chain: slice order, then
    dependency order and backlog-select rank within a slice, so no branch sits
-   on a later slice's branch. The first issue's base is `main`; each other
+   on a later slice's branch (this replaces the main skill's order in auto
+   mode). The first issue's base is `main`; each other
    issue's base is the branch of the issue before it in the chain, even when
    they share nothing. Record the merge order in the notes file and tell the
    user.
