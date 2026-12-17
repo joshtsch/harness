@@ -57,7 +57,9 @@ export interface RunWithWorkloadSecretsOptions {
   env?: NodeJS.ProcessEnv;
 }
 
-const forwardedSignals = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+const forwardedSignals = ["SIGTERM", "SIGHUP"] as const;
+// Ctrl-C already reaches op through the process group; the wrapper waits instead of exiting or signalling again.
+const ignore = () => {};
 
 /**
  * Runs `command` with the workload's variables injected and resolves to its exit status.
@@ -69,13 +71,15 @@ export async function runWithWorkloadSecrets({ workload, references, command, cw
   checkReferencesFile(references);
   // Inherited OP_* settings (Connect host, sessions, accounts) could change how op authenticates.
   const childEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith("OP_")));
-  const child = spawn("op", ["run", "--env-file", references, "--", "env", "-u", "OP_SERVICE_ACCOUNT_TOKEN", ...command], {
+  // `--` keeps a command starting with "-" from being read as an env option; BSD env still treats a leading NAME=value as an assignment.
+  const child = spawn("op", ["run", "--env-file", references, "--", "env", "-u", "OP_SERVICE_ACCOUNT_TOKEN", "--", ...command], {
     cwd,
     stdio: "inherit",
     env: { ...childEnv, OP_SERVICE_ACCOUNT_TOKEN: credential },
   });
   const forward = (signal: NodeJS.Signals) => child.kill(signal);
   for (const signal of forwardedSignals) process.on(signal, forward);
+  process.on("SIGINT", ignore);
   try {
     return await new Promise<number>((resolve, reject) => {
       child.once("error", (error: NodeJS.ErrnoException) => reject(new Error(error.code === "ENOENT" ? "The 1Password CLI (op) is not installed or not on PATH." : `op run failed to start: ${error.message}`)));
@@ -83,5 +87,6 @@ export async function runWithWorkloadSecrets({ workload, references, command, cw
     });
   } finally {
     for (const signal of forwardedSignals) process.off(signal, forward);
+    process.off("SIGINT", ignore);
   }
 }

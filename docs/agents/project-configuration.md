@@ -271,7 +271,8 @@ references file holds only blank lines and `NAME=op://<vault>/runtime/NAME`
 lines, never values. The token comes from
 `~/.config/harness/op/<project>.token` and is set only for the provider's
 process; the command itself starts without it. Inherited `OP_*` variables are
-dropped, and `SIGINT`, `SIGTERM` and `SIGHUP` are forwarded. The command refuses, before running anything, when:
+dropped. `SIGTERM` and `SIGHUP` are forwarded; Ctrl-C reaches the provider
+through the terminal's process group, and the wrapper waits for it to exit. The command refuses, before running anything, when:
 
 - the project is unknown or has no `secret_references`;
 - the token file is missing, accessible by group or others (fix with

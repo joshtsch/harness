@@ -72,16 +72,19 @@ describe("pnpm secrets:run", () => {
     const { run, calls, checkout } = setup();
     const result = run(["app", "--", "node", "-e", "process.exit(process.env.X === 'resolved' && !process.env.OP_SERVICE_ACCOUNT_TOKEN ? 0 : 1)"], { OP_CONNECT_HOST: "http://localhost:8080" });
     expect(result.status).toBe(0);
-    expect(calls()).toContain(`run --env-file ${join(checkout, ".env.op")} -- env -u OP_SERVICE_ACCOUNT_TOKEN node -e`);
+    expect(calls()).toContain(`run --env-file ${join(checkout, ".env.op")} -- env -u OP_SERVICE_ACCOUNT_TOKEN -- node -e`);
     expect(calls()).toContain("token-set");
     expect(calls()).not.toContain("connect-set");
   });
 
-  it("forwards SIGTERM to the command", async () => {
+  it("waits on its own SIGINT and forwards SIGTERM to the command", async () => {
     const { start, calls } = setup();
     const child = start(["app", "--", "sleep", "30"]);
     await vi.waitFor(() => expect(calls()).toContain("sleep 30"), { timeout: 10_000 });
     await new Promise((resolve) => setTimeout(resolve, 200));
+    child.kill("SIGINT");
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(child.exitCode).toBeNull();
     child.kill("SIGTERM");
     const status = await new Promise((resolve) => child.once("exit", resolve));
     expect(status).toBe(143);
