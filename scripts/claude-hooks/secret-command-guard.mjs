@@ -75,13 +75,14 @@ const credentialFile = (word) => {
     (/\.ssh\/id_/.test(path) && !name.endsWith(".pub"))
   );
 };
-const reader = new RegExp(String.raw`${commandWord}(?:\S*/)?(cat|tac|less|more|head|tail|sed|awk|gawk|grep|egrep|fgrep|rg|ag|strings|xxd|od|hexdump|bat|nl|cut|sort|uniq|diff|cmp|base64|jq|yq|source|\.)(?=$|\s)([^;&|\n)\x60]*)`, "g");
-// These take a pattern, script or filter before their files (`grep -n .env docs` reads docs), unless -e supplies it.
+const reader = new RegExp(String.raw`${commandWord}(?:\S*/)?(cat|tac|less|more|head|tail|sed|awk|gawk|grep|egrep|fgrep|rg|ag|strings|xxd|od|hexdump|bat|nl|cut|sort|uniq|diff|cmp|base64|jq|yq|source|\.)(?=$|\s)((?:"[^"]*"|'[^']*'|[^;&|\n)\x60"'])*)`, "g");
+// These take a pattern, script or filter before their files (`grep -n .env docs` reads docs). When a flag
+// supplies it (`-e`, `-f`, also clustered as `-eAPI` or `-of`), only the word after a bare -e is dropped.
 const takesProgram = /^(?:sed|awk|gawk|grep|egrep|fgrep|rg|ag|jq|yq)$/;
 const readArgs = [...command.matchAll(reader)].flatMap(([, name, args]) => {
-  const words = args.split(/\s+/).filter(Boolean);
+  const words = args.match(/(?:"[^"]*"|'[^']*'|[^\s"'])+/g) ?? [];
   if (!takesProgram.test(name)) return words;
-  if (words.some((word) => /^(?:-e|--regexp|--expression)(?:=|$)/.test(word))) {
+  if (words.some((word) => /^-[^-]*[ef]|^--(?:regexp|expression|file)(?:=|$)/.test(word))) {
     return words.filter((word, index) => !/^(?:-e|--regexp|--expression)$/.test(words[index - 1] ?? ""));
   }
   const program = words.findIndex((word) => !word.startsWith("-"));

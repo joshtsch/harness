@@ -113,6 +113,13 @@ describe("secret command guard", () => {
     "grep -e GOOGLE .dev.vars",
     "rg -n --regexp=KEY .env.local",
     "jq .token ~/.config/gh/hosts.yml",
+    "grep -eAPI .env",
+    "rg -eKEY .env.local",
+    "grep -o -f .env x.txt",
+    "grep -f .env /dev/null",
+    "sed -f .env x",
+    'grep -E "A|B" .env',
+    "cat 'x|y' .dev.vars",
   ])("blocks %s and sends the user to their own terminal", (command) => {
     const result = run(command);
     expect(result.status).toBe(2);
@@ -173,6 +180,8 @@ describe("secret command guard", () => {
     "cat x.md | grep .env",
     "grep -e .env -e .dev.vars docs/agents/data-safety.md",
     "jq .env package.json",
+    'grep -rn "a .env b" docs',
+    "grep -rnE '.env|.dev.vars' docs",
   ])(
     "allows %s",
     (command) => expect(run(command).status).toBe(0),
