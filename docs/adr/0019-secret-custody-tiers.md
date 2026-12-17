@@ -2,6 +2,7 @@
 
 **Status:** accepted
 **Date:** November 2, 2026
+**Amended:** December 16, 2026 (1Password replaces Bitwarden, ADR-0021)
 **Authors:** User and Claude
 **Tags:** security, secrets, mcp, infrastructure
 **Builds on:** ADR-0018, hardware-held continuation identity ([#152](https://github.com/joshtsch/harness/issues/152))
@@ -47,12 +48,12 @@ are never stored in the harness `.env`.
 | `B2_APPLICATION_KEY_ID`, `B2_APPLICATION_KEY` | 3 | An application key restricted to one bucket and name prefix, with only the capabilities the workflow needs. |
 | HCP Terraform agent token | 3 | A team token whose workspace access allows plans, not applies. |
 | `TFE_TOKEN` user token | 4 | None. Onboarding, rotation, and applies are run by the user. |
-| `BW_SESSION`, `HARNESS_BITWARDEN_SESSION*` | 4 | None. Bitwarden unlock is interactive. |
+| 1Password desktop app unlock; `BW_SESSION` and `HARNESS_BITWARDEN_SESSION*` until Bitwarden is retired | 4 | None. Unlock is interactive. |
 | `NOTION_EXPERIENCE_TOKEN` | 3 | An isolated Notion integration shared only with the approved pages, loaded by the operator-run gateway. |
-| Supabase service-role key, project JWT secret, database password | 4 | None. Kept in Bitwarden and HCP. |
-| `project_workspace_variables` map | 4 | None. A Bitwarden secure note the user pipes into `hcp:projects --variables-file -`. |
-| Bitwarden Secrets Manager machine-account access tokens | 3 | One read-only machine account per project, used through `bws run` (ADR-0020). |
-| Read-only financial API keys (provider scope allows no trade, transfer, or payment) | 3 | The project's Secrets Manager project, injected with `bws run` (ADR-0020). A key that can move money is tier 4. |
+| Supabase service-role key, project JWT secret, database password | 4 | None. Kept in the owner's 1Password Private vault and HCP. |
+| `project_workspace_variables` map | 4 | None. A 1Password item in the owner's Private vault that the user pipes into `hcp:projects --variables-file -`. |
+| 1Password service account tokens | 3 | One read-only service account per workload vault, used through `op run` (ADR-0021). |
+| Read-only financial API keys (provider scope allows no trade, transfer, or payment) | 3 | The workload's 1Password vault, injected with `op run` (ADR-0021). A key that can move money is tier 4. |
 
 Tier 3 files live under `~/.config/harness/`, not in the repository tree, so
 CLIs that read `.env` from the working directory never load them. Claude Code
@@ -88,7 +89,7 @@ process environment for that one session. The key is never added to `.env`.
   operation the MCP server lacks now need the user.
 - OAuth MCP sessions expire and need the user to reauthorize through the MCP
   client.
-- Terraform applies, Supabase account changes, and Bitwarden unlocks always
+- Terraform applies, Supabase account changes, and password-manager unlocks always
   need the user.
 - Tier 3 tokens remain readable by an agent that can run Bash outside the
   sandbox. Their blast radius is accepted, not removed.

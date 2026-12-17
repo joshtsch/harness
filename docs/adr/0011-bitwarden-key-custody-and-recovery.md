@@ -1,6 +1,6 @@
 # ADR-0011: Bitwarden key custody and recovery
 
-**Status**: Accepted
+**Status**: Superseded in part by ADR-0021 (provider: 1Password replaces Bitwarden; the custody design stands)
 **Date**: 2026-09-26
 **Authors**: User and Codex
 **Tags**: security, privacy, recovery, portability

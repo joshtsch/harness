@@ -1,6 +1,6 @@
 # ADR-0020: Bitwarden Secrets Manager for application and deployment secrets
 
-**Status:** accepted
+**Status:** superseded by ADR-0021 (1Password)
 **Date:** December 2, 2026
 **Amended:** December 7, 2026 (project runtime secrets and agent access)
 **Authors:** User and Claude
