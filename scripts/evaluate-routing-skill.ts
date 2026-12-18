@@ -20,7 +20,7 @@ const skills = {
   },
   "knowledge-routing": {
     companion: "enforcement-routing",
-    harnessFiles: ["AGENTS.md", "CONTEXT.md", "docs/agents", "docs/adr", "harness-skills", "package.json", ".claude/settings.json", "scripts/claude-hooks", ".github/workflows"],
+    harnessFiles: ["AGENTS.md", "GLOSSARY.md", "docs/agents", "docs/adr", "harness-skills", "package.json", ".claude/settings.json", "scripts/claude-hooks", ".github/workflows"],
     columns: [/context layer/i, /activation path/i],
     subject: "Harness snapshot under review",
     note: "Treat it as the harness root: its guidance, skills, package scripts, hooks, workflows, and any other files are the existing sources to inspect, and its files override the skill's linked copies where they differ.",

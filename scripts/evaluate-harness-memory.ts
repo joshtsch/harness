@@ -47,7 +47,7 @@ export async function prepareMemoryEvaluation(skillDirectory: string): Promise<s
   await cp(skill, join(root, "harness-skills/harness-memory"), { recursive: true });
   await cp(join(sourceRoot, "harness-skills/knowledge-routing"), join(root, "harness-skills/knowledge-routing"), { recursive: true });
   await cp(join(sourceRoot, "docs/agents"), join(root, "docs/agents"), { recursive: true });
-  await cp(join(sourceRoot, "CONTEXT.md"), join(root, "CONTEXT.md"));
+  await cp(join(sourceRoot, "GLOSSARY.md"), join(root, "GLOSSARY.md"));
   const scenarios: Scenario[] = JSON.parse(await readFile(join(repository, "tests/fixtures/harness-memory-evals.json"), "utf8"));
   const cases: CaseRun[] = [];
   for (const scenario of scenarios) {

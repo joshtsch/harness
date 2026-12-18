@@ -3,7 +3,7 @@ import { posix } from "node:path";
 export const requiredDocumentationPaths = [
   "AGENTS.md",
   "README.md",
-  "CONTEXT.md",
+  "GLOSSARY.md",
   "docs/agents",
   "docs/agents/README.md",
   "docs/adr",
@@ -21,8 +21,8 @@ export const forbiddenDocumentationPaths = [
 ] as const;
 
 export const requiredDocumentationLinks: Record<string, readonly string[]> = {
-  "AGENTS.md": ["CONTEXT.md", "docs/agents/README.md"],
-  "README.md": ["AGENTS.md", "CONTEXT.md", "docs/agents/"],
+  "AGENTS.md": ["GLOSSARY.md", "docs/agents/README.md"],
+  "README.md": ["AGENTS.md", "GLOSSARY.md", "docs/agents/"],
   "docs/agents/README.md": [
     "architecture.md",
     "project-configuration.md",
@@ -42,7 +42,7 @@ export const requiredDocumentationLinks: Record<string, readonly string[]> = {
 
 const decisionFile = /(?:^|\/)(?:adr|decision|policy|architecture|strategy|rfc)[^/]*\.md$/i;
 const decisionHeading = /^#{1,6}\s*.*\b(?:adr|decision|policy|architecture|strategy|rfc)\b/im;
-const allowedRootMarkdown = new Set(["AGENTS.md", "CLAUDE.md", "CONTEXT.md", "README.md", "CONTRIBUTING.md", "SECURITY.md"]);
+const allowedRootMarkdown = new Set(["AGENTS.md", "CLAUDE.md", "GLOSSARY.md", "README.md", "CONTRIBUTING.md", "SECURITY.md"]);
 const historicalWikiMarker = "<!-- harness-wiki: historical -->";
 
 export interface DocumentationPolicyInput {
@@ -167,7 +167,7 @@ export function documentationViolations(input: DocumentationPolicyInput): string
     const content = input.contents?.[source];
     if (content === undefined) continue;
     for (const target of targets) {
-      const resolved = normalizedPath(target.startsWith("docs/") || target === "CONTEXT.md" || target === "AGENTS.md" ? target : `docs/agents/${target}`);
+      const resolved = normalizedPath(target.startsWith("docs/") || target === "GLOSSARY.md" || target === "AGENTS.md" ? target : `docs/agents/${target}`);
       const linked = markdownLinks(content).some((link) => normalizedPath(link) === resolved || normalizedPath(link) === normalizedPath(target));
       if (!linked) violations.push(`missing documentation link: ${source} -> ${target}`);
       if (![...pathSet].some((path) => path === resolved || path === normalizedPath(target) || path.startsWith(`${resolved}/`) || path.startsWith(`${normalizedPath(target)}/`))) violations.push(`linked documentation surface missing: ${source} -> ${target}`);

@@ -4,7 +4,7 @@ import { documentationGaps, documentationViolations, legacyDocumentationPaths } 
 describe("documentation policy", () => {
   const historicalIndex = "docs/llm-wiki-harness/wiki/index.md";
   const historicalLog = "docs/llm-wiki-harness/wiki/log.md";
-  const historicalPaths = ["AGENTS.md", "README.md", "CONTEXT.md", "docs/agents", "docs/agents/README.md", "docs/agents/harness-memory.md", "docs/adr", historicalIndex, historicalLog];
+  const historicalPaths = ["AGENTS.md", "README.md", "GLOSSARY.md", "docs/agents", "docs/agents/README.md", "docs/agents/harness-memory.md", "docs/adr", historicalIndex, historicalLog];
   const historicalContents = {
     [historicalIndex]: "<!-- harness-wiki: historical -->\n\n# Historical index\n\nIndex recovery: `pnpm wikis --json`; [vault access](../../agents/harness-memory.md#knowledge-repository-access).\n\n[Log](log.md)\n",
     [historicalLog]: "<!-- harness-wiki: historical -->\n\n# Historical log\n\nLog recovery: `pnpm wikis --json`; [vault access](../../agents/harness-memory.md#knowledge-repository-access).\n",
@@ -33,7 +33,7 @@ describe("documentation policy", () => {
   });
 
   it("reports missing required surfaces", () => {
-    expect(documentationGaps(["AGENTS.md"])).toContain("CONTEXT.md");
+    expect(documentationGaps(["AGENTS.md"])).toContain("GLOSSARY.md");
   });
 
   it("reports legacy root wiki surfaces", () => {
@@ -46,16 +46,16 @@ describe("documentation policy", () => {
   });
 
   it("reports missing required links", () => {
-    expect(documentationViolations({ paths: ["AGENTS.md", "CONTEXT.md", "docs/agents/README.md"], contents: { "AGENTS.md": "# rules" } })).toContain("missing documentation link: AGENTS.md -> docs/agents/README.md");
-    expect(documentationViolations({ paths: ["AGENTS.md", "CONTEXT.md", "docs/agents/README.md"], contents: { "AGENTS.md": "" } })).toContain("missing documentation link: AGENTS.md -> CONTEXT.md");
+    expect(documentationViolations({ paths: ["AGENTS.md", "GLOSSARY.md", "docs/agents/README.md"], contents: { "AGENTS.md": "# rules" } })).toContain("missing documentation link: AGENTS.md -> docs/agents/README.md");
+    expect(documentationViolations({ paths: ["AGENTS.md", "GLOSSARY.md", "docs/agents/README.md"], contents: { "AGENTS.md": "" } })).toContain("missing documentation link: AGENTS.md -> GLOSSARY.md");
   });
 
   it("reports misplaced decision files", () => {
-    expect(documentationViolations({ paths: ["AGENTS.md", "CONTEXT.md", "docs/agents", "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md", "architecture.md"] })).toContain("decision-bearing file in unsupported location: architecture.md");
-    expect(documentationViolations({ paths: ["AGENTS.md", "CONTEXT.md", "docs/agents", "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md", "docs/notes.md"], contents: { "docs/notes.md": "# Decision record" } })).toContain("decision-bearing file in unsupported location: docs/notes.md");
-    expect(documentationViolations({ paths: ["AGENTS.md", "CONTEXT.md", "docs/agents", "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md", "notes.md"], contents: { "notes.md": "# Project Decision Log" } })).toContain("decision-bearing file in unsupported location: notes.md");
-    expect(documentationViolations({ paths: ["AGENTS.md", "CONTEXT.md", "docs/agents", "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md", "docs/notes.md"], contents: { "docs/notes.md": "# Project notes" } })).not.toContain(expect.stringContaining("decision-bearing file"));
-    expect(documentationViolations({ paths: ["AGENTS.md", "CONTEXT.md", "docs/notes.md"] })).not.toContain(expect.stringContaining("legacy surface"));
+    expect(documentationViolations({ paths: ["AGENTS.md", "GLOSSARY.md", "docs/agents", "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md", "architecture.md"] })).toContain("decision-bearing file in unsupported location: architecture.md");
+    expect(documentationViolations({ paths: ["AGENTS.md", "GLOSSARY.md", "docs/agents", "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md", "docs/notes.md"], contents: { "docs/notes.md": "# Decision record" } })).toContain("decision-bearing file in unsupported location: docs/notes.md");
+    expect(documentationViolations({ paths: ["AGENTS.md", "GLOSSARY.md", "docs/agents", "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md", "notes.md"], contents: { "notes.md": "# Project Decision Log" } })).toContain("decision-bearing file in unsupported location: notes.md");
+    expect(documentationViolations({ paths: ["AGENTS.md", "GLOSSARY.md", "docs/agents", "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md", "docs/notes.md"], contents: { "docs/notes.md": "# Project notes" } })).not.toContain(expect.stringContaining("decision-bearing file"));
+    expect(documentationViolations({ paths: ["AGENTS.md", "GLOSSARY.md", "docs/notes.md"] })).not.toContain(expect.stringContaining("legacy surface"));
   });
 
   it("reports duplicate policy content and allows explicit exceptions", () => {
@@ -69,24 +69,24 @@ describe("documentation policy", () => {
   });
 
   it("accepts valid documentation layout and links", () => {
-    const paths = ["AGENTS.md", "README.md", "CONTEXT.md", "docs/agents", "docs/agents/README.md", ...["architecture", "project-configuration", "infrastructure", "session-lifecycle", "issue-tracker", "triage-labels", "domain", "tooling", "skills-and-plugins", "agent-roles", "documentation-strategy", "contributing", "data-safety"].map((name) => `docs/agents/${name}.md`), "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md"];
-    const contents = { "AGENTS.md": "[CONTEXT](CONTEXT.md) [docs](docs/agents/README.md)", "README.md": "[rules](AGENTS.md) [context](CONTEXT.md) [docs](docs/agents/)", "docs/agents/README.md": paths.slice(4).map((path) => `[x](${path.split("/").pop()})`).join(" ") };
+    const paths = ["AGENTS.md", "README.md", "GLOSSARY.md", "docs/agents", "docs/agents/README.md", ...["architecture", "project-configuration", "infrastructure", "session-lifecycle", "issue-tracker", "triage-labels", "domain", "tooling", "skills-and-plugins", "agent-roles", "documentation-strategy", "contributing", "data-safety"].map((name) => `docs/agents/${name}.md`), "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md"];
+    const contents = { "AGENTS.md": "[GLOSSARY](GLOSSARY.md) [docs](docs/agents/README.md)", "README.md": "[rules](AGENTS.md) [glossary](GLOSSARY.md) [docs](docs/agents/)", "docs/agents/README.md": paths.slice(4).map((path) => `[x](${path.split("/").pop()})`).join(" ") };
     expect(documentationViolations({ paths, contents })).toEqual([]);
   });
 
   it("accepts standard public repository policy files at the root", () => {
-    const paths = ["AGENTS.md", "README.md", "CONTEXT.md", "CONTRIBUTING.md", "SECURITY.md", "docs/agents", "docs/agents/README.md", "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md"];
+    const paths = ["AGENTS.md", "README.md", "GLOSSARY.md", "CONTRIBUTING.md", "SECURITY.md", "docs/agents", "docs/agents/README.md", "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md"];
     expect(documentationViolations({ paths })).not.toContain(expect.stringContaining("CONTRIBUTING.md"));
     expect(documentationViolations({ paths })).not.toContain(expect.stringContaining("SECURITY.md"));
   });
 
   it("accepts the Claude Code import shim at the root", () => {
-    const paths = ["AGENTS.md", "CLAUDE.md", "README.md", "CONTEXT.md", "docs/agents", "docs/agents/README.md", "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md"];
+    const paths = ["AGENTS.md", "CLAUDE.md", "README.md", "GLOSSARY.md", "docs/agents", "docs/agents/README.md", "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md"];
     expect(documentationViolations({ paths, contents: { "CLAUDE.md": "@AGENTS.md\n" } })).not.toContain(expect.stringContaining("CLAUDE.md"));
   });
 
   it("reports broken local wiki links and ignores external links and anchors", () => {
-    const paths = ["AGENTS.md", "CONTEXT.md", "docs/agents", "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md"];
+    const paths = ["AGENTS.md", "GLOSSARY.md", "docs/agents", "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md"];
     const contents = {
       "docs/llm-wiki-harness/wiki/index.md": "[log](log.md#history) [external](https://example.com) [anchor](#top)",
     };
@@ -97,7 +97,7 @@ describe("documentation policy", () => {
   });
 
   it("reports orphan wiki pages and supports explicit allowlisting", () => {
-    const paths = ["AGENTS.md", "CONTEXT.md", "docs/agents", "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md", "docs/llm-wiki-harness/wiki/standalone.md"];
+    const paths = ["AGENTS.md", "GLOSSARY.md", "docs/agents", "docs/adr", "docs/llm-wiki-harness/wiki/index.md", "docs/llm-wiki-harness/wiki/log.md", "docs/llm-wiki-harness/wiki/standalone.md"];
     const contents = { "docs/llm-wiki-harness/wiki/index.md": "[[log]]" };
     expect(documentationViolations({ paths, contents })).toContain("orphan wiki page: docs/llm-wiki-harness/wiki/standalone.md");
     expect(documentationViolations({ paths, contents, wikiOrphanAllowlist: new Set(["docs/llm-wiki-harness/wiki/standalone.md"]) })).not.toContain(
