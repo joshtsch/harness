@@ -65,8 +65,9 @@ Report drafts to me with the full title, body, labels and parent epic. Do not fi
    line. If a draft names an existing issue, say so instead.
 3. For each filed `ready-for-agent` task, start its implementation and review
    pair through section 1, which starts the reviewer in the same turn.
-   Feedback mode never stacks: hold a task that shares files or contracts with
-   an issue in flight until that issue merges, and say so.
+   Stack it on the newest in-flight branch for the project, per the main
+   skill's [stack rules](../SKILL.md#stack-by-default), and tell the user the
+   new merge order.
 4. Bring each `ready-for-human` question to the user with the triage
    session's options. Their answer authorizes relabeling that issue to
    `ready-for-agent` and updating its body to match: have the triage session

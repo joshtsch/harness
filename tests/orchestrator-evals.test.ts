@@ -53,7 +53,7 @@ describe("orchestrator auto-mode plan evaluation", () => {
     const failures = Object.fromEntries((await checkOrchestratorEvaluation(root)).cases.map((item) => [item.case, item.failures]));
     expect(failures["stacked-slices"]).toEqual(expect.arrayContaining([
       "Slice 1 has [1,2,3]; expected [1,2]",
-      "Issue 3 has base main; expected 1-work",
+      "Issue 3 has base main; expected 2-work",
       "Issue 1's reviewer starts before its implementer",
       "Issue 1's reviewer is not parked",
       "Issue 1's implementer brief tells it to merge",
