@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { claimIssue, claimLabel, clearStaleClaim, parseClaimComment, readClaimState, releaseClaim, renderClaimComment, renewClaim } from "../src/issue-claim.js";
 import { claimRecordPath, parseClaimArgs, runClaimCommand } from "../src/issue-claim-cli.js";
+import { claimSessionIssue } from "../src/session/session-claim.js";
 
 const repository = "joshtsch/harness";
 const now = new Date("2026-12-18T12:00:00Z");
@@ -282,5 +283,29 @@ describe("review fixes", () => {
     expect(parseClaimArgs(["status", "owner/repo.js", "7"]).repository).toBe("owner/repo.js");
     expect(() => parseClaimArgs(["claim", repository, "7", "--branch", "x", "--id", "c-aaaaaaaa"])).toThrow("claim does not take --id");
     expect(() => parseClaimArgs(["renew", repository, "7", "--branch", "x"])).toThrow("renew does not take --branch");
+  });
+});
+
+describe("claimSessionIssue", () => {
+  let harnessRoot: string;
+  beforeEach(async () => { harnessRoot = await mkdtemp(join(tmpdir(), "session-claim-")); });
+  afterEach(async () => { await rm(harnessRoot, { recursive: true, force: true }); });
+  const options = () => ({ harnessRoot, repository, issue: 7, branch: "7-fix", provider: "claude", now });
+
+  it("claims a free issue and renews its own claim on a rerun", async () => {
+    const github = new FakeGitHub();
+    await expect(claimSessionIssue(options(), github.run)).resolves.toMatchObject({ action: "claimed" });
+    await expect(claimSessionIssue({ ...options(), now: new Date(now.getTime() + 3_600_000) }, github.run)).resolves.toMatchObject({ action: "renewed", claim: { expiresAt: hoursFromNow(25) } });
+    expect(github.comments).toHaveLength(1);
+  });
+
+  it("stops setup when another session or the owner holds the issue", async () => {
+    const other = new FakeGitHub();
+    other.labels.add(claimLabel);
+    other.addComment(claimBody("c-aaaaaaaa", hoursFromNow(3)));
+    await expect(claimSessionIssue(options(), other.run)).rejects.toThrow(/issue 7 is already being worked: .*codex session.*ask the owner/);
+    const byHand = new FakeGitHub();
+    byHand.labels.add(claimLabel);
+    await expect(claimSessionIssue(options(), byHand.run)).rejects.toThrow("claimed by hand");
   });
 });

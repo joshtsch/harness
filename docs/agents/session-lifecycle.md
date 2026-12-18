@@ -8,6 +8,7 @@ For repository creation or adoption, complete [Repository intake](repository-int
 3. Clone missing projects. At session start, inspect each participating default clone, fetch clean default checkouts with pruning, and fast-forward only when the local branch is an ancestor of its fetched origin branch. Preserve dirty, ahead, divergent, detached, and nondefault checkouts.
 4. Report every prepared clone as `updated`, `current`, or `skipped` with a reason; record those outcomes in the manifest and events. If any clone is skipped, stop before bootstrap or worktree creation. Otherwise run project bootstrap setup when needed and verify the default branch is clean and exactly matches its remote-tracking branch.
 5. Create one deterministic worktree per `{project, issue, branch}` tuple under the [external worktree root](project-configuration.md#worktree-root). Create an issue-derived branch or attach the selected existing branch. Include the issue key and normalized ticket title in bounded, filesystem-safe names. Use an explicit attempt suffix for parallel retries.
+   Before creating the worktree, setup and `pnpm worktree` [claim the issue](triage-labels.md#issue-claims) for the branch: they add `in-progress` and an expiring claim comment, or renew this checkout's own claim, and stop when another session or the owner holds it.
 6. Copy the project's declared [worktree env files](project-configuration.md#worktree-env-files), then run worktree setup and harness-owned verification. Required multi-project sessions fail closed if a selected project cannot be prepared; partial operation requires an explicit opt-in.
 7. Work across the participating worktrees. Record transient session, project, issue, worktree, handoff, and recovery state in ignored `docs/.scratch/`.
 
@@ -166,6 +167,8 @@ const finalization = finalize({
 Setup validates optional session tool metadata and records only its tool names in the session manifest. See [project configuration](project-configuration.md) for its location, resolution, mapping contents, and data-safety rules.
 8. Explicitly validate, push, and create or update a change request with the [`create-change-request` skill](../../harness-skills/create-change-request/SKILL.md). For harness changes, run the required review loop before creating the change request. Use available MCP tools first, the configured provider CLI second, and report an actionable manual fallback when neither is available.
 9. After the change request is merged, explicitly verify the merged state before removing the worktree or local branch. Never implicitly push, merge, close issues, or delete worktrees.
+
+While work continues past a claim's expiry, for example on resume, renew it with `pnpm claim renew <owner>/<repo> <number>`. Release it with `pnpm claim release <owner>/<repo> <number>` after the change request merges or when the work is abandoned.
 
 Interrupted operations must preserve partial state and resume where safe. If scratch metadata is lost, reconstruct what can be inferred from Git and worktree state and report unknown tracker relationships rather than deleting anything.
 

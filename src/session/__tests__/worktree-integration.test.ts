@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createProjectWorktree, readWorktreeBase, type CommandRunner, type WorktreeProject } from "../worktree.js";
+import { fakeGhScript } from "./fake-gh.js";
 
 const exec = promisify(execFile);
 const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTHOR_NAME: "Fixture", GIT_AUTHOR_EMAIL: "fixture@localhost", GIT_COMMITTER_NAME: "Fixture", GIT_COMMITTER_EMAIL: "fixture@localhost" };
@@ -136,9 +137,11 @@ describe("worktree branches and bases with real Git", () => {
     await writeFile(join(project.path, ".env"), "FIXTURE_ID=fixture-value\nOTHER=unused\n");
     const bin = join(root, "bin");
     await mkdir(bin);
-    await writeFile(join(bin, "gh"), '#!/bin/sh\ncat <<\'EOF\'\n{"number":13,"title":"CLI tracking","labels":[{"name":"enhancement"},{"name":"ready-for-agent"}],"body":"Scenario: s\\nGiven a\\nWhen b\\nThen c"}\nEOF\n', { mode: 0o755 });
+    await writeFile(join(bin, "gh"), fakeGhScript({ number: 13, title: "CLI tracking", labels: [{ name: "enhancement" }, { name: "ready-for-agent" }], body: "Scenario: s\nGiven a\nWhen b\nThen c" }, join(root, "gh-state.json")), { mode: 0o755 });
     const { stdout } = await exec(process.execPath, ["--import", createRequire(import.meta.url).resolve("tsx"), resolve("scripts/create-worktree.ts"), "--branch", "feature/existing", "--base", "feature/base", "example-project", "13", "CLI tracking"], { cwd: root, env: { ...env, HARNESS_WORKTREE_ROOT: root + "-worktrees", PATH: `${bin}:${process.env.PATH}` } });
     expect(stdout).toContain("example-project env file .env.local: copied");
+    expect(stdout).toContain("Issue example/fixture#13 claimed until");
+    expect(JSON.parse(await readFile(join(root, "gh-state.json"), "utf8"))).toMatchObject({ comments: [{ body: expect.stringContaining("branch `feature/existing`") }] });
     expect(stdout).not.toContain("fixture-value");
     expect(await readFile(join(root + "-worktrees", "example-project", "13-cli-tracking", ".env.local"), "utf8")).toBe("FIXTURE_ID='fixture-value'\n");
     expect(await readFile(join(root, "docs/.scratch/setup/13-cli-tracking/example-project-bootstrap.state.json"), "utf8")).toContain('"status":"complete"');

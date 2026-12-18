@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import { resolve } from "node:path";
 import { loadProjectsConfig, loadSessionContext, type SessionContext } from "../src/project-config.js";
 import { resolveIssue, type ResolvedIssue } from "../src/issue-tracker.js";
-import { parseSessionArgs, resolveWorktreeRoot } from "../src/session/index.js";
+import { claimSessionIssue, parseSessionArgs, resolveWorktreeRoot, worktreeName } from "../src/session/index.js";
 import { prepareSession, type PreparationFailure, type PreparationProjectState, createSessionManifest, renderSessionInstructions, type SetupCommandRunner } from "../src/session/index.js";
 import { createSessionFinalizer, runSessionFinalizationHook, type SessionFinalizationStatus } from "../src/session/index.js";
 import { createSessionOptimizationHook } from "../src/optimization/index.js";
@@ -38,6 +38,14 @@ const issueKey = issue.key;
 const title = issue.title.replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, "[redacted-email]").replace(/\+?\d[\d\s().-]{7,}\d/g, "[redacted-phone]").slice(0, 120);
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "session";
 const sessionId = `${slug(issueKey)}-${slug(title)}`.slice(0, 96).replace(/-+$/g, "");
+const claimed = await claimSessionIssue({
+  harnessRoot,
+  repository: issue.repository,
+  issue: issue.number,
+  branch: worktreeName(issueKey, title),
+  provider: process.env.HARNESS_AGENT_PROVIDER ?? "codex",
+}, (command, commandArgs) => run(command, commandArgs, { cwd: harnessRoot, env: process.env }));
+console.log(`Issue ${issue.repository}#${issue.number} ${claimed.action} until ${claimed.claim.expiresAt}.`);
 const sessionDirectory = resolve("docs/.scratch/setup", sessionId);
 await mkdir(sessionDirectory, { recursive: true });
 await writeFile(resolve(sessionDirectory, "AGENTS.md"), renderSessionInstructions({ issueKey, purpose: title, goal: input.goal }), "utf8");

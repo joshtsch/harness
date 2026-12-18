@@ -45,7 +45,7 @@ function slug(value: string): string {
   return normalized || "work";
 }
 
-function worktreeName(issueKey: string, ticketTitle: string, attempt?: number): string {
+export function worktreeName(issueKey: string, ticketTitle: string, attempt?: number): string {
   const base = `${slug(issueKey)}-${slug(ticketTitle)}`.slice(0, 72).replace(/-+$/g, "");
   return attempt && attempt > 1 ? `${base}-attempt-${attempt}` : base;
 }
