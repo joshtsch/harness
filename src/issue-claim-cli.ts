@@ -1,6 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { IssueCommandRunner } from "./issue-tracker.js";
+import { describeBoardResult, markInProgress, restoreBoardStatus } from "./issue-board.js";
 import { claimIssue, claimRepositoryPattern, clearStaleClaim, describeClaimState, readClaimState, releaseClaim, renewClaim, type ClaimState, type ClaimTarget } from "./issue-claim.js";
 
 export const claimCommands = ["status", "claim", "renew", "release", "clear"] as const;
@@ -70,7 +71,9 @@ export function claimRecordPath(harnessRoot: string, target: ClaimTarget): strin
   return join(harnessRoot, "docs", ".scratch", "claims", `${target.repository.replaceAll("/", "--")}--${target.issue}.json`);
 }
 
-export async function saveClaimRecord(harnessRoot: string, target: ClaimTarget, record: { id: string; branch: string; provider: string }): Promise<void> {
+export interface ClaimRecordFields { id: string; branch: string; provider: string; previousStatus?: string }
+
+export async function saveClaimRecord(harnessRoot: string, target: ClaimTarget, record: ClaimRecordFields): Promise<void> {
   const path = claimRecordPath(harnessRoot, target);
   await mkdir(join(path, ".."), { recursive: true });
   await writeFile(path, JSON.stringify({ repository: target.repository, issue: target.issue, ...record }) + "\n", "utf8");
@@ -85,13 +88,42 @@ export async function saveClaimRecordOrExplain(harnessRoot: string, target: Clai
   }
 }
 
-export async function loadClaimId(harnessRoot: string, target: ClaimTarget): Promise<string | undefined> {
+/** Reads the local claim record, or undefined when this machine holds none. */
+export async function loadClaimRecord(harnessRoot: string, target: ClaimTarget): Promise<Partial<ClaimRecordFields> | undefined> {
   try {
-    const record = JSON.parse(await readFile(claimRecordPath(harnessRoot, target), "utf8")) as { id?: unknown };
-    return typeof record.id === "string" ? record.id : undefined;
+    const record = JSON.parse(await readFile(claimRecordPath(harnessRoot, target), "utf8")) as Record<string, unknown>;
+    if (typeof record.id !== "string") return undefined;
+    return {
+      id: record.id,
+      ...(typeof record.branch === "string" ? { branch: record.branch } : {}),
+      ...(typeof record.provider === "string" ? { provider: record.provider } : {}),
+      ...(typeof record.previousStatus === "string" ? { previousStatus: record.previousStatus } : {}),
+    };
   } catch {
     return undefined;
   }
+}
+
+export async function loadClaimId(harnessRoot: string, target: ClaimTarget): Promise<string | undefined> {
+  return (await loadClaimRecord(harnessRoot, target))?.id;
+}
+
+/**
+ * Mirrors a new claim onto the board and keeps the Status it replaced in the local record.
+ * The claim stands whatever the board says.
+ */
+export async function mirrorClaimToBoard(harnessRoot: string, target: ClaimTarget, claim: { id: string; branch: string; provider: string }, run: IssueCommandRunner): Promise<string> {
+  const board = await markInProgress(target, run);
+  if (board.status !== "skipped") {
+    try {
+      // "" records that the issue had no Status, so release clears it again.
+      const previousStatus = board.status === "moved" ? board.from ?? "" : board.current ?? "";
+      await saveClaimRecord(harnessRoot, target, { id: claim.id, branch: claim.branch, provider: claim.provider, previousStatus });
+    } catch {
+      return `${describeBoardResult(board)} The earlier Status was not recorded, so release won't put it back.`;
+    }
+  }
+  return describeBoardResult(board);
 }
 
 export interface ClaimCliContext {
@@ -132,7 +164,8 @@ export async function runClaimCommand(args: ClaimArgs, context: ClaimCliContext)
       const provider = args.provider ?? context.defaultProvider;
       const claim = await claimIssue({ ...target, branch: args.branch!, provider, ...(args.hours !== undefined ? { hours: args.hours } : {}), ...(now ? { now } : {}) }, run);
       await saveClaimRecordOrExplain(harnessRoot, target, claim);
-      log(args.json ? JSON.stringify({ ...target, state: "claimed", id: claim.id, expiresAt: claim.expiresAt }) : `Claimed ${target.repository}#${target.issue} until ${claim.expiresAt} (claim ${claim.id}).`);
+      const board = await mirrorClaimToBoard(harnessRoot, target, claim, run);
+      log(args.json ? JSON.stringify({ ...target, state: "claimed", id: claim.id, expiresAt: claim.expiresAt, board }) : `Claimed ${target.repository}#${target.issue} until ${claim.expiresAt} (claim ${claim.id}). ${board}`);
       return;
     }
     case "renew": {
@@ -141,9 +174,14 @@ export async function runClaimCommand(args: ClaimArgs, context: ClaimCliContext)
       return;
     }
     case "release": {
-      const state = await releaseClaim({ ...target, id: await claimId(), ...(now ? { now } : {}) }, run);
+      const record = await loadClaimRecord(harnessRoot, target);
+      const id = await claimId();
+      const previousStatus = record?.id === id ? record.previousStatus : undefined;
+      const state = await releaseClaim({ ...target, id, ...(now ? { now } : {}) }, run);
       await rm(claimRecordPath(harnessRoot, target), { force: true });
-      log(args.json ? JSON.stringify(summarize(target, state)) : `Released ${target.repository}#${target.issue}; ${describeClaimState(target, state)}.`);
+      // Another session's live claim keeps the issue In Progress.
+      const board = state.state === "claimed" ? "Board: left at In Progress for the session that still holds the issue." : describeBoardResult(await restoreBoardStatus(target, previousStatus, run));
+      log(args.json ? JSON.stringify({ ...summarize(target, state), board }) : `Released ${target.repository}#${target.issue}; ${describeClaimState(target, state)}. ${board}`);
       return;
     }
     case "clear": {

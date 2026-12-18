@@ -132,6 +132,22 @@ How a claim reads:
 A claim is about who is working, not whether an issue may be picked: readiness
 labels still decide eligibility and the board still decides order.
 
+Claims also show on the Portfolio Backlog board. Claiming an issue that is on
+the board sets its Status to `In Progress` and keeps the Status it replaced in
+the local claim record. Releasing a claim on an open issue that is still
+`In Progress` puts that Status back; a closed issue is left to the board's own
+automation, and another session's live claim keeps the issue `In Progress`. The
+board needs GraphQL and a `gh` token with the `project` scope
+(`gh auth refresh -s project`). Without them, as in cloud agent sessions, or
+when the issue is not on the board or the board has no `In Progress` option,
+the claim still succeeds and the command says why the board was not updated.
+Only a board that the signed-in account owns counts, so a public issue added
+to someone else's project of the same name changes nothing. A claim that
+expires, `pnpm claim clear`, and a release on a machine without the claim record
+leave the board `In Progress`; set the Status on the board by hand. Nothing adds
+issues to the board or creates board options. The label and claim comment stay
+the source of truth; the board only shows them.
+
 ## Priority and rank
 
 The owner's Portfolio Backlog GitHub Project board is the priority source for

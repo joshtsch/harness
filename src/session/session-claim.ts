@@ -1,5 +1,5 @@
 import { claimIssue, describeClaimState, readClaimState, renewClaim, type IssueClaim } from "../issue-claim.js";
-import { loadClaimId, saveClaimRecordOrExplain } from "../issue-claim-cli.js";
+import { loadClaimId, mirrorClaimToBoard, saveClaimRecordOrExplain } from "../issue-claim-cli.js";
 import type { IssueCommandRunner } from "../issue-tracker.js";
 
 export interface SessionClaimOptions {
@@ -15,7 +15,7 @@ export interface SessionClaimOptions {
  * Claims the issue a session starts from, before any clone or worktree work. A rerun on the
  * machine that holds the claim renews it; any other holder stops setup.
  */
-export async function claimSessionIssue(options: SessionClaimOptions, run: IssueCommandRunner): Promise<{ claim: IssueClaim; action: "claimed" | "renewed" }> {
+export async function claimSessionIssue(options: SessionClaimOptions, run: IssueCommandRunner): Promise<{ claim: IssueClaim; action: "claimed" | "renewed"; board?: string }> {
   const target = { repository: options.repository, issue: options.issue };
   const localId = await loadClaimId(options.harnessRoot, target);
   const state = await readClaimState(target, run, options.now);
@@ -30,5 +30,6 @@ export async function claimSessionIssue(options: SessionClaimOptions, run: Issue
   }
   const claim = await claimIssue({ ...target, branch: options.branch, provider: options.provider, ...(options.now ? { now: options.now } : {}) }, run);
   await saveClaimRecordOrExplain(options.harnessRoot, target, claim);
-  return { claim, action: "claimed" };
+  const board = await mirrorClaimToBoard(options.harnessRoot, target, claim, run);
+  return { claim, action: "claimed", board };
 }

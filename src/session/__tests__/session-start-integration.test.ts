@@ -103,6 +103,7 @@ describe("session startup with real Git", () => {
     const result = await exec(process.execPath, ["--import", createRequire(import.meta.url).resolve("tsx"), resolve("scripts/setup-session.ts"), "--goal", goal, "example-project", "12"], { cwd: root, env: { ...env, HARNESS_WORKTREE_ROOT: root + "-worktrees", PATH: `${bin}:${env.PATH}` } });
     expect(result.stdout).toContain("example-project: updated");
     expect(result.stdout).toContain("Issue example/fixture#12 claimed until");
+    expect(result.stdout).toContain("Board not updated: GitHub GraphQL is not available in this session.");
     expect(JSON.parse(await readFile(join(root, "gh-state.json"), "utf8"))).toMatchObject({ labels: ["enhancement", "ready-for-agent", "in-progress"], comments: [{ body: expect.stringContaining("branch `12-refresh-session`") }] });
     const sessionRoot = join(root, "docs/.scratch/setup/12-refresh-session");
     const manifest = JSON.parse(await readFile(join(sessionRoot, "session.json"), "utf8"));
