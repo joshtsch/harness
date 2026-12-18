@@ -22,6 +22,7 @@ body (`- [ ] #123`). To check another repository from the harness root, set
 | `ready-for-human` | Requires human implementation or decision. | Needs unavailable access, judgment, or coordination. |
 | `ready-for-planning` | Epic is ready to plan and track. | The only readiness state for epics; requires `epic` and at least one child issue. |
 | `epic` | Parent issue for a larger outcome. | Group related deliverable issues using GitHub sub-issues. |
+| `in-progress` | Someone is working on the issue. | Set by an [issue claim](#issue-claims), or added by hand. Not a readiness state. |
 
 Typical deliverable flow: new issue -> `needs-triage` -> `ready-for-agent` or
 `ready-for-human`. Epic flow: new issue -> `needs-triage` -> `epic` ->
@@ -89,6 +90,45 @@ orchestrator auto run files a decision only the user can make as a
 worktree` reject a `needs-triage` issue, one that fails these label rules, a
 task filed from 2026-11-14 UTC with no parent epic, and a task with open
 subtasks.
+
+## Issue claims
+
+The owner and several agent sessions work the same repositories, and every agent
+signs in to GitHub as the owner, so an assignee cannot say which session holds an
+issue. A claim marks an issue as taken from the moment work starts until its
+change request links to it.
+
+A claim is the `in-progress` label plus one issue comment that carries a hidden
+`harness-claim` marker with the claim id, agent provider, branch and expiry, and
+a plain line for people. Only comments by the repository owner, members or
+collaborators count, so an outside commenter on a public repository cannot block
+work. `pnpm claim` reads and writes claims:
+
+| Command | Effect |
+| --- | --- |
+| `pnpm claim status <owner/repo> <issue>...` | Reports each issue as free, claimed (holder and expiry), claimed by hand, or stale. Add `--json` for one JSON line per issue. |
+| `pnpm claim claim <owner/repo> <issue> --branch <branch>` | Claims a free issue for 24 hours (`--hours` to change, at most 168). Creates the label where the repository lacks it. Refuses an issue that is claimed, claimed by hand, or stale. |
+| `pnpm claim renew <owner/repo> <issue>` | Extends this session's claim. |
+| `pnpm claim release <owner/repo> <issue>` | Deletes this session's claim and removes the label when no other claim remains. |
+| `pnpm claim clear <owner/repo> <issue>` | Deletes expired claims and the label. Refuses a live claim and a claim by hand. Run it only when the owner agrees the work is abandoned. |
+
+The provider comes from `--provider` or `HARNESS_AGENT_PROVIDER`. The claim id
+is kept in ignored `docs/.scratch/claims/` so renew and release on the same
+machine find it; elsewhere pass `--id`.
+
+How a claim reads:
+
+- The earliest unexpired claim comment holds the issue. When two sessions claim
+  at once, the later one deletes its own comment and fails.
+- The label with no claim comment is a claim by hand: the owner working the
+  issue. It never expires; removing the label frees the issue.
+- The label with only expired claim comments is stale. Nothing takes over a
+  stale claim; report it so the owner can clear it.
+- Expired claim comments without the label are leftovers and leave the issue
+  free.
+
+A claim is about who is working, not whether an issue may be picked: readiness
+labels still decide eligibility and the board still decides order.
 
 ## Priority and rank
 

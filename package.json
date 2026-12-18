@@ -13,6 +13,7 @@
     "check:markdown": "node --import tsx scripts/check-markdown.ts",
     "check:prereqs": "node --import tsx scripts/check-prereqs.ts",
     "check:triage": "node --import tsx scripts/check-triage-labels.ts",
+    "claim": "node --import tsx scripts/claim-issue.ts",
     "check:docs": "node --import tsx scripts/check-documentation.ts",
     "decision-memory": "node --import tsx scripts/decision-memory.ts",
     "evaluate:code-graph": "node --import tsx scripts/evaluate-code-graph.ts",
