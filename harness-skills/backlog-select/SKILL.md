@@ -91,6 +91,15 @@ exclude `needs-triage`, `ready-for-human`, epics, blocked or deferred work, and
 items already being implemented. Confirm actual status through linked work;
 an assignee alone does not prove active implementation.
 
+Read [issue claims](../../docs/agents/triage-labels.md#issue-claims) for every
+candidate from the harness root with
+`pnpm claim status <owner>/<repo> <number>... --json`; it only reads. Exclude
+an issue another session claimed and an issue the owner claimed by hand
+(`in-progress` with no claim comment), even when it outranks the rest. An issue
+whose claims have all expired is stale: exclude it too, and never take it over
+or clear it yourself. Expired claim comments without the `in-progress` label
+leave the issue free.
+
 A readiness label does not prove the Gherkin is valid. Check every issue you
 would propose, anchor and partners alike, with the check session setup uses
 (`hasGherkinAcceptanceCriteria` in `src/triage-labels.ts`): from the harness
@@ -199,6 +208,10 @@ Always return these lists beside the slice, saying "none" when one is empty:
   the proposed wording.
 - **Re-scope first:** each issue a merged change request already partly did,
   citing that change request.
+- **Claimed:** each otherwise eligible issue left out because a session or
+  the owner holds it, with who holds it and until when.
+- **Stale claims:** each issue whose claims expired while `in-progress` stays,
+  for the owner to clear with `pnpm claim clear` or hand back.
 
 Return a clear no-ready-slice result when nothing qualifies, or the smallest
 blocking question when evidence prevents selection. Selection alone authorizes
