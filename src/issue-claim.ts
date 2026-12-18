@@ -10,11 +10,13 @@ const maxClaimHours = 24 * 7;
 
 // Outside commenters on a public repository must not be able to block work with a fake claim.
 const trustedAssociations = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
-const markerPattern = /<!-- harness-claim (\{[^<>]*\}) -->/;
+// The marker must open the comment, so a quoted example of the format is not a claim.
+const markerPattern = /^<!-- harness-claim (\{[^<>]*\}) -->/;
 const branchPattern = /^[A-Za-z0-9._/-]{1,200}$/;
 const providerPattern = /^[a-z0-9-]{1,40}$/;
 const idPattern = /^c-[a-f0-9]{8,32}$/;
-const repositoryPattern = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+export const claimRepositoryPattern = /^(?!\.\.?\/)[A-Za-z0-9_.-]+\/(?!\.\.?$)[A-Za-z0-9_.-]+$/;
+const repositoryPattern = claimRepositoryPattern;
 
 export interface IssueClaim {
   id: string;
@@ -189,14 +191,32 @@ export async function claimIssue(options: ClaimOptions, run: IssueCommandRunner)
   const id = (options.newId ?? (() => `c-${randomUUID().replace(/-/g, "").slice(0, 12)}`))();
   const expiresAt = new Date(now.getTime() + hours * 3_600_000).toISOString().replace(/\.\d{3}Z$/, "Z");
   const body = renderClaimComment({ id, provider: options.provider, branch: options.branch, expiresAt });
-  await ensureLabel(options.repository, run);
-  await gh(run, ["api", "-X", "POST", `repos/${options.repository}/issues/${options.issue}/labels`, "-f", `labels[]=${claimLabel}`], `add the ${claimLabel} label`);
+  // The comment goes first: a label with no comment would read as a claim by hand that never expires.
   const posted = parseJson(await gh(run, ["api", "-X", "POST", `repos/${options.repository}/issues/${options.issue}/comments`, "-f", `body=${body}`], "post the claim comment"), "post the claim comment") as { id?: unknown };
   if (typeof posted.id !== "number") throw new Error("failed to post the claim comment: tracker returned no comment id");
-  const after = await readClaimState(target, run, now);
+  const commentId = posted.id;
+  const withdraw = async (reason: string): Promise<never> => {
+    try {
+      await deleteComment(options.repository, commentId, run);
+    } catch (error) {
+      throw new Error(`${reason}; also failed to remove claim comment ${commentId} (claim ${id}), so remove it by hand: ${(error as Error).message}`);
+    }
+    throw new Error(reason);
+  };
+  let after: ClaimState;
+  try {
+    after = await readClaimState(target, run, now);
+  } catch (error) {
+    return withdraw(`cannot claim: ${(error as Error).message}`);
+  }
   if (after.state !== "claimed" || after.claim.id !== id) {
-    await deleteComment(options.repository, posted.id, run);
-    throw new Error(`cannot claim: another session claimed it first; ${describeClaimState(target, after)}`);
+    return withdraw(`cannot claim: another session claimed it first; ${describeClaimState(target, after)}`);
+  }
+  try {
+    await ensureLabel(options.repository, run);
+    await gh(run, ["api", "-X", "POST", `repos/${options.repository}/issues/${options.issue}/labels`, "-f", `labels[]=${claimLabel}`], `add the ${claimLabel} label`);
+  } catch (error) {
+    return withdraw(`cannot claim: ${(error as Error).message}; check the issue for a leftover ${claimLabel} label with no claim comment`);
   }
   return after.claim;
 }
@@ -209,32 +229,40 @@ async function ownClaim(target: ClaimTarget & { id: string }, run: IssueCommandR
   return claim;
 }
 
-/** Extends this session's claim. Refuses when an earlier live claim from another session holds the issue. */
+/** Extends this session's claim. Refuses when a live claim from another session holds the issue, even a newer one. */
 export async function renewClaim(options: ClaimTarget & { id: string; hours?: number; now?: Date }, run: IssueCommandRunner): Promise<IssueClaim> {
   const now = options.now ?? new Date();
   const hours = claimHours(options.hours);
   const claim = await ownClaim(options, run);
   const state = await readClaimState(options, run, now);
-  if (state.state === "claimed" && state.claim.id !== claim.id && byAge(state.claim, claim) < 0) {
+  if (state.state === "claimed" && state.claim.id !== claim.id) {
     throw new Error(`cannot renew: ${describeClaimState(options, state)}`);
   }
   const expiresAt = new Date(now.getTime() + hours * 3_600_000).toISOString().replace(/\.\d{3}Z$/, "Z");
   const body = renderClaimComment({ id: claim.id, provider: claim.provider, branch: claim.branch, expiresAt });
   await gh(run, ["api", "-X", "PATCH", `repos/${options.repository}/issues/comments/${claim.commentId}`, "-f", `body=${body}`], "renew the claim comment");
+  if (!isLive(claim, now)) {
+    // An expired claim may have been overtaken between the read and the renewal: check, and put it back if so.
+    const after = await readClaimState(options, run, now);
+    if (after.state !== "claimed" || after.claim.id !== claim.id || after.others.length > 0) {
+      const previous = renderClaimComment({ id: claim.id, provider: claim.provider, branch: claim.branch, expiresAt: claim.expiresAt });
+      await gh(run, ["api", "-X", "PATCH", `repos/${options.repository}/issues/comments/${claim.commentId}`, "-f", `body=${previous}`], "restore the expired claim comment");
+      throw new Error(`cannot renew: another session claimed ${options.repository}#${options.issue} while this claim was expired`);
+    }
+  }
   // Renewing an expired claim puts back a label someone removed meanwhile.
   await gh(run, ["api", "-X", "POST", `repos/${options.repository}/issues/${options.issue}/labels`, "-f", `labels[]=${claimLabel}`], `add the ${claimLabel} label`);
   return { ...claim, expiresAt };
 }
 
-/** Deletes this session's claim and removes the label when no other live claim remains. */
+/** Deletes this session's claim and removes the label when no live claim remains. Other sessions' comments stay. */
 export async function releaseClaim(options: ClaimTarget & { id: string; now?: Date }, run: IssueCommandRunner): Promise<ClaimState> {
   const claim = await ownClaim(options, run);
   await deleteComment(options.repository, claim.commentId, run);
   const state = await readClaimState(options, run, options.now);
   if (state.state === "claimed") return state;
-  for (const expired of state.state === "free" || state.state === "stale" ? state.expired : []) await deleteComment(options.repository, expired.commentId, run);
   if (state.state !== "free") await removeLabel(options, run);
-  return { state: "free", expired: [] };
+  return { state: "free", expired: state.state === "by-hand" ? [] : state.expired };
 }
 
 /**

@@ -95,8 +95,8 @@ subtasks.
 
 The owner and several agent sessions work the same repositories, and every agent
 signs in to GitHub as the owner, so an assignee cannot say which session holds an
-issue. A claim marks an issue as taken from the moment work starts until its
-change request links to it.
+issue. A claim marks an issue as taken from the moment work starts until the
+session releases it after its change request merges, or it expires.
 
 A claim is the `in-progress` label plus one issue comment that carries a hidden
 `harness-claim` marker with the claim id, agent provider, branch and expiry, and
@@ -108,8 +108,8 @@ work. `pnpm claim` reads and writes claims:
 | --- | --- |
 | `pnpm claim status <owner/repo> <issue>...` | Reports each issue as free, claimed (holder and expiry), claimed by hand, or stale. Add `--json` for one JSON line per issue. |
 | `pnpm claim claim <owner/repo> <issue> --branch <branch>` | Claims a free issue for 24 hours (`--hours` to change, at most 168). Creates the label where the repository lacks it. Refuses an issue that is claimed, claimed by hand, or stale. |
-| `pnpm claim renew <owner/repo> <issue>` | Extends this session's claim. |
-| `pnpm claim release <owner/repo> <issue>` | Deletes this session's claim and removes the label when no other claim remains. |
+| `pnpm claim renew <owner/repo> <issue>` | Extends this session's claim. Refuses when another session's live claim holds the issue. |
+| `pnpm claim release <owner/repo> <issue>` | Deletes this session's claim and removes the label when no live claim remains. Leaves other sessions' expired comments for `clear`. |
 | `pnpm claim clear <owner/repo> <issue>` | Deletes expired claims and the label. Refuses a live claim and a claim by hand. Run it only when the owner agrees the work is abandoned. |
 
 The provider comes from `--provider` or `HARNESS_AGENT_PROVIDER`. The claim id
@@ -118,8 +118,10 @@ machine find it; elsewhere pass `--id`.
 
 How a claim reads:
 
-- The earliest unexpired claim comment holds the issue. When two sessions claim
-  at once, the later one deletes its own comment and fails.
+- The earliest unexpired claim comment holds the issue. A session posts its
+  comment before adding the label; when two sessions claim at once, the later
+  one deletes its own comment and fails. A marker counts only when it opens the
+  comment, so a quoted example is not a claim.
 - The label with no claim comment is a claim by hand: the owner working the
   issue. It never expires; removing the label frees the issue.
 - The label with only expired claim comments is stale. Nothing takes over a

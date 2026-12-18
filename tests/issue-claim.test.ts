@@ -20,6 +20,10 @@ class FakeGitHub {
   calls: string[][] = [];
   /** Runs once, right after the next comment is posted, to simulate a racing session. */
   afterPost?: () => void;
+  /** Runs once, right before the next comment edit, to simulate a session claiming meanwhile. */
+  beforePatch?: () => void;
+  /** Makes adding the issue label fail, to simulate a tracker error after the comment is posted. */
+  failLabelAdd = false;
 
   addComment(body: string, createdAt = now.toISOString(), association = "OWNER"): FakeComment {
     const comment = { id: this.nextId++, body, created_at: createdAt, author_association: association };
@@ -35,9 +39,13 @@ class FakeGitHub {
     const method = args[1] === "-X" ? args[2]! : "GET";
     const path = method === "GET" ? args[1]! : args[3]!;
     if (method === "GET" && path === `repos/${repository}/issues/7`) return ok({ number: 7, labels: [...this.labels].map((name) => ({ name })) });
-    if (method === "GET" && path.startsWith(`repos/${repository}/issues/7/comments`)) return ok(path.endsWith("page=1") ? this.comments : []);
+    if (method === "GET" && path.startsWith(`repos/${repository}/issues/7/comments`)) {
+      const page = Number(/[?&]page=(\d+)/.exec(path)?.[1] ?? "1");
+      return ok(this.comments.slice((page - 1) * 100, page * 100));
+    }
     if (method === "GET" && path === `repos/${repository}/labels/${claimLabel}`) return this.repositoryLabels.has(claimLabel) ? ok({ name: claimLabel }) : notFound;
     if (method === "POST" && path === `repos/${repository}/labels`) { this.repositoryLabels.add(field("name")!); return ok({}); }
+    if (method === "POST" && path === `repos/${repository}/issues/7/labels` && this.failLabelAdd) return { code: 1, stdout: "", stderr: "gh: Server Error (HTTP 502)" };
     if (method === "POST" && path === `repos/${repository}/issues/7/labels`) { this.labels.add(field("labels[]")!); return ok([]); }
     if (method === "DELETE" && path === `repos/${repository}/issues/7/labels/${claimLabel}`) return this.labels.delete(claimLabel) ? ok([]) : notFound;
     if (method === "POST" && path === `repos/${repository}/issues/7/comments`) {
@@ -51,7 +59,7 @@ class FakeGitHub {
       const index = this.comments.findIndex((comment) => comment.id === Number(commentMatch[1]));
       if (index < 0) return notFound;
       if (method === "DELETE") { this.comments.splice(index, 1); return ok({}); }
-      if (method === "PATCH") { this.comments[index]!.body = field("body")!; return ok({}); }
+      if (method === "PATCH") { this.beforePatch?.(); this.beforePatch = undefined; this.comments[index]!.body = field("body")!; return ok({}); }
     }
     return { code: 1, stdout: "", stderr: `unexpected call: ${args.join(" ")}` };
   };
@@ -209,5 +217,70 @@ describe("pnpm claim", () => {
     await runClaimCommand(parseClaimArgs(["release", repository, "7"]), context);
     expect(github.comments).toHaveLength(0);
     await expect(readFile(claimRecordPath(harnessRoot, { repository, issue: 7 }), "utf8")).rejects.toThrow();
+  });
+});
+
+describe("review fixes", () => {
+  it("never renews an expired claim over a newer live claim", async () => {
+    const github = new FakeGitHub();
+    github.addComment(claimBody("c-aaaaaaaa", hoursFromNow(-1)), new Date(now.getTime() - 26 * 3_600_000).toISOString());
+    github.labels.add(claimLabel);
+    github.addComment(claimBody("c-bbbbbbbb", hoursFromNow(5)));
+    await expect(renewClaim({ repository, issue: 7, id: "c-aaaaaaaa", now }, github.run)).rejects.toThrow("cannot renew");
+    expect(github.comments[0]!.body).toContain(hoursFromNow(-1));
+  });
+
+  it("puts an expired claim back when another session claims while it renews", async () => {
+    const github = new FakeGitHub();
+    const old = claimBody("c-aaaaaaaa", hoursFromNow(-1));
+    github.addComment(old, new Date(now.getTime() - 26 * 3_600_000).toISOString());
+    github.beforePatch = () => { github.addComment(claimBody("c-bbbbbbbb", hoursFromNow(5))); github.labels.add(claimLabel); };
+    await expect(renewClaim({ repository, issue: 7, id: "c-aaaaaaaa", now }, github.run)).rejects.toThrow("while this claim was expired");
+    expect(github.comments[0]!.body).toBe(old);
+    await expect(readClaimState({ repository, issue: 7 }, github.run, now)).resolves.toMatchObject({ state: "claimed", claim: { id: "c-bbbbbbbb" } });
+  });
+
+  it("adds the label only after winning, so a losing session leaves no label behind", async () => {
+    const github = new FakeGitHub();
+    github.afterPost = () => { github.comments.unshift({ id: 1, body: claimBody("c-cccccccc", hoursFromNow(3)), created_at: new Date(now.getTime() - 1000).toISOString(), author_association: "OWNER" }); };
+    await expect(claimIssue({ repository, issue: 7, branch: "7-fix", provider: "claude", now }, github.run)).rejects.toThrow("another session claimed it first");
+    expect(github.labels.has(claimLabel)).toBe(false);
+    expect(github.calls.some((call) => call.includes(`repos/${repository}/issues/7/labels`))).toBe(false);
+  });
+
+  it("takes its comment back when the label can't be added", async () => {
+    const github = new FakeGitHub();
+    github.failLabelAdd = true;
+    await expect(claimIssue({ repository, issue: 7, branch: "7-fix", provider: "claude", now }, github.run)).rejects.toThrow("add the in-progress label");
+    expect(github.comments).toHaveLength(0);
+  });
+
+  it("leaves other sessions' expired comments when releasing", async () => {
+    const github = new FakeGitHub();
+    github.addComment(claimBody("c-aaaaaaaa", hoursFromNow(-1)), new Date(now.getTime() - 26 * 3_600_000).toISOString());
+    const claim = await claimIssue({ repository, issue: 7, branch: "7-fix", provider: "claude", now, newId: () => "c-dddddddd" }, github.run);
+    await releaseClaim({ repository, issue: 7, id: claim.id, now }, github.run);
+    expect(github.comments.map((comment) => comment.body)).toEqual([claimBody("c-aaaaaaaa", hoursFromNow(-1))]);
+    expect(github.labels.has(claimLabel)).toBe(false);
+  });
+
+  it("only counts a marker that opens the comment", () => {
+    const quoted = `Example of the format:\n\n\`\`\`\n${claimBody("c-aaaaaaaa", hoursFromNow(2))}\n\`\`\``;
+    expect(parseClaimComment({ id: 1, body: quoted, created_at: now.toISOString(), author_association: "OWNER" })).toBeUndefined();
+  });
+
+  it("reads claims past the first page of comments", async () => {
+    const github = new FakeGitHub();
+    for (let index = 0; index < 150; index += 1) github.addComment("chatter");
+    github.labels.add(claimLabel);
+    github.addComment(claimBody("c-eeeeeeee", hoursFromNow(4)));
+    await expect(readClaimState({ repository, issue: 7 }, github.run, now)).resolves.toMatchObject({ state: "claimed", claim: { id: "c-eeeeeeee" } });
+  });
+
+  it("rejects a bad repository and options the command ignores", () => {
+    for (const bad of ["../../etc", "../..", "./x", "owner/..", "owner/."]) expect(() => parseClaimArgs(["renew", bad, "7"])).toThrow("invalid repository");
+    expect(parseClaimArgs(["status", "owner/repo.js", "7"]).repository).toBe("owner/repo.js");
+    expect(() => parseClaimArgs(["claim", repository, "7", "--branch", "x", "--id", "c-aaaaaaaa"])).toThrow("claim does not take --id");
+    expect(() => parseClaimArgs(["renew", repository, "7", "--branch", "x"])).toThrow("renew does not take --branch");
   });
 });

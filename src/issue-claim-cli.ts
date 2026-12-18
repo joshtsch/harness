@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { IssueCommandRunner } from "./issue-tracker.js";
-import { claimIssue, clearStaleClaim, describeClaimState, readClaimState, releaseClaim, renewClaim, type ClaimState, type ClaimTarget } from "./issue-claim.js";
+import { claimIssue, claimRepositoryPattern, clearStaleClaim, describeClaimState, readClaimState, releaseClaim, renewClaim, type ClaimState, type ClaimTarget } from "./issue-claim.js";
 
 export const claimCommands = ["status", "claim", "renew", "release", "clear"] as const;
 export type ClaimCommand = (typeof claimCommands)[number];
@@ -41,6 +41,11 @@ export function parseClaimArgs(args: string[]): ClaimArgs {
   const [command, repository, ...issueArgs] = positional;
   if (!command || !claimCommands.includes(command as ClaimCommand)) throw new Error(claimUsage);
   if (!repository || issueArgs.length === 0) throw new Error(claimUsage);
+  if (!claimRepositoryPattern.test(repository)) throw new Error(`invalid repository: ${repository}; use owner/name`);
+  const allowed: Record<ClaimCommand, string[]> = { status: [], claim: ["branch", "provider", "hours"], renew: ["hours", "id"], release: ["id"], clear: [] };
+  for (const name of Object.keys(options)) {
+    if (!allowed[command as ClaimCommand].includes(name)) throw new Error(`${command} does not take --${name}\n${claimUsage}`);
+  }
   const issues = issueArgs.map((value) => {
     if (!/^[1-9]\d*$/.test(value.replace(/^#/, ""))) throw new Error(`invalid issue number: ${value}`);
     return Number(value.replace(/^#/, ""));
@@ -62,13 +67,22 @@ export function parseClaimArgs(args: string[]): ClaimArgs {
 
 /** Where a session keeps the id of a claim it holds, under ignored docs/.scratch. */
 export function claimRecordPath(harnessRoot: string, target: ClaimTarget): string {
-  return join(harnessRoot, "docs", ".scratch", "claims", `${target.repository.replace("/", "--")}--${target.issue}.json`);
+  return join(harnessRoot, "docs", ".scratch", "claims", `${target.repository.replaceAll("/", "--")}--${target.issue}.json`);
 }
 
 export async function saveClaimRecord(harnessRoot: string, target: ClaimTarget, record: { id: string; branch: string; provider: string }): Promise<void> {
   const path = claimRecordPath(harnessRoot, target);
   await mkdir(join(path, ".."), { recursive: true });
   await writeFile(path, JSON.stringify({ repository: target.repository, issue: target.issue, ...record }) + "\n", "utf8");
+}
+
+/** Saves the record, naming the claim id when it can't, so the session can still renew or release with --id. */
+export async function saveClaimRecordOrExplain(harnessRoot: string, target: ClaimTarget, claim: { id: string; branch: string; provider: string }): Promise<void> {
+  try {
+    await saveClaimRecord(harnessRoot, target, { id: claim.id, branch: claim.branch, provider: claim.provider });
+  } catch (error) {
+    throw new Error(`claimed ${target.repository}#${target.issue} as claim ${claim.id}, but could not record it locally; pass --id ${claim.id} to renew or release: ${(error as Error).message}`);
+  }
 }
 
 export async function loadClaimId(harnessRoot: string, target: ClaimTarget): Promise<string | undefined> {
@@ -117,7 +131,7 @@ export async function runClaimCommand(args: ClaimArgs, context: ClaimCliContext)
     case "claim": {
       const provider = args.provider ?? context.defaultProvider;
       const claim = await claimIssue({ ...target, branch: args.branch!, provider, ...(args.hours !== undefined ? { hours: args.hours } : {}), ...(now ? { now } : {}) }, run);
-      await saveClaimRecord(harnessRoot, target, { id: claim.id, branch: claim.branch, provider: claim.provider });
+      await saveClaimRecordOrExplain(harnessRoot, target, claim);
       log(args.json ? JSON.stringify({ ...target, state: "claimed", id: claim.id, expiresAt: claim.expiresAt }) : `Claimed ${target.repository}#${target.issue} until ${claim.expiresAt} (claim ${claim.id}).`);
       return;
     }
