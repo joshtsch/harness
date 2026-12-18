@@ -14,6 +14,7 @@ const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
 // What the fake op resolves each reference to: plain markers, so the sensitive-content check stays quiet.
 const values = { ALPHA: "alpha-resolved", BETA: "beta line one\nbeta line two" };
 const ownerMark = "owner-marker";
+const vaultMark = "vault-owner-marker";
 let directory = "";
 let server: Server | undefined;
 
@@ -63,9 +64,17 @@ function setup(secretSync: string[]) {
   writeFileSync(join(bin, "op"), `#!/bin/sh
 root="$(dirname "$0")/.."
 echo "op $*" >> "$root/calls.txt"
+if [ "$1" = read ]; then
+  [ -n "$OP_SERVICE_ACCOUNT_TOKEN$OP_CONNECT_HOST" ] && echo "read-not-as-owner" >> "$root/calls.txt"
+  echo "read-account $OP_ACCOUNT" >> "$root/calls.txt"
+  [ -n "$FAKE_OP_NO_ITEM" ] && { echo "[ERROR] could not read secret" >&2; exit 1; }
+  echo '${vaultMark}'
+  exit 0
+fi
 [ "$1" = run ] && [ "$2" = --env-file ] && [ "$4" = -- ] || exit 9
 export ALPHA='${values.ALPHA}'
 export BETA='${values.BETA}'
+export TF_CLOUD_ORGANIZATION=workload-org
 shift 4
 exec "$@"
 `);
@@ -140,8 +149,7 @@ describe("pnpm secrets:sync", () => {
     expect(stdins("gh")).toEqual([values.ALPHA, values.BETA]);
   });
 
-  it("upserts HCP Terraform variables as sensitive", async () => {
-    const { run } = setup(["hcp: {}"]);
+  async function startHcp() {
     const requests: Array<{ method: string; url: string; auth: string; body: any }> = [];
     server = createServer(async (request: IncomingMessage, response) => {
       let text = "";
@@ -155,10 +163,16 @@ describe("pnpm secrets:sync", () => {
       response.writeHead(200, { "content-type": "application/vnd.api+json" }).end(JSON.stringify({ data }));
     });
     await new Promise<void>((ready) => server!.listen(0, "127.0.0.1", ready));
-    const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    return { requests, address: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+  }
+
+  it("upserts HCP Terraform variables as sensitive with an exported TFE_TOKEN, without reading the vault", async () => {
+    const { run, calls } = setup(["hcp: {}"]);
+    const { requests, address } = await startHcp();
     const result = await run(["app", "--to", "hcp"], { TFE_TOKEN: ownerMark, TFE_ADDRESS: address });
     expect(result.status).toBe(0);
     expectNoValues(result.output);
+    expect(calls()).not.toContain("op read");
     expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
       "GET /api/v2/organizations/example-org/workspaces/app-ws",
       "GET /api/v2/workspaces/ws-1/vars",
@@ -171,6 +185,55 @@ describe("pnpm secrets:sync", () => {
       { key: "ALPHA", value: values.ALPHA, category: "env", sensitive: true },
       { key: "BETA", value: values.BETA, category: "env", sensitive: true },
     ]);
+  });
+
+  it("reads the HCP token from the owner's Private vault when TFE_TOKEN is unset", async () => {
+    const { run, calls } = setup(["hcp: {}"]);
+    const { requests, address } = await startHcp();
+    const result = await run(["app", "--to", "hcp"], { TFE_ADDRESS: address, OP_SERVICE_ACCOUNT_TOKEN: "inherited", OP_CONNECT_HOST: "http://connect", OP_ACCOUNT: "owner-account" });
+    expect(result.status).toBe(0);
+    expect(calls()).toContain("read-account owner-account\n");
+    expect(calls().indexOf("op read")).toBeLessThan(calls().indexOf("op run"));
+    expect(calls()).toContain("op read op://Private/HCP Terraform/credential\n");
+    expect(calls()).not.toContain("read-not-as-owner");
+    expect(calls() + result.output).not.toContain(vaultMark);
+    expect(requests).toHaveLength(4);
+    expect(requests.every(({ auth }) => auth === `Bearer ${vaultMark}`)).toBe(true);
+  });
+
+  it("uses the workload's TF_CLOUD_ORGANIZATION ahead of an exported TF_VAR_tfe_organization", async () => {
+    const { run } = setup(["hcp: {}"]);
+    const config = join(directory, "projects.yml");
+    writeFileSync(config, readFileSync(config, "utf8").replace("    hcp_organization: example-org\n", ""));
+    writeFileSync(join(directory, "checkout", ".env.op"), "ALPHA=op://app/runtime/ALPHA\nTF_CLOUD_ORGANIZATION=op://app/runtime/TF_CLOUD_ORGANIZATION\n");
+    const dry = await run(["app", "--to", "hcp", "--dry-run"]);
+    expect(dry.status).toBe(0);
+    expect(dry.output).toContain("workspace $TF_CLOUD_ORGANIZATION/app-ws");
+    const { requests, address } = await startHcp();
+    // The workload's declared organization beats a shell-wide export.
+    const result = await run(["app", "--to", "hcp"], { TFE_ADDRESS: address, TF_VAR_tfe_organization: "shell-org" });
+    expect(result.status).toBe(0);
+    expect(requests[0]?.url).toBe("/api/v2/organizations/workload-org/workspaces/app-ws");
+  });
+
+  it("refuses hcp with no organization from config, environment or references, before calling op", async () => {
+    const { run, calls } = setup(["hcp: {}"]);
+    const config = join(directory, "projects.yml");
+    writeFileSync(config, readFileSync(config, "utf8").replace("    hcp_organization: example-org\n", ""));
+    const result = await run(["app", "--to", "hcp"]);
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("declare TF_CLOUD_ORGANIZATION");
+    expect(calls()).toBe("");
+  });
+
+  it("names the Private vault item when the token is missing, before any HCP request", async () => {
+    const { run, calls } = setup(["hcp: {}"]);
+    const { requests, address } = await startHcp();
+    const result = await run(["app", "--to", "hcp"], { TFE_ADDRESS: address, FAKE_OP_NO_ITEM: "1" });
+    expect(result.status).toBe(1);
+    expect(calls()).not.toContain("op run");
+    expect(result.output).toContain('titled "HCP Terraform", or set TFE_TOKEN');
+    expect(requests).toEqual([]);
   });
 
   it("refuses hcp when a synced name would replace the owner's HCP settings, before calling op", async () => {
