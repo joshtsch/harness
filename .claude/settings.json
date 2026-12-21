@@ -41,7 +41,8 @@
       {
         "matcher": "Edit|Write|NotebookEdit|Bash",
         "hooks": [
-          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/default-clone-guard.mjs\"" }
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/default-clone-guard.mjs\"" },
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/scripts/claude-hooks/secret-value-guard.mjs\"" }
         ]
       }
     ]

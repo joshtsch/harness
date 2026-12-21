@@ -6,8 +6,9 @@ export interface SensitiveContentFinding {
 }
 
 const credentialPattern = /(?:api[_-]?key|service[_-]?role[_-]?key|service[_-]?key|access[_-]?key|secret|token|password|client[_-]?secret)\s*[:=]\s*["']?([A-Za-z0-9_./+=-]{12,})/i;
-const privateKeyPattern = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;
-const tokenPattern = /\bsb_secret_[A-Za-z0-9_-]{16,}\b|\b(?:ghp|github_pat|xox[baprs])-[_A-Za-z0-9-]{10,}\b|\bAKIA[0-9A-Z]{16}\b|\bsk-[A-Za-z0-9]{20,}\b|\beyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\b/;
+export const privateKeyPattern = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;
+// GitHub tokens use an underscore (ghp_, gho_, ghu_, ghs_, ghr_, github_pat_); Slack tokens use a dash.
+export const tokenPattern = /\bsb_secret_[A-Za-z0-9_-]{16,}\b|\b(?:gh[pousr]|github_pat|xox[baprs])[-_][_A-Za-z0-9-]{10,}\b|\bAKIA[0-9A-Z]{16}\b|\bsk-[A-Za-z0-9]{20,}\b|\beyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\b/;
 const emailPattern = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 // Whole domains reserved for documentation and testing (RFC 2606, RFC 6761) can never receive mail.
 const reservedEmailDomainPattern = /(?:^|\.)(?:example\.(?:com|net|org)|example|test|invalid|localhost)$/i;

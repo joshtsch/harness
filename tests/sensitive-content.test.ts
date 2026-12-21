@@ -14,6 +14,15 @@ describe("findSensitiveContent", () => {
     expect(findings.map(({ kind }) => kind)).toEqual(["credential", "credential", "credential", "credential", "private-key"]);
   });
 
+  it("detects GitHub tokens with an underscore prefix", () => {
+    const findings = findSensitiveContent([
+      `+unlabeled: ${["gh", "p_", "a1B2c3D4e5F6g7H8i9J0"].join("")}`,
+      `+unlabeled: ${["github", "pat", "11ABCDEFG0123456789"].join("_")}`,
+    ].join("\n"));
+
+    expect(findings.map(({ kind }) => kind)).toEqual(["credential", "credential"]);
+  });
+
   it("detects likely personal contact data while allowing public repository emails", () => {
     const findings = findSensitiveContent([
       `+contact: ${["jane.doe", "acme-mail.io"].join("@")}`,
