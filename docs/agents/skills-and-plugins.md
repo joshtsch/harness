@@ -314,7 +314,18 @@ sessions started in `projects/`.
   Write, NotebookEdit, and Bash) blocks writes inside `projects/<project>/` for
   configured projects and points to `pnpm worktree`. For Bash it sees only
   redirection and `tee` targets.
+- **Secret value guard** (`scripts/claude-hooks/secret-value-guard.mjs`, Edit,
+  Write, NotebookEdit, and Bash) blocks a call whose new text or command holds
+  a likely secret value: a private key marker, a provider token such as
+  `sb_secret_…`, `ghp_…` or `AKIA…`, or a key, secret, token or password
+  assigned a literal of 16 or more characters with a letter and a digit. It
+  names only the kind, never the value, and points to an `op://` reference in
+  `.env.op` and `pnpm secrets:run`. References, variable reads such as
+  `process.env.NAME` and all-caps variable names pass. It sees the text being
+  written, not the file afterwards, so a value assembled across edits or copied
+  by a command gets through; the commit guard and CI are the backstops. Build
+  test fixtures from joined fragments.
 
-Both hooks block the call when they cannot run, for example before
+The guards block the call when they cannot run, for example before
 `pnpm install`. They apply only to Claude Code; Codex and Gemini sessions rely
 on the written rules.
