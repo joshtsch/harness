@@ -136,8 +136,8 @@ vault or another vault no service account can read.
 Owner-run commands that need a tier 4 value read it themselves as the owner,
 with inherited service account, Connect and session variables dropped, so the
 desktop app unlock authenticates the read. `pnpm secrets:sync --to hcp` reads
-the `TFE_TOKEN` user token from the Private vault item
-`HCP Terraform` (field `credential`) unless `TFE_TOKEN` is exported
+the HCP Terraform user token only from the Private vault item
+`HCP Terraform` (field `credential`). It ignores exported `TFE_TOKEN` values
 ([#374](https://github.com/joshtsch/harness/issues/374)). The secret guard keeps
 agents from running those commands.
 

@@ -166,20 +166,22 @@ describe("pnpm secrets:sync", () => {
     return { requests, address: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
   }
 
-  it("upserts HCP Terraform variables as sensitive with an exported TFE_TOKEN, without reading the vault", async () => {
+  it("upserts sensitive HCP variables with the Private vault token even when TFE_TOKEN is exported", async () => {
     const { run, calls } = setup(["hcp: {}"]);
     const { requests, address } = await startHcp();
     const result = await run(["app", "--to", "hcp"], { TFE_TOKEN: ownerMark, TFE_ADDRESS: address });
     expect(result.status).toBe(0);
     expectNoValues(result.output);
-    expect(calls()).not.toContain("op read");
+    expect(calls()).toContain("op read op://Private/HCP Terraform/credential\n");
+    expect(calls() + result.output).not.toContain(ownerMark);
+    expect(calls() + result.output).not.toContain(vaultMark);
     expect(requests.map(({ method, url }) => `${method} ${url}`)).toEqual([
       "GET /api/v2/organizations/example-org/workspaces/app-ws",
       "GET /api/v2/workspaces/ws-1/vars",
       "PATCH /api/v2/workspaces/ws-1/vars/var-1",
       "POST /api/v2/workspaces/ws-1/vars",
     ]);
-    expect(requests.every(({ auth }) => auth === `Bearer ${ownerMark}`)).toBe(true);
+    expect(requests.every(({ auth }) => auth === `Bearer ${vaultMark}`)).toBe(true);
     const writes = requests.filter(({ method }) => method !== "GET").map(({ body }) => body.data.attributes);
     expect(writes).toEqual([
       { key: "ALPHA", value: values.ALPHA, category: "env", sensitive: true },
@@ -229,19 +231,31 @@ describe("pnpm secrets:sync", () => {
   it("names the Private vault item when the token is missing, before any HCP request", async () => {
     const { run, calls } = setup(["hcp: {}"]);
     const { requests, address } = await startHcp();
-    const result = await run(["app", "--to", "hcp"], { TFE_ADDRESS: address, FAKE_OP_NO_ITEM: "1" });
+    const result = await run(["app", "--to", "hcp"], { TFE_ADDRESS: address, TFE_TOKEN: ownerMark, FAKE_OP_NO_ITEM: "1" });
     expect(result.status).toBe(1);
     expect(calls()).not.toContain("op run");
-    expect(result.output).toContain('titled "HCP Terraform", or set TFE_TOKEN');
+    expect(result.output).toContain('titled "HCP Terraform", with the field "credential"');
     expect(requests).toEqual([]);
   });
 
-  it("refuses hcp when a synced name would replace the owner's HCP settings, before calling op", async () => {
+  it("rejects an exported TFE_TOKEN when the resolved HCP run has no 1Password token", async () => {
     const { run, calls } = setup(["hcp: {}"]);
-    writeFileSync(join(directory, "checkout", ".env.op"), "TFE_ADDRESS=op://app/runtime/TFE_ADDRESS\n");
+    const { requests, address } = await startHcp();
+    const result = await run(["app", "--to", "hcp", "--resolved"], {
+      ...values, TFE_ADDRESS: address, TFE_TOKEN: ownerMark,
+    });
+    expect(result.status).toBe(1);
+    expect(result.output).toContain("Missing the 1Password token");
+    expect(calls()).toBe("");
+    expect(requests).toEqual([]);
+  });
+
+  it.each(["TFE_ADDRESS", "TFE_TOKEN", "HARNESS_HCP_SYNC_TOKEN"])("refuses hcp when %s is in the workload references", async (name) => {
+    const { run, calls } = setup(["hcp: {}"]);
+    writeFileSync(join(directory, "checkout", ".env.op"), `${name}=op://app/runtime/${name}\n`);
     const result = await run(["app", "--to", "hcp"], { TFE_ADDRESS: "http://127.0.0.1:9" });
     expect(result.status).toBe(1);
-    expect(result.output).toContain("TFE_ADDRESS");
+    expect(result.output).toContain(name);
     expect(calls()).toBe("");
   });
 

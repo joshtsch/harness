@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadProjectsConfig } from "../src/project-config.js";
-import { describeTarget, hcpSettings, isSyncTarget, pushSecrets, readOwnerHcpToken, syncTargets } from "../src/secret-sync.js";
+import { describeTarget, hcpSettings, hcpSyncTokenEnv, isSyncTarget, pushSecrets, readOwnerHcpToken, syncTargets } from "../src/secret-sync.js";
 import { checkReferencesFile, runWithWorkloadSecrets } from "../src/workload-secrets.js";
 
 const usage = `Usage: pnpm secrets:sync <project> --to ${syncTargets.join("|")} [--dry-run]`;
@@ -53,7 +53,7 @@ try {
     : `Set projects.${workload}.hcp_organization or TF_VAR_tfe_organization, or declare TF_CLOUD_ORGANIZATION in the references file, to sync to hcp.`);
   const destination = describeTarget(target, targets, hcp);
   const clashes = target === "hcp" ? names.filter((name) => hcpSettings.includes(name)) : [];
-  if (clashes.length > 0) fail(`The references file names ${clashes.join(", ")}, which the hcp target reads from your own environment; rename the variable to sync it to hcp.`);
+  if (clashes.length > 0) fail(`The references file names ${clashes.join(", ")}, reserved for HCP sync. Remove those names from the workload references before syncing to hcp.`);
   if (dryRun) {
     console.log(`Would copy to ${destination}:`);
     for (const name of names) console.log(`  ${name}`);
@@ -68,7 +68,9 @@ try {
   } else {
     const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
     // Read the owner's token here: op run strips OP_ACCOUNT, and a missing item then costs no service account request.
-    const env = target === "hcp" && !process.env.TFE_TOKEN ? { ...process.env, TFE_TOKEN: await readOwnerHcpToken() } : process.env;
+    const env = target === "hcp"
+      ? { ...process.env, TFE_TOKEN: undefined, [hcpSyncTokenEnv]: await readOwnerHcpToken() }
+      : process.env;
     process.exitCode = await runWithWorkloadSecrets({
       env,
       workload,

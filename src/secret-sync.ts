@@ -17,8 +17,11 @@ export function isSyncTarget(value: string): value is SyncTarget {
 export const hcpTokenItem = "HCP Terraform";
 export const hcpTokenReference = `op://${custodyVault}/${hcpTokenItem}/credential`;
 
-/** Settings the hcp target reads from the owner's environment; a workload variable of the same name would replace them under op run. */
-export const hcpSettings = ["TFE_TOKEN", "TFE_ADDRESS", "TF_VAR_tfe_organization"];
+/** Carries the 1Password token from the owner read to the resolved sync process. */
+export const hcpSyncTokenEnv = "HARNESS_HCP_SYNC_TOKEN";
+
+/** Keep owner settings, the token handoff and the Terraform token name out of workload copies. */
+export const hcpSettings = ["TFE_TOKEN", "TFE_ADDRESS", "TF_VAR_tfe_organization", hcpSyncTokenEnv];
 
 export interface HcpWorkspace {
   organization: string;
@@ -94,8 +97,8 @@ interface HcpVariable {
 }
 
 async function upsertHcpVariables(values: Record<string, string>, { organization, workspace }: HcpWorkspace, env: NodeJS.ProcessEnv): Promise<void> {
-  const credential = env.TFE_TOKEN;
-  if (!credential) throw new Error("TFE_TOKEN was not passed to the resolved run.");
+  const credential = env[hcpSyncTokenEnv];
+  if (!credential) throw new Error("Missing the 1Password token for the resolved HCP run. Start secrets:sync without --resolved.");
   const base = `${(env.TFE_ADDRESS ?? "https://app.terraform.io").replace(/\/+$/, "")}/api/v2`;
   const api = async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(`${base}${path}`, {
@@ -119,14 +122,14 @@ async function upsertHcpVariables(values: Record<string, string>, { organization
 
 /**
  * Reads the token as the owner (desktop app unlock, OP_ACCOUNT kept). Call it before `op run`, which strips every OP_ variable;
- * the token then reaches the resolved run only as TFE_TOKEN in its environment, never argv, files or output.
+ * the token then reaches the resolved run only in its environment, never argv, files or output.
  */
 export async function readOwnerHcpToken(): Promise<string> {
   let credential;
   try {
     credential = (await runOnePassword(["read", hcpTokenReference])).trim();
   } catch (error) {
-    throw new Error(`${error instanceof Error ? error.message : String(error)}\nSave your HCP Terraform user token in your ${custodyVault} vault as an API Credential titled "${hcpTokenItem}", or set TFE_TOKEN.`);
+    throw new Error(`${error instanceof Error ? error.message : String(error)}\nSave your HCP Terraform user token in your ${custodyVault} vault as an API Credential titled "${hcpTokenItem}", with the field "credential".`);
   }
   if (credential === "" || /\s/.test(credential)) throw new Error(`${hcpTokenReference} must hold exactly one token.`);
   return credential;

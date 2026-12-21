@@ -378,9 +378,10 @@ files or output:
 
 `hcp` uses the project's `hcp_workspace`, in `hcp_organization`, else the
 project's own `TF_CLOUD_ORGANIZATION` when the references file declares it,
-else an exported `TF_VAR_tfe_organization`. It reads the user token from
-`TFE_TOKEN` when that is exported, and otherwise from an API Credential item
-titled `HCP Terraform` in your Private vault, field `credential`. That read
+else an exported `TF_VAR_tfe_organization`. HCP sync accepts the user token
+only from the `credential` field of the API Credential item titled
+`HCP Terraform` in your 1Password Private vault. It ignores exported
+`TFE_TOKEN` values. That read
 runs as you before `op run` starts, unlocked by the 1Password app, with any
 inherited service account, Connect or session variables dropped and
 `OP_ACCOUNT` kept. The token reaches the resolved run only in its environment
@@ -389,7 +390,12 @@ account can read the Private vault
 ([ADR-0021](../adr/0021-1password-for-secrets.md#custody-tiers)). Name a variable `TF_VAR_<name>` to use it as a
 Terraform input. The platform tools run without the synced names in their
 environment, so a variable such as `GH_TOKEN` cannot change how they sign in.
-Vercel stores `production` and `preview` values as sensitive by default; `development` values stay readable in the dashboard. A workload variable named `TFE_TOKEN`, `TFE_ADDRESS` or `TF_VAR_tfe_organization` cannot go to `hcp`, because the sync reads those from your own environment. The first failing write stops the run. Each sync spends 1Password requests, so
+Vercel stores `production` and `preview` values as sensitive by default. Its
+`development` values stay readable in the dashboard. HCP sync reserves
+`TFE_TOKEN`, `TFE_ADDRESS`, `TF_VAR_tfe_organization` and
+`HARNESS_HCP_SYNC_TOKEN` (its internal token handoff). Keep these names out of
+the workload references for an HCP sync. The first failing write stops the
+run. Each sync spends 1Password requests, so
 run it when a value changes, not on every deploy. Agents may run only
 `--dry-run`; the secret guard blocks the rest and sends the user to their own
 terminal.
