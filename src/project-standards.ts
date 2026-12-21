@@ -127,7 +127,7 @@ export function projectStandardsWorkflow(project: ProjectDefinition): string {
       steps: [
         localStandardsProofStep,
         // The secret scan needs the pull request's base commit, so pull requests fetch full history.
-        { uses: "actions/checkout@v4", with: { "persist-credentials": false, "fetch-depth": "${{ github.event_name == 'pull_request' && 0 || 1 }}" } },
+        { uses: "actions/checkout@v4", with: { "persist-credentials": false, "fetch-depth": "${{ github.event_name != 'pull_request' && 1 || 0 }}" } },
         ...secretProtectionSteps,
         { name: "Project setup", if: skipWhenAttested, run: shellCommand({ command: "bash", args: [project.setupScript, "bootstrap"], required: true }) },
         ...checks(project).map((command, index) => ({ name: `Check ${index + 1}`, if: skipWhenAttested, run: shellCommand(command), ...(command.required ? {} : { "continue-on-error": true }) })),

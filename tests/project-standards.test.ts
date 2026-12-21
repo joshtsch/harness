@@ -261,16 +261,16 @@ describe("local gate proof", () => {
     expect(workflow.permissions).toEqual({ contents: "read", statuses: "read" });
     expect(proof).toEqual(localStandardsProofStep);
     expect(proof.if).toBe("github.event_name == 'pull_request' && vars.LOCAL_GATES == 'allow' && github.event.pull_request.head.repo.full_name == github.repository");
-    expect(checkout).toEqual({ uses: "actions/checkout@v4", with: { "persist-credentials": false, "fetch-depth": "${{ github.event_name == 'pull_request' && 0 || 1 }}" } });
+    expect(checkout).toEqual({ uses: "actions/checkout@v4", with: { "persist-credentials": false, "fetch-depth": "${{ github.event_name != 'pull_request' && 1 || 0 }}" } });
     expect(rest.slice(0, secretProtectionSteps.length)).toEqual(secretProtectionSteps);
     expect(rest.slice(secretProtectionSteps.length).every((step: { if?: string }) => step.if === skipWhenAttested)).toBe(true);
   });
   it("keeps the harness secret scan identical to the generated project steps", async () => {
-    const steps: { name?: string }[] = parse(await readFile(resolve(".github/workflows/quality.yml"), "utf8")).jobs.quality.steps;
+    const steps: { name?: string; run?: string; if?: string }[] = parse(await readFile(resolve(".github/workflows/quality.yml"), "utf8")).jobs.quality.steps;
     const generated = secretProtectionSteps.filter((step) => step.name !== referencesCheckName);
     expect(steps.filter((step) => generated.some((candidate) => candidate.name === step.name))).toEqual(generated);
     expect(generated.map((step) => step.name)).toContain(secretScanName);
-    expect(steps.find((step: { run?: string }) => step.run === "pnpm check:references")).not.toHaveProperty("if");
+    expect(steps.find((step) => step.run === "pnpm check:references")).not.toHaveProperty("if");
   });
   it("checks references files in project CI the same way the commit guard does", async () => {
     const path = await repository();
