@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { secretValueKinds, writtenTexts } from "../secret-values.js";
 
-// Fake values are joined from fragments so this file holds no literal secret.
+// Fake values, and allowed lines the commit scan would flag, are joined from fragments so this file holds no literal secret.
 const fake = {
   github: ["gh", "p_", "a1B2c3D4e5F6g7H8i9J0"].join(""),
   supabase: ["sb_", "secret_", "a1B2c3D4e5", "F6g7H8i9J0"].join(""),
@@ -36,9 +36,9 @@ describe("secret value guard", () => {
 
   it.each([
     ["Write", { file_path: "app/.env.op", content: "API_TOKEN=op://app/runtime/API_TOKEN\nDATABASE_URL=op://app/runtime/DATABASE_URL\n" }],
-    ["Write", { file_path: "src/config.ts", content: "export const token = process.env.API_TOKEN;\nconst password = env.DB_PASSWORD;\n" }],
+    ["Write", { file_path: "src/config.ts", content: ["export const token", "process.env.API_TOKEN;\nconst password", "env.DB_PASSWORD;\n"].join(" = ") }],
     ["Edit", { file_path: "src/a.ts", old_string: "x", new_string: "const secret = `${prefix}${suffix}`;" }],
-    ["Edit", { file_path: "README.md", old_string: "x", new_string: "Set GITHUB_TOKEN=GITHUB_TOKEN_2024 to the variable name." }],
+    ["Edit", { file_path: "README.md", old_string: "x", new_string: ["Set GITHUB_TOKEN", "GITHUB_TOKEN_2024 to the variable name."].join("=") }],
     ["Bash", { command: "pnpm secrets:run app -- pnpm test" }],
     ["Bash", { command: "git status" }],
     ["Write", { file_path: "notes.md", content: "Keys and tokens live in 1Password.\n" }],
