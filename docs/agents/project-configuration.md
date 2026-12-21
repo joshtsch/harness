@@ -435,10 +435,16 @@ to receive session intent. See [session lifecycle](session-lifecycle.md#session-
 ### Projects with a user interface
 
 A project with a UI sets up Storybook as part of its preferred setup. Stories
-render real components from fixture data, without a server, and cover each
-meaningful state (empty, loading, error, permission and phase variants), not
-only the happy path. Add `storybook`, `build-storybook` and `test-storybook`
-package scripts, where `test-storybook` renders every story and runs its play
+render real components from fixture data, without a server, and cover every
+state, pseudo-state and variant: data states (empty, loading, error,
+permission, phase), interaction pseudo-states (hover, focus-visible, active,
+disabled, invalid) and each prop variant that changes how the component looks,
+not only the happy path. A play function's simulated hover or click does not
+turn on CSS pseudo-classes such as `:hover`, so pseudo-state stories force the
+state, for example with a Storybook pseudo-states addon, or reach it for real,
+such as keyboard focus for `:focus-visible`. Each story with behaviour has a
+play function that asserts what the user sees. Add `storybook`,
+`build-storybook` and `test-storybook` package scripts, where `test-storybook` renders every story and runs its play
 function. Install Storybook through the project-owned setup, and register
 `build-storybook` and `test-storybook` as required `verification` checks so CI
 builds the stories and runs their play functions. Keep
