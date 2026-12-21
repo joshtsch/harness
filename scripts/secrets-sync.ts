@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { loadProjectsConfig } from "../src/project-config.js";
-import { describeTarget, hcpSettings, hcpSyncTokenEnv, isSyncTarget, pushSecrets, readOwnerHcpToken, syncTargets } from "../src/secret-sync.js";
+import { describeTarget, hcpOwnerAccountEnv, hcpSettings, isSyncTarget, pushSecrets, syncTargets } from "../src/secret-sync.js";
 import { checkReferencesFile, runWithWorkloadSecrets } from "../src/workload-secrets.js";
 
 const usage = `Usage: pnpm secrets:sync <project> --to ${syncTargets.join("|")} [--dry-run]`;
@@ -67,9 +67,9 @@ try {
     console.log(`Copied ${names.join(", ")} to ${destination}.`);
   } else {
     const tsx = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
-    // Read the owner's token here: op run strips OP_ACCOUNT, and a missing item then costs no service account request.
+    // Workload resolution strips OP_ACCOUNT. Carry only the account selection to the owner read.
     const env = target === "hcp"
-      ? { ...process.env, TFE_TOKEN: undefined, [hcpSyncTokenEnv]: await readOwnerHcpToken() }
+      ? { ...process.env, TFE_TOKEN: undefined, [hcpOwnerAccountEnv]: process.env.OP_ACCOUNT }
       : process.env;
     process.exitCode = await runWithWorkloadSecrets({
       env,

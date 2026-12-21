@@ -381,19 +381,19 @@ project's own `TF_CLOUD_ORGANIZATION` when the references file declares it,
 else an exported `TF_VAR_tfe_organization`. HCP sync accepts the user token
 only from the `credential` field of the API Credential item titled
 `HCP Terraform` in your 1Password Private vault. It ignores exported
-`TFE_TOKEN` values. That read
-runs as you before `op run` starts, unlocked by the 1Password app, with any
-inherited service account, Connect or session variables dropped and
-`OP_ACCOUNT` kept. The token reaches the resolved run only in its environment
-and leaves it only in the request's `Authorization` header. Save the item once in the 1Password app; no service
-account can read the Private vault
-([ADR-0021](../adr/0021-1password-for-secrets.md#custody-tiers)). Name a variable `TF_VAR_<name>` to use it as a
-Terraform input. The platform tools run without the synced names in their
+`TFE_TOKEN` values. After `op run` resolves the workload variables, the sync
+process reads the token as you through the 1Password app. It preserves your
+`OP_ACCOUNT` selection and drops service account, Connect and session
+settings for that read. The token stays in memory and is sent only in the
+HCP request's `Authorization` header. A failed vault read stops the sync
+before any HCP request. Save the item in the 1Password app
+([ADR-0021](../adr/0021-1password-for-secrets.md#custody-tiers)). Name a
+variable `TF_VAR_<name>` to use it as a Terraform input. The platform tools run without the synced names in their
 environment, so a variable such as `GH_TOKEN` cannot change how they sign in.
 Vercel stores `production` and `preview` values as sensitive by default. Its
 `development` values stay readable in the dashboard. HCP sync reserves
 `TFE_TOKEN`, `TFE_ADDRESS`, `TF_VAR_tfe_organization` and
-`HARNESS_HCP_SYNC_TOKEN` (its internal token handoff). Keep these names out of
+`HARNESS_HCP_SYNC_OP_ACCOUNT` (its internal 1Password account selection). Keep these names out of
 the workload references for an HCP sync. The first failing write stops the
 run. Each sync spends 1Password requests, so
 run it when a value changes, not on every deploy. Agents may run only

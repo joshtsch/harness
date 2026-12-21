@@ -17,11 +17,11 @@ export function isSyncTarget(value: string): value is SyncTarget {
 export const hcpTokenItem = "HCP Terraform";
 export const hcpTokenReference = `op://${custodyVault}/${hcpTokenItem}/credential`;
 
-/** Carries the 1Password token from the owner read to the resolved sync process. */
-export const hcpSyncTokenEnv = "HARNESS_HCP_SYNC_TOKEN";
+/** Preserves the owner's account selection across workload resolution, which strips OP_* settings. */
+export const hcpOwnerAccountEnv = "HARNESS_HCP_SYNC_OP_ACCOUNT";
 
-/** Keep owner settings, the token handoff and the Terraform token name out of workload copies. */
-export const hcpSettings = ["TFE_TOKEN", "TFE_ADDRESS", "TF_VAR_tfe_organization", hcpSyncTokenEnv];
+/** Keeps owner settings and the Terraform token name out of workload copies. */
+export const hcpSettings = ["TFE_TOKEN", "TFE_ADDRESS", "TF_VAR_tfe_organization", hcpOwnerAccountEnv];
 
 export interface HcpWorkspace {
   organization: string;
@@ -97,8 +97,11 @@ interface HcpVariable {
 }
 
 async function upsertHcpVariables(values: Record<string, string>, { organization, workspace }: HcpWorkspace, env: NodeJS.ProcessEnv): Promise<void> {
-  const credential = env[hcpSyncTokenEnv];
-  if (!credential) throw new Error("Missing the 1Password token for the resolved HCP run. Start secrets:sync without --resolved.");
+  const credential = await readOwnerHcpToken({
+    ...env,
+    OP_ACCOUNT: env[hcpOwnerAccountEnv],
+    TFE_TOKEN: undefined,
+  });
   const base = `${(env.TFE_ADDRESS ?? "https://app.terraform.io").replace(/\/+$/, "")}/api/v2`;
   const api = async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(`${base}${path}`, {
@@ -120,14 +123,11 @@ async function upsertHcpVariables(values: Record<string, string>, { organization
   }
 }
 
-/**
- * Reads the token as the owner (desktop app unlock, OP_ACCOUNT kept). Call it before `op run`, which strips every OP_ variable;
- * the token then reaches the resolved run only in its environment, never argv, files or output.
- */
-export async function readOwnerHcpToken(): Promise<string> {
+/** Reads the token as the owner after workload resolution. It never comes from an environment variable. */
+async function readOwnerHcpToken(env: NodeJS.ProcessEnv): Promise<string> {
   let credential;
   try {
-    credential = (await runOnePassword(["read", hcpTokenReference])).trim();
+    credential = (await runOnePassword(["read", hcpTokenReference], undefined, env)).trim();
   } catch (error) {
     throw new Error(`${error instanceof Error ? error.message : String(error)}\nSave your HCP Terraform user token in your ${custodyVault} vault as an API Credential titled "${hcpTokenItem}", with the field "credential".`);
   }

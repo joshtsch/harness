@@ -195,7 +195,7 @@ describe("pnpm secrets:sync", () => {
     const result = await run(["app", "--to", "hcp"], { TFE_ADDRESS: address, OP_SERVICE_ACCOUNT_TOKEN: "inherited", OP_CONNECT_HOST: "http://connect", OP_ACCOUNT: "owner-account" });
     expect(result.status).toBe(0);
     expect(calls()).toContain("read-account owner-account\n");
-    expect(calls().indexOf("op read")).toBeLessThan(calls().indexOf("op run"));
+    expect(calls().indexOf("op run")).toBeLessThan(calls().indexOf("op read"));
     expect(calls()).toContain("op read op://Private/HCP Terraform/credential\n");
     expect(calls()).not.toContain("read-not-as-owner");
     expect(calls() + result.output).not.toContain(vaultMark);
@@ -233,24 +233,25 @@ describe("pnpm secrets:sync", () => {
     const { requests, address } = await startHcp();
     const result = await run(["app", "--to", "hcp"], { TFE_ADDRESS: address, TFE_TOKEN: ownerMark, FAKE_OP_NO_ITEM: "1" });
     expect(result.status).toBe(1);
-    expect(calls()).not.toContain("op run");
+    expect(calls()).toContain("op read op://Private/HCP Terraform/credential\n");
     expect(result.output).toContain('titled "HCP Terraform", with the field "credential"');
     expect(requests).toEqual([]);
   });
 
-  it("rejects an exported TFE_TOKEN when the resolved HCP run has no 1Password token", async () => {
+  it("reads 1Password in the resolved HCP run even with inherited credentials", async () => {
     const { run, calls } = setup(["hcp: {}"]);
     const { requests, address } = await startHcp();
     const result = await run(["app", "--to", "hcp", "--resolved"], {
-      ...values, TFE_ADDRESS: address, TFE_TOKEN: ownerMark,
+      ...values, TFE_ADDRESS: address, TFE_TOKEN: ownerMark, HARNESS_HCP_SYNC_TOKEN: ownerMark,
+      FAKE_OP_NO_ITEM: "1",
     });
     expect(result.status).toBe(1);
-    expect(result.output).toContain("Missing the 1Password token");
-    expect(calls()).toBe("");
+    expect(result.output).toContain('titled "HCP Terraform", with the field "credential"');
+    expect(calls()).toContain("op read op://Private/HCP Terraform/credential\n");
     expect(requests).toEqual([]);
   });
 
-  it.each(["TFE_ADDRESS", "TFE_TOKEN", "HARNESS_HCP_SYNC_TOKEN"])("refuses hcp when %s is in the workload references", async (name) => {
+  it.each(["TFE_ADDRESS", "TFE_TOKEN", "HARNESS_HCP_SYNC_OP_ACCOUNT"])("refuses hcp when %s is in the workload references", async (name) => {
     const { run, calls } = setup(["hcp: {}"]);
     writeFileSync(join(directory, "checkout", ".env.op"), `${name}=op://app/runtime/${name}\n`);
     const result = await run(["app", "--to", "hcp"], { TFE_ADDRESS: "http://127.0.0.1:9" });

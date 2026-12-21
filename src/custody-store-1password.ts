@@ -26,9 +26,9 @@ export function onePasswordCommand(args: string[], input?: string): [string, str
 }
 
 /** Spawns `op` with the owner environment; the desktop app unlock authenticates it. */
-export async function runOnePassword(args: string[], input?: string): Promise<string> {
+export async function runOnePassword(args: string[], input?: string, env = process.env): Promise<string> {
   return await new Promise((resolve, reject) => {
-    const child = spawn(...onePasswordCommand(args, input), { stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], env: ownerEnvironment() });
+    const child = spawn(...onePasswordCommand(args, input), { stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"], env: ownerEnvironment(env) });
     let stdout = "";
     let stderr = "";
     child.stdout!.on("data", (chunk: Buffer) => { stdout += chunk; });
