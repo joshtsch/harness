@@ -373,8 +373,8 @@ The local page that shows the owner's sessions, change requests, review state an
 _Avoid_: Supervisor, dashboard
 
 **Manual review approval**:
-A successful `manual-review` check from the harness review App on a change request's current head commit, posted only after the owner's review. Any new head commit leaves the change request unapproved.
-_Avoid_: Chat approval, LGTM
+Under the [current manual review rule](harness-skills/manual-review/SKILL.md#the-rule), the owner approves a change request in chat at a named head commit, and a new head voids that approval. Recording that approval as a successful `manual-review` check from the harness review App is planned under [#361](https://github.com/joshtsch/harness/issues/361).
+_Avoid_: LGTM, approval without a named commit
 
 **Review list**:
 The running list of open change requests with each one's head commit, paired review state and manual review approval.
