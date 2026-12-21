@@ -17,11 +17,8 @@ export function isSyncTarget(value: string): value is SyncTarget {
 export const hcpTokenItem = "HCP Terraform";
 export const hcpTokenReference = `op://${custodyVault}/${hcpTokenItem}/credential`;
 
-/** Preserves the owner's account selection across workload resolution, which strips OP_* settings. */
-export const hcpOwnerAccountEnv = "HARNESS_HCP_SYNC_OP_ACCOUNT";
-
 /** Keeps owner settings and the Terraform token name out of workload copies. */
-export const hcpSettings = ["TFE_TOKEN", "TFE_ADDRESS", "TF_VAR_tfe_organization", hcpOwnerAccountEnv];
+export const hcpSettings = ["TFE_TOKEN", "TFE_ADDRESS", "TF_VAR_tfe_organization"];
 
 export interface HcpWorkspace {
   organization: string;
@@ -45,15 +42,14 @@ export function describeTarget(target: SyncTarget, targets: SecretSyncTargets, h
 }
 
 export interface PushOptions {
-  target: SyncTarget;
+  target: Exclude<SyncTarget, "hcp">;
   targets: SecretSyncTargets;
   values: Record<string, string>;
   cwd: string;
   env: NodeJS.ProcessEnv;
-  hcp?: HcpWorkspace;
 }
 
-export async function pushSecrets({ target, targets, values, cwd, env, hcp }: PushOptions): Promise<void> {
+export async function pushSecrets({ target, targets, values, cwd, env }: PushOptions): Promise<void> {
   // A synced name such as GH_TOKEN or VERCEL_TOKEN must not change how the platform CLI signs in.
   const cliEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !Object.hasOwn(values, name)));
   const names = Object.keys(values);
@@ -74,9 +70,6 @@ export async function pushSecrets({ target, targets, values, cwd, env, hcp }: Pu
       for (const name of names) await runWithStdin("gh", ["secret", "set", name, "--repo", repo, ...(environment ? ["--env", environment] : [])], values[name]!, cwd, cliEnv);
       return;
     }
-    case "hcp":
-      await upsertHcpVariables(values, hcp!, cliEnv);
-      return;
   }
 }
 
@@ -96,12 +89,12 @@ interface HcpVariable {
   attributes: { key: string; category: string };
 }
 
-async function upsertHcpVariables(values: Record<string, string>, { organization, workspace }: HcpWorkspace, env: NodeJS.ProcessEnv): Promise<void> {
-  const credential = await readOwnerHcpToken({
-    ...env,
-    OP_ACCOUNT: env[hcpOwnerAccountEnv],
-    TFE_TOKEN: undefined,
-  });
+export async function pushHcpSecrets(
+  values: Record<string, string>,
+  { organization, workspace }: HcpWorkspace,
+  env: NodeJS.ProcessEnv,
+  credential: string,
+): Promise<void> {
   const base = `${(env.TFE_ADDRESS ?? "https://app.terraform.io").replace(/\/+$/, "")}/api/v2`;
   const api = async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(`${base}${path}`, {
@@ -123,8 +116,8 @@ async function upsertHcpVariables(values: Record<string, string>, { organization
   }
 }
 
-/** Reads the token as the owner after workload resolution. It never comes from an environment variable. */
-async function readOwnerHcpToken(env: NodeJS.ProcessEnv): Promise<string> {
+/** Reads the token as the owner, outside the workload process. */
+export async function readOwnerHcpToken(env: NodeJS.ProcessEnv): Promise<string> {
   let credential;
   try {
     credential = (await runOnePassword(["read", hcpTokenReference], undefined, env)).trim();
