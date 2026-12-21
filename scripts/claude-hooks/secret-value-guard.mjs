@@ -8,7 +8,13 @@ import { resolve } from "node:path";
 
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
-const toolInput = JSON.parse(input || "{}").tool_input ?? {};
+let toolInput;
+try {
+  toolInput = JSON.parse(input || "{}").tool_input ?? {};
+} catch {
+  console.error("Harness secret value guard could not read the tool call; retry it.");
+  process.exit(2);
+}
 const edits = Array.isArray(toolInput.edits) ? toolInput.edits.map((edit) => edit?.new_string) : [];
 const texts = [toolInput.content, toolInput.new_string, toolInput.new_source, toolInput.command, ...edits].filter((text) => typeof text === "string");
 // Every pattern in src/secret-values.ts needs one of these words or prefixes.

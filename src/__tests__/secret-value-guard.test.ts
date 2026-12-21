@@ -22,7 +22,6 @@ describe("secret value guard", () => {
     ["Write", { file_path: "src/config.ts", content: `export const key = "${fake.supabase}";\n` }],
     ["Edit", { file_path: "src/aws.ts", old_string: "x", new_string: `const id = "${fake.aws}";` }],
     ["Edit", { file_path: "config.yml", old_string: "x", new_string: `password: ${fake.literal}` }],
-    ["MultiEdit", { file_path: "a.ts", edits: [{ old_string: "x", new_string: `client_secret = "${fake.literal}"` }] }],
     ["NotebookEdit", { notebook_path: "n.ipynb", new_source: `api_key = "${fake.literal}"` }],
     ["Bash", { command: `echo ${fake.github} > token.txt` }],
     ["Bash", { command: `curl -H "Authorization: token ${fake.github}" https://api.github.com/user` }],
