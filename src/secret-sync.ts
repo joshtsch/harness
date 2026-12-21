@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { delimiter, join } from "node:path";
+import { custodyVault, runOnePassword } from "./custody-store-1password.js";
 import type { SecretSyncTargets } from "./project-config.js";
 
 // Copies resolved run-time variables to a hosting platform (ADR-0021, hosted copies).
@@ -12,7 +13,11 @@ export function isSyncTarget(value: string): value is SyncTarget {
   return (syncTargets as readonly string[]).includes(value);
 }
 
-/** Settings the hcp target reads from the owner's environment; a workload variable of the same name would replace them under op run. */
+/** Item holding the owner's HCP Terraform user token (tier 4), in the Private vault, which no service account can read. */
+export const hcpTokenItem = "HCP Terraform";
+export const hcpTokenReference = `op://${custodyVault}/${hcpTokenItem}/credential`;
+
+/** Keeps owner settings and the Terraform token name out of workload copies. */
 export const hcpSettings = ["TFE_TOKEN", "TFE_ADDRESS", "TF_VAR_tfe_organization"];
 
 export interface HcpWorkspace {
@@ -37,15 +42,14 @@ export function describeTarget(target: SyncTarget, targets: SecretSyncTargets, h
 }
 
 export interface PushOptions {
-  target: SyncTarget;
+  target: Exclude<SyncTarget, "hcp">;
   targets: SecretSyncTargets;
   values: Record<string, string>;
   cwd: string;
   env: NodeJS.ProcessEnv;
-  hcp?: HcpWorkspace;
 }
 
-export async function pushSecrets({ target, targets, values, cwd, env, hcp }: PushOptions): Promise<void> {
+export async function pushSecrets({ target, targets, values, cwd, env }: PushOptions): Promise<void> {
   // A synced name such as GH_TOKEN or VERCEL_TOKEN must not change how the platform CLI signs in.
   const cliEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !Object.hasOwn(values, name)));
   const names = Object.keys(values);
@@ -66,9 +70,6 @@ export async function pushSecrets({ target, targets, values, cwd, env, hcp }: Pu
       for (const name of names) await runWithStdin("gh", ["secret", "set", name, "--repo", repo, ...(environment ? ["--env", environment] : [])], values[name]!, cwd, cliEnv);
       return;
     }
-    case "hcp":
-      await upsertHcpVariables(values, hcp!, cliEnv);
-      return;
   }
 }
 
@@ -88,9 +89,12 @@ interface HcpVariable {
   attributes: { key: string; category: string };
 }
 
-async function upsertHcpVariables(values: Record<string, string>, { organization, workspace }: HcpWorkspace, env: NodeJS.ProcessEnv): Promise<void> {
-  const credential = env.TFE_TOKEN;
-  if (!credential) throw new Error("Set TFE_TOKEN to your HCP Terraform user token to sync to hcp.");
+export async function pushHcpSecrets(
+  values: Record<string, string>,
+  { organization, workspace }: HcpWorkspace,
+  env: NodeJS.ProcessEnv,
+  credential: string,
+): Promise<void> {
   const base = `${(env.TFE_ADDRESS ?? "https://app.terraform.io").replace(/\/+$/, "")}/api/v2`;
   const api = async (path: string, method = "GET", body?: unknown) => {
     const response = await fetch(`${base}${path}`, {
@@ -110,4 +114,16 @@ async function upsertHcpVariables(values: Record<string, string>, { organization
     if (match) await api(`/workspaces/${found.id}/vars/${match.id}`, "PATCH", { data: { type: "vars", id: match.id, attributes } });
     else await api(`/workspaces/${found.id}/vars`, "POST", { data: { type: "vars", attributes } });
   }
+}
+
+/** Reads the token as the owner, outside the workload process. */
+export async function readOwnerHcpToken(env: NodeJS.ProcessEnv): Promise<string> {
+  let credential;
+  try {
+    credential = (await runOnePassword(["read", hcpTokenReference], undefined, env)).trim();
+  } catch (error) {
+    throw new Error(`${error instanceof Error ? error.message : String(error)}\nSave your HCP Terraform user token in your ${custodyVault} vault as an API Credential titled "${hcpTokenItem}", with the field "credential".`);
+  }
+  if (credential === "" || /\s/.test(credential)) throw new Error(`${hcpTokenReference} must hold exactly one token.`);
+  return credential;
 }

@@ -57,6 +57,8 @@ export interface RunWithWorkloadSecretsOptions {
   harnessRoot: string;
   home?: string;
   env?: NodeJS.ProcessEnv;
+  /** Collects sensitive stdout through a private process pipe. Never log these chunks. */
+  onOutput?: (chunk: Buffer) => void;
 }
 
 const forwardedSignals = ["SIGTERM", "SIGHUP"] as const;
@@ -67,25 +69,28 @@ const ignore = () => {};
  * Runs `command` with the workload's variables injected and resolves to its exit status.
  * The token is set only for the provider CLI: never in this process, and `env -u` strips it before the command starts.
  */
-export async function runWithWorkloadSecrets({ workload, references, command, cwd, harnessRoot, home, env = process.env }: RunWithWorkloadSecretsOptions): Promise<number> {
+export async function runWithWorkloadSecrets({ workload, references, command, cwd, harnessRoot, home, env = process.env, onOutput }: RunWithWorkloadSecretsOptions): Promise<number> {
   if (command.length === 0) throw new Error("No command to run.");
   const credential = readWorkloadToken(workload, harnessRoot, home);
   checkReferencesFile(references);
   // Inherited OP_* settings (Connect host, sessions, accounts) could change how op authenticates.
   const childEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith("OP_")));
   // `--` keeps a command starting with "-" from being read as an env option; BSD env still treats a leading NAME=value as an assignment.
-  const child = spawn("op", ["run", "--env-file", references, "--", "env", "-u", "OP_SERVICE_ACCOUNT_TOKEN", "--", ...command], {
+  // The capture path keeps unmasked values on a private pipe and discards stderr.
+  const outputFlags = onOutput ? ["--no-masking"] : [];
+  const child = spawn("op", ["run", ...outputFlags, "--env-file", references, "--", "env", "-u", "OP_SERVICE_ACCOUNT_TOKEN", "--", ...command], {
     cwd,
-    stdio: "inherit",
+    stdio: onOutput ? ["ignore", "pipe", "ignore"] : "inherit",
     env: { ...childEnv, OP_SERVICE_ACCOUNT_TOKEN: credential },
   });
+  if (onOutput) child.stdout!.on("data", onOutput);
   const forward = (signal: NodeJS.Signals) => child.kill(signal);
   for (const signal of forwardedSignals) process.on(signal, forward);
   process.on("SIGINT", ignore);
   try {
     return await new Promise<number>((resolve, reject) => {
       child.once("error", (error: NodeJS.ErrnoException) => reject(new Error(error.code === "ENOENT" ? "The 1Password CLI (op) is not installed or not on PATH." : `op run failed to start: ${error.message}`)));
-      child.once("exit", (status, signal) => resolve(status ?? (signal ? 128 + (constants.signals[signal] ?? 0) : 1)));
+      child.once(onOutput ? "close" : "exit", (status: number | null, signal: NodeJS.Signals | null) => resolve(status ?? (signal ? 128 + (constants.signals[signal] ?? 0) : 1)));
     });
   } finally {
     for (const signal of forwardedSignals) process.off(signal, forward);

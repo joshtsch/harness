@@ -123,9 +123,11 @@ custody store module, so the next provider switch is one new adapter
   `bitwarden` override, which is removed with #348. The
   migration opens both adapters explicitly and copies items
   through the interface.
-- Workload variables are a separate module: they use service account tokens,
-  per-workload vaults and the daily request cap, and their values never return
-  to harness code.
+- Workload variables use service account tokens, per-workload vaults and the
+  daily request cap. Ordinary runtime injection keeps values in the workload
+  process. For owner-run HCP sync, the workload process sends the resolved
+  values through a private process pipe to the owner process for the HCP
+  request. The owner token stays in the owner process.
 
 ### Custody tiers
 
@@ -133,6 +135,14 @@ ADR-0019's tiers are unchanged. Tier 3 values may live in a workload vault.
 Tier 4 values, such as keys that can move money, the `TFE_TOKEN` user token,
 Supabase service-role keys and database passwords, stay in the owner's Private
 vault or another vault no service account can read.
+
+Owner-run commands that need a tier 4 value read it themselves as the owner,
+with inherited service account, Connect and session variables dropped, so the
+desktop app unlock authenticates the read. `pnpm secrets:sync --to hcp` reads
+the HCP Terraform user token only from the Private vault item
+`HCP Terraform` (field `credential`). It ignores exported `TFE_TOKEN` values
+([#374](https://github.com/joshtsch/harness/issues/374)). The secret guard keeps
+agents from running those commands.
 
 ## Consequences
 

@@ -366,23 +366,38 @@ secret_sync:
 ```
 
 `--dry-run` checks the configuration and references file and prints the
-variable names and the target; it makes no 1Password request. Without it, the
-command re-runs itself under `op run` and writes each value only on the
-platform tool's standard input or in an HTTPS request body, never in arguments,
-files or output:
+variable names and the target. It makes no 1Password request. A live sync
+resolves the workload variables with `op run` and sends them to the platform
+on standard input or in an HTTPS request body. The values stay out of
+arguments, files, and terminal output.
 
 | Target | Write |
 | --- | --- |
 | `workers` | `wrangler secret bulk` with a JSON object on stdin, run in the checkout; its `node_modules/.bin` is searched first |
 | `vercel` | `vercel env add NAME <environment> --force --yes` per variable, value on stdin |
-| `hcp` | HCP Terraform workspace variables API: updates or creates `env` variables with `sensitive = true`, using the owner's `TFE_TOKEN` and `TFE_ADDRESS` (default `https://app.terraform.io`) |
+| `hcp` | HCP Terraform workspace variables API: updates or creates `env` variables with `sensitive = true`, using the owner's HCP Terraform user token and `TFE_ADDRESS` (default `https://app.terraform.io`) |
 | `github` | `gh secret set NAME --repo <repo> [--env <environment>]` per variable, value on stdin |
 
-`hcp` uses the project's `hcp_workspace`, in `hcp_organization` or else
-`TF_VAR_tfe_organization`. Name a variable `TF_VAR_<name>` to use it as a
-Terraform input. The platform tools run without the synced names in their
+`hcp` uses the project's `hcp_workspace`, in `hcp_organization`, else the
+project's own `TF_CLOUD_ORGANIZATION` when the references file declares it,
+else an exported `TF_VAR_tfe_organization`. HCP sync accepts the user token
+only from the `credential` field of the API Credential item titled
+`HCP Terraform` in your 1Password Private vault. It ignores exported
+`TFE_TOKEN` values. The sync process reads the token as you through the
+1Password app before `op run` resolves the workload variables. It preserves
+your `OP_ACCOUNT` selection and drops service account, Connect and session
+settings for that read. Only the workload values return through a process
+pipe. The owner token stays in the process that reads it and is sent only
+in the HCP request's `Authorization` header. A failed vault read stops the
+sync before workload resolution or any HCP request. Save the item in the 1Password app
+([ADR-0021](../adr/0021-1password-for-secrets.md#custody-tiers)). Name a
+variable `TF_VAR_<name>` to use it as a Terraform input. The platform tools run without the synced names in their
 environment, so a variable such as `GH_TOKEN` cannot change how they sign in.
-Vercel stores `production` and `preview` values as sensitive by default; `development` values stay readable in the dashboard. A workload variable named `TFE_TOKEN`, `TFE_ADDRESS` or `TF_VAR_tfe_organization` cannot go to `hcp`, because the sync reads those from your own environment. The first failing write stops the run. Each sync spends 1Password requests, so
+Vercel stores `production` and `preview` values as sensitive by default. Its
+`development` values stay readable in the dashboard. HCP sync reserves
+`TFE_TOKEN`, `TFE_ADDRESS` and `TF_VAR_tfe_organization`. Keep these names out of
+the workload references for an HCP sync. The first failing write stops the
+run. Each sync spends 1Password requests, so
 run it when a value changes, not on every deploy. Agents may run only
 `--dry-run`; the secret guard blocks the rest and sends the user to their own
 terminal.
