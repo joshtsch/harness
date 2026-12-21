@@ -93,6 +93,9 @@ export async function runWithWorkloadSecrets({ workload, references, command, cw
   }
 }
 
+/** The name every committed references file uses; the commit guard, `pnpm check:references` and project CI check its content. */
+export const referencesFileName = ".env.op";
+
 const runtimeReference = /^([A-Za-z_][A-Za-z0-9_]*)=op:\/\/([A-Za-z0-9_. -]+)\/runtime\/([A-Za-z_][A-Za-z0-9_]*)$/;
 
 /** Line numbers that are neither blank nor `NAME=op://<vault>/runtime/NAME` with the field named after its variable. */
@@ -100,6 +103,14 @@ export function badRuntimeReferenceLines(text: string): number[] {
   return text.split(/\r?\n/).flatMap((line, index) => {
     const match = runtimeReference.exec(line);
     return line === "" || (match && match[1] === match[3]) ? [] : [index + 1];
+  });
+}
+
+/** One message per references file that holds a line other than a blank or a runtime reference, naming line numbers only since a bad line may be a pasted value. */
+export function referencesFilesViolations(files: { path: string; text: string }[]): string[] {
+  return files.flatMap(({ path, text }) => {
+    const bad = badRuntimeReferenceLines(text);
+    return bad.length ? [`${path} may hold only blank lines and NAME=op://<vault>/runtime/NAME references; fix line ${bad.join(", ")}`] : [];
   });
 }
 

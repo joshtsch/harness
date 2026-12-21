@@ -2,10 +2,11 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { createHash } from "node:crypto";
 import { lstat, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { stringify } from "yaml";
 import { requireProjectQuality, type ProjectDefinition, type WorkflowCommand } from "./project-config.js";
 import { findSensitiveContent } from "./sensitive-content.js";
+import { referencesFileName, referencesFilesViolations } from "./workload-secrets.js";
 import type { SetupCommandRunner } from "./session/project-setup.js";
 
 const execute = promisify(execFile);
@@ -72,6 +73,42 @@ export const localStandardsProofStep = {
   run: proofScript,
 };
 
+// gitleaks is built from its Go module, so the Go checksum database verifies the pinned version.
+export const gitleaksModule = "github.com/zricethezav/gitleaks/v8@v8.30.1";
+export const referencesCheckName = "References files";
+export const secretScanName = "Secret scan";
+const pullRequestOnly = "github.event_name == 'pull_request'";
+
+// Mirrors badRuntimeReferenceLines for projects that do not carry the harness. Prints line numbers only: a bad line may be a pasted value.
+export const referencesCheckScript = `status=0
+while IFS= read -r -d '' file; do
+  [ "\${file##*/}" = "${referencesFileName}" ] || continue
+  lines=$(sed 's/\\r$//' "$file" | { grep -nvE '^$|^([A-Za-z_][A-Za-z0-9_]*)=op://[A-Za-z0-9_. -]+/runtime/\\1$' || true; } | cut -d: -f1 | paste -sd, -)
+  if [ -n "$lines" ]; then
+    echo "::error file=$file::$file may hold only blank lines and NAME=op://<vault>/runtime/NAME references; fix line $lines and set the value in 1Password"
+    status=1
+  fi
+done < <(git ls-files -z)
+exit "$status"
+`;
+
+// Scans only the pull request's own commits, so findings in older history do not fail every project at once.
+export const secretScanScript = `go install ${gitleaksModule}
+"$(go env GOPATH)/bin/gitleaks" git --redact --verbose --no-banner --log-opts="$BASE_SHA..$HEAD_SHA" .
+`;
+
+// Never skipped by the local standards proof, like the harness's sensitive-content scan: attestation proves the owner's checks ran, not that nothing leaked.
+export const secretProtectionSteps = [
+  { name: referencesCheckName, run: referencesCheckScript },
+  { name: "Install Go for gitleaks", if: pullRequestOnly, uses: "actions/setup-go@v5", with: { "go-version": "stable", cache: false } },
+  {
+    name: secretScanName,
+    if: pullRequestOnly,
+    env: { BASE_SHA: "${{ github.event.pull_request.base.sha }}", HEAD_SHA: "${{ github.event.pull_request.head.sha }}" },
+    run: secretScanScript,
+  },
+];
+
 // A narrow generated contract makes it possible to verify what CI actually runs.
 // Existing custom workflows remain untouched and require separate onboarding.
 export function projectStandardsWorkflow(project: ProjectDefinition): string {
@@ -89,7 +126,9 @@ export function projectStandardsWorkflow(project: ProjectDefinition): string {
       env: { HARNESS_ROOT: "${{ github.workspace }}", HARNESS_PROJECT_NAME: project.name },
       steps: [
         localStandardsProofStep,
-        { uses: "actions/checkout@v4", if: skipWhenAttested, with: { "persist-credentials": false } },
+        // The secret scan needs the pull request's base commit, so pull requests fetch full history.
+        { uses: "actions/checkout@v4", with: { "persist-credentials": false, "fetch-depth": "${{ github.event_name == 'pull_request' && 0 || 1 }}" } },
+        ...secretProtectionSteps,
         { name: "Project setup", if: skipWhenAttested, run: shellCommand({ command: "bash", args: [project.setupScript, "bootstrap"], required: true }) },
         ...checks(project).map((command, index) => ({ name: `Check ${index + 1}`, if: skipWhenAttested, run: shellCommand(command), ...(command.required ? {} : { "continue-on-error": true }) })),
       ],
@@ -196,11 +235,19 @@ async function requireEnvIgnored(options: StandardsOptions): Promise<void> {
   if (problems.length) throw new Error(`.env files must be ignored at any depth: ${problems.join("; ")}. Add ${envIgnoreLines.map((line) => `"${line}"`).join(", ")} to .gitignore through the project's issue-bound worktree and change request`);
 }
 
+// Fails without editing, like requireEnvIgnored: a value in a references file moves to 1Password through the project's own change request.
+async function requireReferencesOnly(options: StandardsOptions): Promise<void> {
+  const paths = (await commandOutput(options, "git", ["ls-files", "-z"])).split("\0").filter((path) => path && posix.basename(path) === referencesFileName);
+  const violations = referencesFilesViolations(await Promise.all(paths.map(async (path) => ({ path, text: await readFile(join(options.path, path), "utf8") }))));
+  if (violations.length) throw new Error(`${violations.join("; ")}. Move each value into the workload's 1Password vault and keep only its reference`);
+}
+
 export async function validateLocalStandards(options: StandardsOptions): Promise<{ status: "locally-validated"; fingerprint: string; optionalFailures: number; checks: number; warnings: string[] }> {
   const commands = checks(options.project);
   if (options.bootstrap) await requireBootstrap(options);
   await readFile(join(options.path, options.project.setupScript));
   await requireEnvIgnored(options);
+  await requireReferencesOnly(options);
   if (options.bootstrap) await commandOutput(options, "bash", [options.project.setupScript, "bootstrap"]);
   const before = await snapshot(options);
   let optionalFailures = 0;
@@ -267,7 +314,8 @@ export async function verifyRemoteStandards(project: ProjectDefinition, run: Set
     if (!latest || latest.head_sha !== sha || latest.status !== "completed" || latest.conclusion !== "success") return blocked("CI has not succeeded for the current integration commit", "wait for or repair the integration-branch standards run");
     const jobs = await api(`actions/runs/${latest.id}/jobs?per_page=100`);
     const job = jobs.jobs?.find((entry: any) => entry.name === standardsCheckName);
-    if (!job || job.conclusion !== "success" || !checks(project).every((check, index) => !check.required || job.steps?.some((step: any) => step.name === `Check ${index + 1}` && step.conclusion === "success"))) {
+    const succeeded = (name: string) => job.steps?.some((step: any) => step.name === name && step.conclusion === "success");
+    if (!job || job.conclusion !== "success" || !succeeded(referencesCheckName) || !checks(project).every((check, index) => !check.required || succeeded(`Check ${index + 1}`))) {
       return blocked("required CI steps did not succeed", "repair skipped or failed project checks");
     }
     const protection = await api(`branches/${encodeURIComponent(project.defaultBranch)}/protection`);

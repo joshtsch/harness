@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parse, stringify } from "yaml";
-import { attestLocalGates, harnessLocalGates, localStandardsProofStep, missingStorybookWarning, projectStandardsWorkflow, runStandardsCommand, skipWhenAttested, publishBootstrap, standardsCheckName, validateLocalStandards, verifyRemoteStandards } from "../src/project-standards.js";
+import { attestLocalGates, harnessLocalGates, localStandardsProofStep, missingStorybookWarning, projectStandardsWorkflow, referencesCheckName, referencesCheckScript, runStandardsCommand, secretProtectionSteps, secretScanName, skipWhenAttested, publishBootstrap, standardsCheckName, validateLocalStandards, verifyRemoteStandards } from "../src/project-standards.js";
+import { badRuntimeReferenceLines } from "../src/workload-secrets.js";
 import type { ProjectDefinition } from "../src/project-config.js";
 import type { SetupCommandRunner } from "../src/session/project-setup.js";
 
@@ -64,6 +65,18 @@ describe("local standards", () => {
     await mkdir(join(path, "packages/web/.storybook"));
     await writeFile(join(path, "packages/web/.storybook/main.ts"), "export default {};\n");
     await expect(validateLocalStandards({ project, path })).resolves.toMatchObject({ warnings: [] });
+  });
+  it("rejects a tracked .env.op that holds anything but runtime references, naming line numbers only", async () => {
+    const path = await repository();
+    await writeFile(join(path, ".gitignore"), ".env\n.env.*\n*.env\n!.env.example\n!.env.op\n");
+    await mkdir(join(path, "infrastructure"));
+    await writeFile(join(path, "infrastructure/.env.op"), "API_TOKEN=op://app/runtime/API_TOKEN\n\nDB_URL=postgres-value-not-a-reference\n");
+    await exec("git", ["add", "."], { cwd: path });
+    const failure = validateLocalStandards({ project, path });
+    await expect(failure).rejects.toThrow("infrastructure/.env.op may hold only blank lines and NAME=op://<vault>/runtime/NAME references; fix line 3");
+    await expect(failure).rejects.not.toThrow("postgres-value");
+    await writeFile(join(path, "infrastructure/.env.op"), "API_TOKEN=op://app/runtime/API_TOKEN\n");
+    await expect(validateLocalStandards({ project, path })).resolves.toMatchObject({ status: "locally-validated" });
   });
   it("requires every .env file to be ignored and reports tracked ones without untracking", async () => {
     const path = await repository();
@@ -149,7 +162,7 @@ function provider(overrides: Record<string, unknown> = {}): SetupCommandRunner {
     "branches/main": { commit: { sha } },
     [`contents/.github/workflows/standards.yml?ref=${sha}`]: { encoding: "base64", content: Buffer.from(projectStandardsWorkflow(project)).toString("base64") },
     [`actions/workflows/standards.yml/runs?head_sha=${sha}&branch=main&event=push&per_page=1`]: { workflow_runs: [{ id: 12, head_sha: sha, status: "completed", conclusion: "success" }] },
-    "actions/runs/12/jobs?per_page=100": { jobs: [{ name: standardsCheckName, conclusion: "success", steps: [{ name: "Check 1", conclusion: "success" }, { name: "Check 2", conclusion: "success" }] }] },
+    "actions/runs/12/jobs?per_page=100": { jobs: [{ name: standardsCheckName, conclusion: "success", steps: [{ name: referencesCheckName, conclusion: "success" }, { name: "Check 1", conclusion: "success" }, { name: "Check 2", conclusion: "success" }] }] },
     "branches/main/protection": { required_status_checks: { strict: true, contexts: [standardsCheckName] }, enforce_admins: { enabled: true } },
     ...overrides,
   };
@@ -175,6 +188,8 @@ describe("remote standards", () => {
     const sha = "a".repeat(40);
     await expect(verifyRemoteStandards(project, provider({ [`contents/.github/workflows/standards.yml?ref=${sha}`]: { encoding: "base64", content: Buffer.from("unverified workflow").toString("base64") } }))).resolves.toMatchObject({ status: "blocked" });
     await expect(verifyRemoteStandards(project, provider({ "actions/runs/12/jobs?per_page=100": { jobs: [] } }))).resolves.toMatchObject({ status: "blocked" });
+    const withoutReferences = { jobs: [{ name: standardsCheckName, conclusion: "success", steps: [{ name: "Check 1", conclusion: "success" }, { name: "Check 2", conclusion: "success" }] }] };
+    await expect(verifyRemoteStandards(project, provider({ "actions/runs/12/jobs?per_page=100": withoutReferences }))).resolves.toMatchObject({ status: "blocked" });
     await expect(verifyRemoteStandards(project, provider({ [`actions/workflows/standards.yml/runs?head_sha=${sha}&branch=main&event=push&per_page=1`]: { workflow_runs: [] } }))).resolves.toMatchObject({ status: "blocked" });
   });
   it("keeps denied/unavailable and unsupported providers explicit without leaking output", async () => {
@@ -206,6 +221,20 @@ it("scans committed PR content with an empty staging area and never echoes findi
   }
 });
 
+it("check:references fails on a tracked .env.op value without echoing it, and passes on references", async () => {
+  const path = await repository();
+  await writeFile(join(path, ".env.op"), "TOKEN=op://app/runtime/TOKEN\nPASTED=value-that-must-not-print\n");
+  await exec("git", ["add", "-f", ".env.op"], { cwd: path });
+  const script = resolve("scripts/check-references.ts");
+  const loader = resolve("node_modules/tsx/dist/loader.mjs");
+  const failure = await exec(process.execPath, ["--import", loader, script], { cwd: path }).then(() => undefined, (error: { code: number; stderr: string; stdout: string }) => error);
+  expect(failure?.code).toBe(1);
+  expect(failure?.stderr).toContain(".env.op may hold only blank lines and NAME=op://<vault>/runtime/NAME references; fix line 2");
+  expect(`${failure?.stderr}${failure?.stdout}`).not.toContain("value-that-must-not-print");
+  await writeFile(join(path, ".env.op"), "TOKEN=op://app/runtime/TOKEN\n");
+  expect((await exec(process.execPath, ["--import", loader, script], { cwd: path })).stdout).toContain("1 references file checked; each holds only 1Password references");
+});
+
 it("prepares and validates a registered project without resolving unrelated provider targets", async () => {
   const root = await repository();
   const path = join(root, "planned");
@@ -226,13 +255,38 @@ it("prepares and validates a registered project without resolving unrelated prov
 });
 
 describe("local gate proof", () => {
-  it("lets a pull request skip every generated project step except the proof", () => {
+  it("lets a pull request skip every generated project step except the proof, checkout and secret protection", () => {
     const workflow = parse(projectStandardsWorkflow(project));
-    const [proof, ...rest] = workflow.jobs.standards.steps;
+    const [proof, checkout, ...rest] = workflow.jobs.standards.steps;
     expect(workflow.permissions).toEqual({ contents: "read", statuses: "read" });
     expect(proof).toEqual(localStandardsProofStep);
     expect(proof.if).toBe("github.event_name == 'pull_request' && vars.LOCAL_GATES == 'allow' && github.event.pull_request.head.repo.full_name == github.repository");
-    expect(rest.every((step: { if?: string }) => step.if === skipWhenAttested)).toBe(true);
+    expect(checkout).toEqual({ uses: "actions/checkout@v4", with: { "persist-credentials": false, "fetch-depth": "${{ github.event_name == 'pull_request' && 0 || 1 }}" } });
+    expect(rest.slice(0, secretProtectionSteps.length)).toEqual(secretProtectionSteps);
+    expect(rest.slice(secretProtectionSteps.length).every((step: { if?: string }) => step.if === skipWhenAttested)).toBe(true);
+  });
+  it("keeps the harness secret scan identical to the generated project steps", async () => {
+    const steps: { name?: string }[] = parse(await readFile(resolve(".github/workflows/quality.yml"), "utf8")).jobs.quality.steps;
+    const generated = secretProtectionSteps.filter((step) => step.name !== referencesCheckName);
+    expect(steps.filter((step) => generated.some((candidate) => candidate.name === step.name))).toEqual(generated);
+    expect(generated.map((step) => step.name)).toContain(secretScanName);
+    expect(steps.find((step: { run?: string }) => step.run === "pnpm check:references")).not.toHaveProperty("if");
+  });
+  it("checks references files in project CI the same way the commit guard does", async () => {
+    const path = await repository();
+    const lines = ["A=op://app/runtime/A", "", "B=op://app/runtime/C", "C=plain-value", "D=op://two vaults.x/runtime/D", "E=op://app/runtime/E\r", "#comment"];
+    await writeFile(join(path, ".env.op"), `${lines.join("\n")}\n`);
+    await mkdir(join(path, "nested"));
+    await writeFile(join(path, "nested/.env.op"), "OK=op://app/runtime/OK\n");
+    await writeFile(join(path, "not.env.op"), "ignored-by-name\n");
+    await exec("git", ["add", "-f", ".env.op", "nested/.env.op", "not.env.op"], { cwd: path });
+    const expected = badRuntimeReferenceLines(`${lines.join("\n")}\n`).join(",");
+    expect(expected).toBe("3,4,7");
+    const failure = await exec("bash", ["-c", referencesCheckScript], { cwd: path }).then(() => undefined, (error: { code: number; stdout: string }) => error);
+    expect(failure?.code).toBe(1);
+    expect(failure?.stdout.trim()).toBe(`::error file=.env.op::.env.op may hold only blank lines and NAME=op://<vault>/runtime/NAME references; fix line ${expected} and set the value in 1Password`);
+    await writeFile(join(path, ".env.op"), "A=op://app/runtime/A\n");
+    await expect(exec("bash", ["-c", referencesCheckScript], { cwd: path })).resolves.toBeDefined();
   });
   it("keeps the harness proof identical and never skips sensitive-content scanning", async () => {
     const workflow = parse(await readFile(resolve(".github/workflows/quality.yml"), "utf8"));
