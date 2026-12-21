@@ -2,7 +2,9 @@
 
 The harness coordinates agent-led work across independent Git repositories while keeping each repository's code and history separate.
 
-## Core concepts
+## Language
+
+### Core concepts
 
 **Harness**:
 The orchestration repository and CLI that configures projects, prepares sessions, and coordinates work. It does not own child-project code.
@@ -75,7 +77,7 @@ _Avoid_: Automatic issue, policy update
 A bounded user or agent statement supplied to the session adapter as evidence for a rule suggestion.
 _Avoid_: Raw prompt, unbounded observation
 
-## Lifecycle concepts
+### Lifecycle concepts
 
 **Setup**:
 Project preparation performed by `scripts/setup.sh`, designed to work both through the harness and when the project is opened independently.
@@ -152,7 +154,7 @@ _Avoid_: Initialization (ambiguous with harness initialization)
 Transient evidence of project creation progress used to resume safely after an interruption.
 _Avoid_: Setup state, manifest
 
-## Business and tool context
+### Business and tool context
 
 **Information classification**:
 The handling tier assigned to information according to its disclosure risk,
@@ -304,28 +306,15 @@ _Avoid_: Policy, infrastructure mandate
 The discoverable rationale and scope for a decision preference or project override.
 _Avoid_: Transcript, exception note
 
-## Agent Context
+### Agent Context
 
 **Context layer**:
-A bounded category of instructions or facts that shapes agent work. Layers are policy, domain, workflow, mode, skill, session, and memory.
+A bounded category of instructions or facts that shapes agent work. Layers are policy, domain, workflow, mode, skill, session, and memory. Precedence and each layer's contract: [context-layers.md](docs/agents/context-layers.md).
 _Avoid_: Prompt layer, context blob
 
 **Policy**:
 A non-negotiable safety, permission, or workflow constraint that applies across agent work.
 _Avoid_: Preference, suggestion
-
-Context layers resolve from highest to lowest precedence: policy, domain, workflow, mode, skill, session, then memory. Higher layers constrain lower layers. A conflict within one layer is unresolved and fails closed. A lower layer cannot override or promote itself over a higher layer.
-
-**Layer contract**:
-Each context layer has one purpose and exclusion boundary:
-
-- `policy` defines non-negotiable safety, permission, and workflow limits. It excludes preferences and task-specific facts.
-- `domain` defines canonical terms and relationships. It excludes execution procedure and session state.
-- `workflow` defines lifecycle steps, checkpoints, and required evidence. It excludes domain meaning and personal preferences.
-- `mode` defines session-wide operating posture. It excludes task-specific procedures and cannot override policy or workflow.
-- `skill` defines one bounded task procedure. It excludes unrelated task behavior and cannot widen active authority.
-- `session` defines current issue, project, worktree, tools, and transient state. It excludes durable policy and global memory.
-- `memory` contains evidence-backed observations and candidate improvements. It excludes secrets, PII, transcripts, and authority to change higher layers.
 
 **Domain context**:
 Canonical vocabulary and conceptual relationships for the harness and its projects.
@@ -378,6 +367,18 @@ _Avoid_: Reviewer agent, code-review run
 **Orchestrator session**:
 A session that coordinates one project's implementation and review sessions: it starts them, relays their questions to the user, previews their work, and merges and archives on the user's say-so. It does only orchestration; other work, including project code, goes to a session it starts.
 _Avoid_: Supervisor, parent session (which names only the session-start relationship)
+
+**Status board**:
+The local page that shows the owner's sessions, change requests, review state and running apps, and takes their manual review approvals.
+_Avoid_: Supervisor, dashboard
+
+**Manual review approval**:
+Under the [current manual review rule](harness-skills/manual-review/SKILL.md#the-rule), the owner approves a change request in chat at a named head commit, and a new head voids that approval. Recording that approval as a successful `manual-review` check from the harness review App is planned under [#361](https://github.com/joshtsch/harness/issues/361).
+_Avoid_: LGTM, approval without a named commit
+
+**Review list**:
+The running list of open change requests with each one's head commit, paired review state and manual review approval.
+_Avoid_: Review queue, PR list
 
 **Skill**:
 A bounded procedure for performing a specific task within the active policy, workflow, and mode.
@@ -465,7 +466,7 @@ _Avoid_: Autonomous self-modification, self-learning
 A provider-specific translation from the harness schedule contract to a host scheduler's trigger and lifecycle controls.
 _Avoid_: Scheduler (the host service itself)
 
-## Agent capabilities
+### Agent capabilities
 
 **Capability**:
 A provider-neutral user intent with a defined input, output, authority, and verification contract.
@@ -483,7 +484,7 @@ _Avoid_: Integration (when the provider translation boundary is intended)
 The harness-owned rules that select canonical capability implementations, permit companions, classify provider support, and reject ambiguous or retired routes.
 _Avoid_: Skill registry, installation lock
 
-## Portable sessions
+### Portable sessions
 
 **Remote continuation state**:
 User-specific, durable harness state that lets work continue across sessions, machines, and agent providers.

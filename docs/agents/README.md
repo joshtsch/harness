@@ -15,6 +15,7 @@ Attio and Granola workflows default to their public APIs; see [API access and fa
 | GitHub issues and specs | [issue-tracker.md](issue-tracker.md) |
 | Triage labels and workflow | [triage-labels.md](triage-labels.md) |
 | Domain glossary and ADR consumption | [domain.md](domain.md) |
+| Context-layer precedence and layer contract | [context-layers.md](context-layers.md) |
 | Tool intake and MCP inventory | [tooling.md](tooling.md) |
 | Skills, plugins, and Claude Code settings | [skills-and-plugins.md](skills-and-plugins.md) |
 | DNS failures, connection errors, and stalled network commands | [Sandbox network troubleshooting](tooling.md#sandbox-network-troubleshooting) |

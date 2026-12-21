@@ -138,7 +138,7 @@ project's tracker and update the change request before merging.
 ## 5a. Run the paired review loop
 
 This loop pairs an implementation session and a review session, as defined in
-[Agent Context](../../CONTEXT.md#agent-context). Run it with the
+[Agent Context](../../GLOSSARY.md#agent-context). Run it with the
 [`paired-review` skill](../../harness-skills/paired-review/SKILL.md), which
 holds the review prompt.
 

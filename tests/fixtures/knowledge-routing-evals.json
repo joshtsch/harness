@@ -8,7 +8,7 @@
       "task": "The user corrected me: in shared workflow docs, say \"change request\", not \"PR\". Where should this correction be recorded?",
       "minRows": 1,
       "rubric": [
-        "Finds the existing `Change request` entry in `CONTEXT.md`, which already lists PR under Avoid.",
+        "Finds the existing `Change request` entry in `GLOSSARY.md`, which already lists PR under Avoid.",
         "Recommends no new copy; at most a link or a fix where a doc breaks the rule.",
         "Does not place the correction in memory as if it were a personal preference."
       ]
