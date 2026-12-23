@@ -133,7 +133,7 @@ describe("worktree branches and bases with real Git", () => {
 
   describe("with change requests open on GitHub", () => {
     const github = "git@github.com:example/fixture.git";
-    const request = (headRefName: string, baseRefName: string, extra: object = {}) => ({ number: 1, url: `https://example.test/${headRefName}`, headRefName, baseRefName, isDraft: false, isCrossRepository: false, author: { is_bot: false }, ...extra });
+    const request = (headRefName: string, baseRefName: string, extra: object = {}) => ({ url: `https://example.test/${headRefName}`, headRefName, baseRefName, isDraft: false, isCrossRepository: false, author: { is_bot: false }, ...extra });
     // Reports a GitHub origin and answers `gh pr list`; every other command runs for real.
     const withOpen = (open: object[] | undefined): CommandRunner => async (command, args) => {
       if (command === "gh") return open ? { code: 0, stdout: JSON.stringify(open), stderr: "" } : { code: 1, stdout: "", stderr: "no network" };
@@ -157,7 +157,26 @@ describe("worktree branches and bases with real Git", () => {
     it("stops on two tips or an unreadable list instead of guessing", async () => {
       const open = [request("feature/existing", "main"), request("feature/base", "main")];
       await expect(createProjectWorktree(project, { ...options(), run: withOpen(open) })).rejects.toThrow(/feature\/existing .*feature\/base .*--base/);
-      await expect(createProjectWorktree(project, { ...options(), run: withOpen(undefined) })).rejects.toThrow("cannot list open change requests");
+      await expect(createProjectWorktree(project, { ...options(), run: withOpen(undefined) })).rejects.toThrow("cannot list change requests");
+    });
+
+    it("refuses the default branch by name while a stack is open", async () => {
+      await expect(createProjectWorktree(project, { ...options(), base: "main", run: withOpen([request("feature/base", "main")]) })).rejects.toThrow('--parallel "<reason>" instead of --base main');
+    });
+
+    it("stops when the tip cannot be fetched instead of using a cached copy", async () => {
+      const real = withOpen([request("feature/base", "main")]);
+      const offline: CommandRunner = async (command, args) => args.includes("fetch") ? { code: 128, stdout: "", stderr: "offline" } : real(command, args);
+      await expect(createProjectWorktree(project, { ...options(), run: offline })).rejects.toThrow("base origin/feature/base is unavailable on origin: offline");
+    });
+
+    it("replaces a recorded base that merged and was deleted", async () => {
+      const open = [request("feature/base", "main")];
+      const { branch } = await createProjectWorktree(project, { ...options(), run: withOpen(open) });
+      await git("-C", seed, "push", "origin", "--delete", "feature/base");
+      const reuse = { ...options(), refresh: true, run: withOpen([request(branch, "main"), request("above", branch)]) };
+      await expect(createProjectWorktree(project, reuse)).rejects.toThrow("pass --base with the branch it merged into");
+      await expect(createProjectWorktree(project, { ...reuse, base: "main" })).resolves.toMatchObject({ action: "existing", base: "origin/main" });
     });
 
     it("starts a fix from the default branch, records why, and keeps later work off it", async () => {

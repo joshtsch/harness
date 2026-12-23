@@ -76,7 +76,8 @@ for the user to review.
 - **Order:** dependency order first (a branch comes after every branch it
   depends on), then the [backlog-select](../backlog-select/SKILL.md) rank. An
   issue started later joins the top of its project's stack, on the newest
-  in-flight branch. The first branch is based on `main`.
+  in-flight branch. The first branch is based on the tip of the project's open
+  PRs, or on `main` when none is open.
 - **Tell the user** the merge order when the stack forms or grows, as one line
   such as `Merge order: #12 → #13 → #15`, and repeat it with the review list
   (section 5).
@@ -107,8 +108,9 @@ step 4.
    (merged `projects.yml` and `projects.local.yml`).
 2. Create the worktree from the harness root:
    - `HARNESS_AGENT_PROVIDER=claude pnpm setup:session --goal "<outcome>" [--base <branch>] <project> <issue>`.
-     Pass `--base` with the newest in-flight branch: without it, setup stacks
-     on open PRs only and misses a branch that has none yet. For a fix that
+     Pass `--base` with the newest in-flight branch; for the first branch, leave
+     it out. Without it, setup stacks on open PRs only and misses a branch that
+     has none yet. For a fix that
      must land first, pass `--parallel "<reason>"` instead.
    - It rejects epics and issues without Gherkin; see section 6 for those. Pass
      `HARNESS_AGENT_PROVIDER=claude` because the default Codex provider may be

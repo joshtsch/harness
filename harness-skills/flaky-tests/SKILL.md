@@ -43,7 +43,8 @@ harness-managed worktree under the
 [worktree root](../../docs/agents/project-configuration.md#worktree-root): the
 branch in question when one is named, otherwise an existing clean worktree at
 the default branch. Without one, ask which issue to create it under with
-`pnpm worktree`. Choose a worktree no session is editing and no dev server is
+`pnpm worktree --parallel "test runs on the default branch"`, since a plain one
+starts from the open stack. Choose a worktree no session is editing and no dev server is
 serving from, so the runs neither disturb nor are disturbed by other work.
 
 Read the target's `package.json` test scripts and runner config to list each

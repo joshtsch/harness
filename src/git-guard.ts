@@ -173,6 +173,7 @@ export interface ChangeRequestCreation {
 }
 
 const creationOptions: Record<string, "repository" | "base" | "head"> = { "-R": "repository", "--repo": "repository", "-B": "base", "--base": "base", "-H": "head", "--head": "head" };
+const creationValueOptions = new Set(["-t", "--title", "-b", "--body", "-F", "--body-file", "-a", "--assignee", "-l", "--label", "-m", "--milestone", "-p", "--project", "-r", "--reviewer", "-T", "--template", "--recover"]);
 
 // Best-effort parse of each `gh pr create` a Bash command runs.
 // shortcut: `gh pr edit --base`, the API and the web page are not checked; add them if agents start using them to skip the stack.
@@ -183,10 +184,12 @@ export function parseChangeRequestCreations(command: string, cwd: string): Chang
     const creation: ChangeRequestCreation = { directory };
     const positional: string[] = [];
     for (let index = 1; index < words.length; index++) {
-      const [name, inline] = words[index]!.split(/=(.*)/s, 2) as [string, string | undefined];
-      const option = creationOptions[name];
+      // Splits `--base=main`, `-B=main` and `-Bmain` into a name and its value.
+      const [, name, inline] = /^(--[^=]+|-[RBH](?==?.)|[^=]+)(?:=?(.+))?$/s.exec(words[index]!) ?? ["", words[index]!, undefined];
+      const option = creationOptions[name!];
       if (option) creation[option] = inline ?? words[++index];
-      else if (!name.startsWith("-")) positional.push(name);
+      else if (creationValueOptions.has(name!) && inline === undefined) index++;
+      else if (!name!.startsWith("-")) positional.push(name!);
     }
     if (positional[0] === "pr" && ["create", "new"].includes(positional[1]!)) creations.push(creation);
   }

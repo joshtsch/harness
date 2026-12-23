@@ -1,7 +1,6 @@
 export type StackCommandRunner = (command: string, args: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
 
 export interface OpenChangeRequest {
-  number: number;
   url: string;
   headRefName: string;
   baseRefName: string;
@@ -10,39 +9,65 @@ export interface OpenChangeRequest {
   author?: { is_bot?: boolean } | null;
 }
 
+/** An open change request that new work stacks on, with every branch below it down to the stack's root. */
+export interface WaitingWork {
+  branch: string;
+  url: string;
+  below: string[];
+}
+
 /** Where agents read when starting from the default branch is right. */
 export const stackGuidance = "docs/agents/session-lifecycle.md#when-to-start-from-the-default-branch";
 
-/** Open work that new work stacks on. Drafts are parked; forks and bots are not ours to build on; parallel branches land on their own. */
-export function stackMembers(open: OpenChangeRequest[], parallelBranches: ReadonlySet<string>): OpenChangeRequest[] {
-  return open.filter((request) => !request.isDraft && !request.isCrossRepository && !request.author?.is_bot && !parallelBranches.has(request.headRefName));
+/** Places each open change request in its stack. Parked and parallel ones still link the work above them to the work below. */
+function placeInStacks(open: OpenChangeRequest[], defaultBranch: string): { request: OpenChangeRequest; below: string[] }[] {
+  // A fork's branch may share a name with one of ours; the default branch heads promotion requests, not work.
+  const own = open.filter(({ isCrossRepository, headRefName }) => !isCrossRepository && headRefName !== defaultBranch);
+  const baseOf = new Map(own.map(({ headRefName, baseRefName }) => [headRefName, baseRefName]));
+  return own.map((request) => {
+    const below: string[] = [];
+    for (let base: string | undefined = request.baseRefName; base && !below.includes(base); base = baseOf.get(base)) below.push(base);
+    return { request, below };
+  });
 }
 
-/** Members that no other member is based on. */
-export function stackTips(members: OpenChangeRequest[]): OpenChangeRequest[] {
-  const bases = new Set(members.map(({ baseRefName }) => baseRefName));
-  return members.filter(({ headRefName }) => !bases.has(headRefName));
+/** Branches that stacks rest on, other than the default branch. */
+export function otherRoots(open: OpenChangeRequest[], defaultBranch: string): string[] {
+  return [...new Set(placeInStacks(open, defaultBranch).map(({ below }) => below.at(-1)!))].filter((root) => root !== defaultBranch);
 }
 
-/** Members other than `branch` and everything stacked on top of it. */
-export function membersBelow(members: OpenChangeRequest[], branch: string): OpenChangeRequest[] {
-  const above = new Set([branch]);
-  for (let size = 0; size !== above.size;) {
-    size = above.size;
-    for (const { headRefName, baseRefName } of members) if (above.has(baseRefName)) above.add(headRefName);
-  }
-  return members.filter(({ headRefName }) => !above.has(headRefName));
+/**
+ * Open work that new work stacks on. Drafts are parked, bots are not ours to build on, and parallel branches land on
+ * their own. A stack resting on another branch counts only when that branch already merged; otherwise it targets a
+ * long-lived branch, such as a release.
+ */
+export function waitingWork(open: OpenChangeRequest[], defaultBranch: string, parallel: ReadonlySet<string> = new Set(), mergedRoots: ReadonlySet<string> = new Set()): WaitingWork[] {
+  return placeInStacks(open, defaultBranch)
+    .filter(({ request, below }) => !request.isDraft && !request.author?.is_bot && !parallel.has(request.headRefName) && (below.at(-1) === defaultBranch || mergedRoots.has(below.at(-1)!)))
+    .map(({ request, below }) => ({ branch: request.headRefName, url: request.url, below }));
 }
 
-export function describeTips(tips: OpenChangeRequest[]): string {
-  return tips.map(({ headRefName, url }) => `${headRefName} (${url})`).join(", ");
+/** The top of each stack. With `branch`, leaves out that branch and everything stacked on it. */
+export function stackTips(work: WaitingWork[], branch?: string): WaitingWork[] {
+  const others = work.filter((item) => item.branch !== branch && !(branch && item.below.includes(branch)));
+  return others.filter((item) => !others.some(({ below }) => below.includes(item.branch)));
 }
 
-/** Lists open change requests. `repository` is anything `gh -R` accepts; without it, gh uses its working directory. */
-export async function listOpenChangeRequests(repository: string | undefined, run: StackCommandRunner): Promise<OpenChangeRequest[]> {
-  const result = await run("gh", ["pr", "list", ...(repository ? ["-R", repository] : []), "--state", "open", "--limit", "1000", "--json", "number,url,headRefName,baseRefName,isDraft,isCrossRepository,author"]);
-  if (result.code !== 0) throw new Error(`cannot list open change requests: ${result.stderr || result.stdout}`);
-  return JSON.parse(result.stdout) as OpenChangeRequest[];
+export function describeTips(tips: WaitingWork[]): string {
+  return tips.map(({ branch, url }) => `${branch} (${url})`).join(", ");
+}
+
+/** Reads the open work of a repository. `repository` is anything `gh -R` accepts; without it, gh uses its working directory. */
+export async function readWaitingWork(options: { repository?: string; defaultBranch: string; parallel: ReadonlySet<string> }, run: StackCommandRunner): Promise<WaitingWork[]> {
+  const list = async (...args: string[]) => {
+    const result = await run("gh", ["pr", "list", ...(options.repository ? ["-R", options.repository] : []), ...args]);
+    if (result.code !== 0) throw new Error(`cannot list change requests: ${result.stderr || result.stdout}`);
+    return JSON.parse(result.stdout);
+  };
+  const open: OpenChangeRequest[] = await list("--state", "open", "--limit", "1000", "--json", "url,headRefName,baseRefName,isDraft,isCrossRepository,author");
+  const roots = otherRoots(open, options.defaultBranch);
+  const merged = await Promise.all(roots.map(async (root) => (await list("--state", "merged", "--head", root, "--limit", "1", "--json", "url")).length > 0));
+  return waitingWork(open, options.defaultBranch, options.parallel, new Set(roots.filter((_, index) => merged[index])));
 }
 
 export const parallelKey = (branch: string): string => `branch.${branch}.harness-parallel`;
@@ -55,22 +80,12 @@ export async function readParallelBranches(projectPath: string, run: StackComman
   return new Set(result.stdout.trim().split("\n").map((key) => key.slice("branch.".length, -".harness-parallel".length)));
 }
 
-/** The branch new work starts from: the one stack tip, or undefined when nothing is waiting for review. */
-export async function resolveStackBase(projectPath: string, run: StackCommandRunner): Promise<string | undefined> {
-  const origin = await run("git", ["-C", projectPath, "remote", "get-url", "origin"]);
-  if (origin.code !== 0) throw new Error(`cannot read the origin of ${projectPath}`);
-  const url = origin.stdout.trim();
-  if (!/github\.com[:/]/.test(url)) return undefined;
-  const tips = stackTips(stackMembers(await listOpenChangeRequests(url, run), await readParallelBranches(projectPath, run)));
-  if (tips.length > 1) {
-    throw new Error(`more than one stack is open: ${describeTips(tips)}. Pass --base <branch> for the one this work builds on (the newest when none applies), or --parallel "<reason>" for a fix that must land first; see ${stackGuidance}`);
-  }
-  return tips[0]?.headRefName;
-}
-
-/** Why a change request into the default branch skips the open stack; undefined when it does not. */
-export function stackViolation(input: { branch: string; members: OpenChangeRequest[] }): string | undefined {
-  const tips = stackTips(membersBelow(input.members, input.branch));
-  if (!tips.length) return undefined;
-  return `${input.branch} targets the default branch while other work awaits review: ${describeTips(tips)}. Merge the tip into this branch, rerun its gates and pass --base <tip>. If this fix must land first, record why with: git config ${parallelKey(input.branch)} "<reason>". See ${stackGuidance}`;
+/** Tips of the stacks open in a project clone, apart from `branch` and the work on top of it. Empty when origin is not on GitHub. */
+export async function readProjectTips(project: { path: string; defaultBranch: string }, branch: string, run: StackCommandRunner): Promise<WaitingWork[]> {
+  const origin = await run("git", ["-C", project.path, "remote", "get-url", "origin"]);
+  if (origin.code !== 0) throw new Error(`cannot read the origin of ${project.path}`);
+  const repository = origin.stdout.trim();
+  if (!/github\.com[:/]/.test(repository)) return [];
+  const parallel = await readParallelBranches(project.path, run);
+  return stackTips(await readWaitingWork({ repository, defaultBranch: project.defaultBranch, parallel }, run), branch);
 }

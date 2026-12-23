@@ -6,7 +6,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { posix } from "node:path";
 import { promisify } from "node:util";
-import { listOpenChangeRequests, readParallelBranches, stackMembers, stackViolation } from "../src/change-request-stack.js";
+import { describeTips, parallelKey, readParallelBranches, readWaitingWork, stackGuidance, stackTips } from "../src/change-request-stack.js";
 import { commitGuardViolations, parseChangeRequestCreations, parseCommitInvocation, parsePublishBodies, publishBodyViolations, referencesFileName } from "../src/git-guard.js";
 
 const exec = promisify(execFile);
@@ -33,18 +33,25 @@ for (const { directory, repository, base, head } of parseChangeRequestCreations(
   const run = async (file: string, args: string[]) => exec(file, args, { cwd: directory, maxBuffer: 32 * 1024 * 1024 })
     .then(({ stdout, stderr }) => ({ code: 0, stdout, stderr }))
     .catch((error: { code?: unknown; stdout?: string; stderr?: string }) => ({ code: typeof error.code === "number" ? error.code : 127, stdout: error.stdout ?? "", stderr: error.stderr ?? "" }));
-  const defaultRef = await run("git", ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
-  const defaultBranch = defaultRef.code === 0 ? defaultRef.stdout.trim().replace(/^origin\//, "") : "main";
-  if (base && base !== defaultBranch) continue;
-  const branch = head ?? (await run("git", ["symbolic-ref", "--short", "HEAD"])).stdout.trim();
+  const view = async (...args: string[]) => {
+    const result = await run("gh", ["repo", "view", ...args, "--json", "url,defaultBranchRef"]);
+    return result.code === 0 ? JSON.parse(result.stdout) as { url: string; defaultBranchRef: { name: string } } : undefined;
+  };
+  const [target, local] = await Promise.all([view(...(repository ? [repository] : [])), repository ? view() : undefined]);
   // Not on a branch or gh failed: let gh report its own error.
+  if (!target) continue;
+  const defaultBranch = target.defaultBranchRef.name;
+  if (base && base !== defaultBranch) continue;
+  const branch = head?.replace(/^[^:]*:/, "") ?? (await run("git", ["symbolic-ref", "--short", "HEAD"])).stdout.trim();
   if (!branch) continue;
-  const open = await listOpenChangeRequests(repository, run).catch(() => undefined);
-  if (!open) continue;
-  const parallel = await readParallelBranches(directory, run).catch(() => new Set<string>());
+  // Parallel records live in the target's own clone.
+  const inTarget = !repository || local?.url === target.url;
+  const parallel = inTarget ? await readParallelBranches(directory, run).catch(() => new Set<string>()) : new Set<string>();
   if (parallel.has(branch)) continue;
-  const violation = stackViolation({ branch, members: stackMembers(open, parallel) });
-  if (violation) block(violation);
+  const work = await readWaitingWork({ repository, defaultBranch, parallel }, run).catch(() => undefined);
+  const tips = stackTips(work ?? [], branch);
+  if (!tips.length) continue;
+  block(`${branch} targets ${defaultBranch} while other work awaits review: ${describeTips(tips)}. Merge the tip into this branch, rerun its gates and pass --base <tip>. If this fix must land first, record why with: git config ${parallelKey(branch)} "<reason>"${inTarget ? "" : ", and run gh from the branch's worktree, where that record is kept"}. See ${stackGuidance}`);
 }
 
 const invocation = parseCommitInvocation(command, cwd);

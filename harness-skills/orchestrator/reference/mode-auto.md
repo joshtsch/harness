@@ -38,7 +38,8 @@ that report (step 8) is sent.
 4. Stack every planned issue, across slices, in one chain: slice order, then
    dependency order and backlog-select rank within a slice, so no branch sits
    on a later slice's branch (this replaces the main skill's order in auto
-   mode). The first issue's base is `main`; each other
+   mode). The first issue's base is the tip of the
+   project's open PRs, or `main` when none is open; each other
    issue's base is the branch of the issue before it in the chain, even when
    they share nothing. Record the merge order in the notes file and tell the
    user.

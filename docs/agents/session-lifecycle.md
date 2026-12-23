@@ -244,14 +244,21 @@ one tip they stop and list them; choose one with `--base`. Drafts, forks, bot
 change requests and branches recorded as parallel are never a tip, so convert a
 change request to a draft to park it. A branch with no change request yet is
 not seen either; name it with `--base` to stack on it. An existing branch with no
-recorded base takes the default branch. The harness
+recorded base takes the default branch. `--base` with the default branch is
+refused while a stack is open; use `--parallel`. A change request into another
+long-lived branch, such as a release, is not part of the stack. The harness
 stores the base as `origin/<branch>` in `branch.<branch>.harness-base` in the
 project’s shared Git configuration. Reuse reads it and rejects conflicting
 `--base` values. Legacy worktrees without a recorded base adopt the selected
 base only after their path, repository, and checked-out branch are verified.
 
+When a stack's bottom branch merges and is deleted, the branch above it still
+records it. Rerun with `--refresh --base` and the branch it merged into to replace the
+record; an explicit base replaces only a record that is gone from origin.
+
 `--refresh` runs `git fetch --prune origin` before branch/base validation. Without
-it, validation uses cached remote-tracking refs. `readWorktreeBase` reads the
+it, validation uses cached remote-tracking refs, except that a newly chosen base
+other than the default branch is always fetched, and a failed fetch stops creation. `readWorktreeBase` reads the
 recorded value and verifies that its origin ref still exists; callers needing
 fresh evidence must fetch with pruning first. A missing recorded base is an
 error, never permission to fall back to the default branch. Creation and reuse
