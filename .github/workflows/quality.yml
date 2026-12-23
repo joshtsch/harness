@@ -56,6 +56,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes age
       - run: pnpm install --frozen-lockfile
+      # Never skipped by the local standards proof; see docs/agents/data-safety.md#rules.
+      - run: pnpm check:references
       - if: steps.proof.outputs.attested != 'true'
         run: pnpm test
       - if: steps.proof.outputs.attested != 'true'
@@ -74,3 +76,18 @@ jobs:
         run: |
           pnpm check:sensitive --base "$BASE_SHA" "$HEAD_SHA"
           node --import tsx scripts/check-changed-markdown.ts "$BASE_SHA"
+      # Kept identical to the generated project steps (secretProtectionSteps in src/project-standards.ts).
+      - name: Install Go for gitleaks
+        if: github.event_name == 'pull_request'
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - name: Secret scan
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1
+          "$(go env GOPATH)/bin/gitleaks" git --redact --verbose --no-banner --log-opts="$BASE_SHA..$HEAD_SHA" .
