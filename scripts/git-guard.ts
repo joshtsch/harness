@@ -1,10 +1,13 @@
 #!/usr/bin/env tsx
 // Checks a Claude Code Bash tool call before it runs `git commit` or publishes an
-// issue or change-request body with `gh`. Exit 2 blocks the call.
+// issue or change-request body with `gh`, and that a new change request does not
+// skip the open stack. Exit 2 blocks the call.
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { posix } from "node:path";
 import { promisify } from "node:util";
-import { commitGuardViolations, parseCommitInvocation, parsePublishBodies, publishBodyViolations, referencesFileName } from "../src/git-guard.js";
+import { listOpenChangeRequests, readParallelBranches, stackMembers, stackViolation } from "../src/change-request-stack.js";
+import { commitGuardViolations, parseChangeRequestCreations, parseCommitInvocation, parsePublishBodies, publishBodyViolations, referencesFileName } from "../src/git-guard.js";
 
 const exec = promisify(execFile);
 let input = "";
@@ -18,6 +21,30 @@ if (published.length) {
   console.error("Harness publication guard blocked this gh call; fix the body source, then rerun:");
   for (const violation of published) console.error(`- ${violation}`);
   process.exit(2);
+}
+
+for (const { directory, repository, base, head } of parseChangeRequestCreations(command, cwd)) {
+  const block = (reason: string) => {
+    console.error("Harness stack guard blocked this change request:");
+    console.error(`- ${reason}`);
+    process.exit(2);
+  };
+  if (!existsSync(directory)) block(`cannot find ${directory}; use a literal path, since the guard does not expand shell variables`);
+  const run = async (file: string, args: string[]) => exec(file, args, { cwd: directory, maxBuffer: 32 * 1024 * 1024 })
+    .then(({ stdout, stderr }) => ({ code: 0, stdout, stderr }))
+    .catch((error: { code?: unknown; stdout?: string; stderr?: string }) => ({ code: typeof error.code === "number" ? error.code : 127, stdout: error.stdout ?? "", stderr: error.stderr ?? "" }));
+  const defaultRef = await run("git", ["symbolic-ref", "--short", "refs/remotes/origin/HEAD"]);
+  const defaultBranch = defaultRef.code === 0 ? defaultRef.stdout.trim().replace(/^origin\//, "") : "main";
+  if (base && base !== defaultBranch) continue;
+  const branch = head ?? (await run("git", ["symbolic-ref", "--short", "HEAD"])).stdout.trim();
+  // Not on a branch or gh failed: let gh report its own error.
+  if (!branch) continue;
+  const open = await listOpenChangeRequests(repository, run).catch(() => undefined);
+  if (!open) continue;
+  const parallel = await readParallelBranches(directory, run).catch(() => new Set<string>());
+  if (parallel.has(branch)) continue;
+  const violation = stackViolation({ branch, members: stackMembers(open, parallel) });
+  if (violation) block(violation);
 }
 
 const invocation = parseCommitInvocation(command, cwd);

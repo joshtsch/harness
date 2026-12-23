@@ -1,5 +1,6 @@
 import { mkdir, realpath as defaultRealpath, stat as defaultStat } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { parallelKey, resolveStackBase } from "../change-request-stack.js";
 import { resolveWorktreeRoot } from "./worktree-root.js";
 
 export interface WorktreeProject {
@@ -24,6 +25,8 @@ interface WorktreeOptions {
   attempt?: number;
   branch?: string;
   base?: string;
+  /** Why this branch starts from the default branch instead of the open stack. */
+  parallel?: string;
   refresh?: boolean;
   onRefresh?: () => Promise<void>;
   run: CommandRunner;
@@ -101,7 +104,9 @@ export async function createProjectWorktree(project: WorktreeProject, options: W
   const directory = await resolveWorktreeRoot(options.harnessRoot, options.worktreesDirectory);
   const path = await resolveWorktreeRoot(options.harnessRoot, join(directory, project.name, name));
   const branch = options.branch ?? name;
-  const baseBranch = options.base?.replace(/^origin\//, "") ?? project.defaultBranch;
+  if (options.parallel && options.base) throw new Error("choose either a base or a parallel reason, not both");
+  const requestedBase = options.parallel ? project.defaultBranch : options.base?.replace(/^origin\//, "");
+  let baseBranch = requestedBase ?? project.defaultBranch;
   for (const value of [branch, baseBranch]) {
     const valid = await options.run("git", ["check-ref-format", "--branch", value]);
     if (valid.code !== 0 || value.startsWith("-") || value.includes("@{")) throw new Error(`invalid branch name: ${value}`);
@@ -110,7 +115,16 @@ export async function createProjectWorktree(project: WorktreeProject, options: W
   if (branch === project.defaultBranch) throw new Error("worktree branch must not be the default branch");
   await verifyDefaultBranch(project, options.run, options.refresh, options.onRefresh);
   const recordedBase = await readWorktreeBase(project.path, branch, options.run);
-  if (recordedBase && options.base && recordedBase !== `origin/${baseBranch}`) throw new Error(`requested base conflicts with recorded base ${recordedBase}`);
+  if (recordedBase && requestedBase && recordedBase !== `origin/${baseBranch}`) throw new Error(`requested base conflicts with recorded base ${recordedBase}`);
+  const localExists = await hasRef(project.path, `refs/heads/${branch}`, options.run);
+  const remoteExists = await hasRef(project.path, `refs/remotes/origin/${branch}`, options.run);
+  if (!recordedBase && !requestedBase && !localExists && !remoteExists) {
+    baseBranch = await resolveStackBase(project.path, options.run) ?? baseBranch;
+  }
+  if (!recordedBase && baseBranch !== project.defaultBranch) {
+    // A clone may fetch only some branches, so fetch the base by name. A missing one is reported below.
+    await options.run("git", ["-C", project.path, "fetch", "origin", `+refs/heads/${baseBranch}:refs/remotes/origin/${baseBranch}`]);
+  }
   const base = recordedBase ?? `origin/${baseBranch}`;
   if (base === `origin/${branch}`) throw new Error("worktree branch must differ from its recorded base");
   if (!await hasRef(project.path, `refs/remotes/${base}`, options.run)) throw new Error(`base ${base} is unavailable on origin`);
@@ -125,8 +139,6 @@ export async function createProjectWorktree(project: WorktreeProject, options: W
     exists = false;
   }
 
-  const localExists = await hasRef(project.path, `refs/heads/${branch}`, options.run);
-  const remoteExists = await hasRef(project.path, `refs/remotes/origin/${branch}`, options.run);
   if (exists) {
     const result = await options.run("git", ["-C", path, "rev-parse", "--show-toplevel"]);
     const current = await options.run("git", ["-C", path, "symbolic-ref", "--short", "HEAD"]);
@@ -163,5 +175,9 @@ export async function createProjectWorktree(project: WorktreeProject, options: W
   }
   const record = await options.run("git", ["-C", project.path, "config", `branch.${branch}.harness-base`, base]);
   if (record.code !== 0) throw new Error(`failed to record base for ${branch}: ${record.stderr || record.stdout}`);
+  if (options.parallel) {
+    const parallel = await options.run("git", ["-C", project.path, "config", parallelKey(branch), options.parallel]);
+    if (parallel.code !== 0) throw new Error(`failed to record the parallel reason for ${branch}: ${parallel.stderr || parallel.stdout}`);
+  }
   return { action: exists ? "existing" : "created", branch, name, path, base };
 }

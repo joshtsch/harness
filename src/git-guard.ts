@@ -165,6 +165,34 @@ export function commitGuardViolations(input: { branch: string | undefined; stage
   return [...new Set(violations)];
 }
 
+export interface ChangeRequestCreation {
+  directory: string;
+  repository?: string;
+  base?: string;
+  head?: string;
+}
+
+const creationOptions: Record<string, "repository" | "base" | "head"> = { "-R": "repository", "--repo": "repository", "-B": "base", "--base": "base", "-H": "head", "--head": "head" };
+
+// Best-effort parse of each `gh pr create` a Bash command runs.
+// shortcut: `gh pr edit --base`, the API and the web page are not checked; add them if agents start using them to skip the stack.
+export function parseChangeRequestCreations(command: string, cwd: string): ChangeRequestCreation[] {
+  const creations: ChangeRequestCreation[] = [];
+  for (const { words, directory } of commandSegments(command, cwd)) {
+    if (words[0] !== "gh") continue;
+    const creation: ChangeRequestCreation = { directory };
+    const positional: string[] = [];
+    for (let index = 1; index < words.length; index++) {
+      const [name, inline] = words[index]!.split(/=(.*)/s, 2) as [string, string | undefined];
+      const option = creationOptions[name];
+      if (option) creation[option] = inline ?? words[++index];
+      else if (!name.startsWith("-")) positional.push(name);
+    }
+    if (positional[0] === "pr" && ["create", "new"].includes(positional[1]!)) creations.push(creation);
+  }
+  return creations;
+}
+
 // A body that `gh issue|pr create|edit|comment` would publish: inline text, or a file path ("-" is standard input).
 export type PublishBody = { text: string } | { file: string };
 

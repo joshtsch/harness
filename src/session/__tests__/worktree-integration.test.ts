@@ -131,6 +131,45 @@ describe("worktree branches and bases with real Git", () => {
     await expect(createProjectWorktree(project, { ...options(), base: "missing" })).rejects.toThrow("base origin/missing is unavailable");
   });
 
+  describe("with change requests open on GitHub", () => {
+    const github = "git@github.com:example/fixture.git";
+    const request = (headRefName: string, baseRefName: string, extra: object = {}) => ({ number: 1, url: `https://example.test/${headRefName}`, headRefName, baseRefName, isDraft: false, isCrossRepository: false, author: { is_bot: false }, ...extra });
+    // Reports a GitHub origin and answers `gh pr list`; every other command runs for real.
+    const withOpen = (open: object[] | undefined): CommandRunner => async (command, args) => {
+      if (command === "gh") return open ? { code: 0, stdout: JSON.stringify(open), stderr: "" } : { code: 1, stdout: "", stderr: "no network" };
+      if (args.includes("get-url")) return { code: 0, stdout: `${github}\n`, stderr: "" };
+      return run(command, args);
+    };
+
+    it("starts a new branch from the top of the open stack, even when the clone never fetched it", async () => {
+      await git("-C", project.path, "update-ref", "-d", "refs/remotes/origin/feature/base");
+      const open = [request("feature/existing", "main"), request("feature/base", "feature/existing")];
+      const result = await createProjectWorktree(project, { ...options(), run: withOpen(open) });
+      expect(result.base).toBe("origin/feature/base");
+      expect(await git("-C", result.path, "rev-parse", "HEAD")).toBe(await git("-C", seed, "rev-parse", "feature/base"));
+      await expect(createProjectWorktree(project, { ...options(), run: withOpen(undefined) })).resolves.toMatchObject({ action: "existing", base: "origin/feature/base" });
+    });
+
+    it("starts from the default branch when nothing is open", async () => {
+      expect((await createProjectWorktree(project, { ...options(), run: withOpen([]) })).base).toBe("origin/main");
+    });
+
+    it("stops on two tips or an unreadable list instead of guessing", async () => {
+      const open = [request("feature/existing", "main"), request("feature/base", "main")];
+      await expect(createProjectWorktree(project, { ...options(), run: withOpen(open) })).rejects.toThrow(/feature\/existing .*feature\/base .*--base/);
+      await expect(createProjectWorktree(project, { ...options(), run: withOpen(undefined) })).rejects.toThrow("cannot list open change requests");
+    });
+
+    it("starts a fix from the default branch, records why, and keeps later work off it", async () => {
+      const stack = [request("feature/base", "main")];
+      const fix = await createProjectWorktree(project, { ...options(), parallel: "sign-in is broken on main", run: withOpen(stack) });
+      expect(fix.base).toBe("origin/main");
+      expect(await git("-C", project.path, "config", "--get", `branch.${fix.branch}.harness-parallel`)).toBe("sign-in is broken on main");
+      const next = await createProjectWorktree(project, { ...options(), issueKey: "14", run: withOpen([...stack, request(fix.branch, "main")]) });
+      expect(next.base).toBe("origin/feature/base");
+    });
+  });
+
   it("passes branch and base options through the CLI", async () => {
     await writeFile(join(root, "projects.yml"), `defaults:\n  default_branch: main\n  setup_script: scripts/setup.sh\n  issue_tracker:\n    type: github\n    repository: example/fixture\n  quality:\n    lint:\n      command: node\n      args: [--version]\n    format:\n      command: node\n      args: [--version]\n  verification:\n    - command: node\n      args: [--eval, "process.exit(13)"]\n  workflows:\n    - command: node\n      args: [--eval, "process.exit(14)"]\nprojects:\n  example-project:\n    remote: ${join(root, "origin.git")}\n    env_files:\n      - source: .env\n        destination: .env.local\n        variables: [FIXTURE_ID]\n`);
     await writeFile(join(project.path, ".git/info/exclude"), ".env\n.env.local\n");

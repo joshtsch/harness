@@ -93,12 +93,12 @@ for the user to review.
   for the user's manual review.
 - **Push the base** before you create a stacked worktree
   (`git -C <base worktree> push -u origin <branch>`; a push, not a PR), since
-  `pnpm worktree --base` needs the branch on origin.
+  `--base` needs the branch on origin.
 - **PR base:** the bottom PR targets `main`; each stacked PR targets the branch
   below it and its body names that PR and the merge order.
 
-Don't stack when the user asks for parallel branches from `main`, or across
-projects: each project has its own stack. Parallel PRs then follow section 5
+Don't stack across projects: each has its own stack. Start from `main` only
+[when a fix is needed first or the user asks](../../docs/agents/session-lifecycle.md#when-to-start-from-the-default-branch). Parallel PRs then follow section 5
 step 4.
 
 ### Steps
@@ -106,15 +106,13 @@ step 4.
 1. Resolve the project and its quality gates with `pnpm projects --json`
    (merged `projects.yml` and `projects.local.yml`).
 2. Create the worktree from the harness root:
-   - Bottom of the stack, or not stacked: `HARNESS_AGENT_PROVIDER=claude pnpm setup:session --goal "<outcome>" <project> <issue>`.
-     It rejects epics and issues without Gherkin; see section 6 for those. Pass
+   - `HARNESS_AGENT_PROVIDER=claude pnpm setup:session --goal "<outcome>" [--base <branch>] <project> <issue>`.
+     Pass `--base` with the newest in-flight branch: without it, setup stacks
+     on open PRs only and misses a branch that has none yet. For a fix that
+     must land first, pass `--parallel "<reason>"` instead.
+   - It rejects epics and issues without Gherkin; see section 6 for those. Pass
      `HARNESS_AGENT_PROVIDER=claude` because the default Codex provider may be
      missing.
-   - Stacked on an unmerged branch: `pnpm worktree --refresh --base <branch> <project> <issue> "<title>"`,
-     since `setup:session` has no `--base`. This path writes no session
-     `AGENTS.md` and runs no issue checks: confirm yourself that the issue is
-     not an epic and has Gherkin, and point the brief at the harness and
-     worktree `AGENTS.md` files instead.
 3. Start the implementation session: `start_session` with `initiation: "user_asked"`,
    `context: "fresh"`, `cwd` = the harness root, `use_worktree: false`,
    `wake_when_done: true`, and a `background` naming the project, the parallel
@@ -123,7 +121,7 @@ step 4.
 
 ```text
 You are the implementation session for <issue link> in <project>.
-Read <the generated session AGENTS.md, or for stacked work the harness and worktree AGENTS.md> with the harness and project instructions.
+Read <the generated session AGENTS.md> with the harness and project instructions.
 Worktree: <path>, branch <branch>, base <base>.
 Your cwd is the harness root; do all project work (edits, gates, git) in that worktree, with absolute paths, `git -C` and `pnpm --dir`.
 Done: <the project's quality gates>, Storybook stories for every UI element added or changed, docs updated.

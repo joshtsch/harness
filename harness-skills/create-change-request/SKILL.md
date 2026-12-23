@@ -22,7 +22,8 @@ Every change request then waits for the user's
    own ignored scratch folder. Fill every required section; delete each optional
    section that does not apply, heading included.
 4. Run `gh pr create --base <base> --head <branch> --title "<title>" --body-file <path>`
-   with the literal path. After later pushes, update the body, How to review
+   with the literal path. The base is the branch the work
+   [stacks on](../../docs/agents/session-lifecycle.md#when-to-start-from-the-default-branch). After later pushes, update the body, How to review
    included, with `gh pr edit <number> --body-file <path>`.
 
 ## Template

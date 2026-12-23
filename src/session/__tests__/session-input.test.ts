@@ -7,6 +7,14 @@ describe("parseSessionArgs", () => {
     expect(parseSessionArgs(["--overwrite-env-files", "--goal", "Prove session setup", "example-project", "11"]).overwriteEnvFiles).toBe(true);
   });
 
+  it("takes a base or a parallel reason, not both", () => {
+    const rest = ["--goal", "Prove session setup", "example-project", "11"];
+    expect(parseSessionArgs(["--base", "feature/base", ...rest])).toMatchObject({ projectList: "example-project", base: "feature/base" });
+    expect(parseSessionArgs([...rest, "--parallel", "sign-in is broken on main"]).parallel).toBe("sign-in is broken on main");
+    for (const args of [["--base", "a", "--parallel", "b", ...rest], [...rest, "--base"], ["--base", "a", "--base", "b", ...rest]]) expect(() => parseSessionArgs(args)).toThrow("Usage:");
+    expect(() => parseSessionArgs(["--base", "a", "--goal", "g", "one,two", "11"])).toThrow("each project separately");
+  });
+
   it("requires a real issue number", () => {
     expect(() => parseSessionArgs(["--goal", "Prove session setup", "example-project", "not-an-issue"])).toThrow("issue number");
     expect(() => parseSessionArgs(["--goal", "Prove session setup", "example-project", "0"])).toThrow("canonical positive");

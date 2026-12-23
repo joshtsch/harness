@@ -112,6 +112,8 @@ try {
     session,
     logDirectory: resolve("docs/.scratch/setup"),
     overwriteEnvFiles: input.overwriteEnvFiles,
+    base: input.base,
+    parallel: input.parallel,
     onProjectRefresh: (project, result) => console.log(`${project}: ${result.status}${result.reason ? ` (${result.reason})` : ""}`),
     run,
     writeManifest,
@@ -124,5 +126,5 @@ try {
 await finalizeSession("success");
 
 for (const [project, state] of Object.entries(result.states)) for (const outcome of state.envFiles ?? []) console.log(formatEnvFileOutcome(project, outcome));
-for (const worktree of result.worktrees) console.log(`${worktree.action}: ${worktree.path}`);
+for (const worktree of result.worktrees) console.log(`${worktree.action}: ${worktree.path} (base ${worktree.base})`);
 console.log(`Session instructions: ${resolve(sessionDirectory, "AGENTS.md")}`);

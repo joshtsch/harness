@@ -281,6 +281,11 @@ sessions started in `projects/`.
   the body of `gh issue` and `gh pr` `create`, `edit`, and `comment` calls
   (inline `--body` or `--body-file`) with the markdown publication check and the
   sensitive-content scan; a body from standard input is blocked.
+- **Stack guard** (same hook) blocks `gh pr create` into the default branch
+  while other work awaits review, unless the branch is
+  [recorded as parallel](session-lifecycle.md#when-to-start-from-the-default-branch).
+  It does not check `gh pr edit --base`, or sessions that do not load these
+  hooks, such as cloud sessions.
 - **Secret guard** (`scripts/claude-hooks/secret-command-guard.mjs`, Bash)
   blocks the Bitwarden CLI (`bw`, except `status`, `--help` and `--version`),
   `hcp:projects` runs and `scripts/hcp-inputs-note-wizard.sh`, which read tier

@@ -197,9 +197,38 @@ existing sessions, but all newly created worktrees must use the external root.
 
 For harness changes, follow the branch, verification, review, and merge-request workflow in [contributing.md](contributing.md).
 
+## When to start from the default branch
+
+The user reviews one stack from the bottom up, so stack new work unless one of
+these holds:
+
+- **A fix is needed first.** It must merge before the work now awaiting
+  review: the live product or the default branch is broken, data or security is
+  at risk, or the waiting work cannot merge without it. Ask: would the user
+  want to merge this ahead of everything in the stack?
+- **The user asks for it.**
+
+These are not reasons: the work touches other files, is small or docs only, the
+stack is long, or stacking takes an extra merge. When unsure, stack.
+
+Put a fix for something an unmerged branch introduced on that branch, not on
+the default branch, which does not have the problem.
+
+To start from the default branch, pass `--parallel "<reason>"` with one line on
+why it cannot wait, and tell the user the reason. It is recorded in
+`branch.<branch>.harness-parallel`. Keep the change to the fix alone, and offer it for
+review ahead of the stack. After it merges, merge the default branch into the
+bottom of the stack, then each branch into the one above it.
+
+The [stack guard](skills-and-plugins.md#claude-code-settings) blocks a change
+request into the default branch that skips an open stack. Merge the stack tip
+into the branch, rerun its gates and target the tip, or record the reason if it
+is a fix that is needed first.
+
 ## Worktree branches and bases
 
-`pnpm worktree` accepts `--branch <branch>` and `--base <origin-branch>`.
+`pnpm worktree` accepts `--branch <branch>`, and either `--base <origin-branch>` or
+`--parallel "<reason>"`; `pnpm setup:session` accepts the last two.
 The worktree path still comes from issue identity and title. A selected existing
 remote branch gets an origin upstream. A newly created branch does not track its
 base; after publication, reuse can attach its own origin upstream. A local
@@ -208,8 +237,14 @@ resetting its commits. A local branch with a different upstream is refused when
 the same branch also exists on origin. Default branches are never attached as
 session worktrees.
 
-The base defaults to the project's default branch for an unrecorded branch.
-An explicit base can select another feature branch for stacked work. The harness
+A new branch stacks on work that awaits review. Without `--base`, `pnpm
+worktree` and `pnpm setup:session` start it from the tip of the project's open
+change requests on GitHub, or from the default branch when none is open. With more than
+one tip they stop and list them; choose one with `--base`. Drafts, forks, bot
+change requests and branches recorded as parallel are never a tip, so convert a
+change request to a draft to park it. A branch with no change request yet is
+not seen either; name it with `--base` to stack on it. An existing branch with no
+recorded base takes the default branch. The harness
 stores the base as `origin/<branch>` in `branch.<branch>.harness-base` in the
 project’s shared Git configuration. Reuse reads it and rejects conflicting
 `--base` values. Legacy worktrees without a recorded base adopt the selected
