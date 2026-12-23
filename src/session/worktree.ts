@@ -126,8 +126,9 @@ export async function createProjectWorktree(project: WorktreeProject, options: W
   if (recordedBase && requestedBase && recordedBase !== `origin/${baseBranch}`) throw new Error(`requested base conflicts with recorded base ${recordedBase}`);
   const localExists = await hasRef(project.path, `refs/heads/${branch}`, options.run);
   const remoteExists = await hasRef(project.path, `refs/remotes/origin/${branch}`, options.run);
-  const choosesBase = !recordedBase && (replaced || (!localExists && !remoteExists));
-  if (choosesBase && !options.parallel && baseBranch === project.defaultBranch) {
+  // A branch that already exists or replaces its base has its place; only a new one joins the open stack.
+  const isNew = recorded === undefined && !localExists && !remoteExists;
+  if (isNew && !options.parallel && baseBranch === project.defaultBranch) {
     const tips = await readProjectTips(project, branch, options.run);
     if (tips.length && requestedBase) {
       throw new Error(`other work awaits review: ${describeTips(tips)}. Pass --base <branch> to stack on it, or --parallel "<reason>" instead of --base ${requestedBase} for a fix that must land first; see ${stackGuidance}`);

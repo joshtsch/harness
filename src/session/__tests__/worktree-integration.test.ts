@@ -174,7 +174,7 @@ describe("worktree branches and bases with real Git", () => {
       const open = [request("feature/base", "main")];
       const { branch } = await createProjectWorktree(project, { ...options(), run: withOpen(open) });
       await git("-C", seed, "push", "origin", "--delete", "feature/base");
-      const reuse = { ...options(), refresh: true, run: withOpen([request(branch, "main"), request("above", branch)]) };
+      const reuse = { ...options(), refresh: true, run: withOpen([request(branch, "main"), request("above", branch), request("unrelated", "main")]) };
       await expect(createProjectWorktree(project, reuse)).rejects.toThrow("pass --base with the branch it merged into");
       await expect(createProjectWorktree(project, { ...reuse, base: "main" })).resolves.toMatchObject({ action: "existing", base: "origin/main" });
     });
