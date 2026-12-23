@@ -189,6 +189,43 @@ describe("findSensitiveContent", () => {
     expect(findings.map(({ match }) => match)).toEqual(phones);
   });
 
+  it("does not treat CSS custom property names as credentials", () => {
+    const [cream, sand, raised] = ["neutral-50", "neutral-100", "surface-raised-2xl"].map((name) => `--${name}`);
+    const findings = findSensitiveContent([
+      `+  { token: "${cream}", role: "Cream" },`,
+      `+  { token: '${sand}', role: 'Sand' },`,
+      `+  token: ${sand}`,
+      `+  { token: ${raised} }`,
+      `+<Swatch token="${raised}" role="Card" />`,
+      `+{ token: "${cream}" }, { token: "${sand}" }`,
+    ].join("\n"));
+
+    expect(findings).toEqual([]);
+  });
+
+  it("still flags credentials that resemble or follow a CSS custom property name", () => {
+    const name = `--${"neutral-50"}`;
+    const secret = ["real", "looking", "Value", "42"].join("-");
+    const flag = ["--password", "hunter2hunter2"].join("=");
+    const values = [
+      secret,
+      flag,
+      `--${["aB3", "xK9", "qL2", "mN7"].join("")}`,
+      `--${["a8d59e35", "2742", "18c33ed077ce"].join("-")}`,
+      `--${"k3j9x8q2".repeat(3)}`,
+    ];
+    const findings = findSensitiveContent([
+      ...values.map((value) => `+token: "${value}"`),
+      `+token: ${flag}`,
+      `+token: "${name}", password: "${secret}"`,
+      `+token: ${name}, password: ${secret}`,
+      `+token: "${[name, "Xk9"].join("!")}"`,
+      `+token: ${["--password-value", "hunter2"].join(" ")}`,
+    ].join("\n"));
+
+    expect(findings).toEqual([...values, flag, secret, secret, name, "--password-value"].map((match) => ({ kind: "credential", match })));
+  });
+
   it("ignores removed lines from a staged diff", () => {
     expect(findSensitiveContent(`-const token = "${["old", "secret", "value"].join("-")}";`)).toEqual([]);
   });
