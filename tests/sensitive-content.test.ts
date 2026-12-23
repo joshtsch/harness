@@ -213,6 +213,9 @@ describe("findSensitiveContent", () => {
       `--${["aB3", "xK9", "qL2", "mN7"].join("")}`,
       `--${["a8d59e35", "2742", "18c33ed077ce"].join("-")}`,
       `--${"k3j9x8q2".repeat(3)}`,
+      `--${["1234", "5678", "9012", "3456"].join("-")}`,
+      `--${["a1", "9f", "c3", "7b", "e4"].join("-")}`,
+      `--${["ab12", "cd34", "ef56", "9012"].join("-")}`,
     ];
     const findings = findSensitiveContent([
       ...values.map((value) => `+token: "${value}"`),
@@ -221,9 +224,10 @@ describe("findSensitiveContent", () => {
       `+token: ${name}, password: ${secret}`,
       `+token: "${[name, "Xk9"].join("!")}"`,
       `+token: ${["--password-value", "hunter2"].join(" ")}`,
+      `+token: "${name}": "${secret}"`,
     ].join("\n"));
 
-    expect(findings).toEqual([...values, flag, secret, secret, name, "--password-value"].map((match) => ({ kind: "credential", match })));
+    expect(findings).toEqual([...values, flag, secret, secret, name, "--password-value", name].map((match) => ({ kind: "credential", match })));
   });
 
   it("ignores removed lines from a staged diff", () => {

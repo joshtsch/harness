@@ -24,10 +24,11 @@ const dottedVersionPattern = /^(?:\+?(?=[\d.]*\d{5})\d+(?:\.\d+){2,}|\d+\.0\.\d+
 // nor is a line of a multi-line tag that starts with d="..." holding only path data (an M command, then path commands, numbers, signs, commas and dots).
 const svgAttributePattern = /(?:viewBox\s*[=:]|(?<=<\w[^<>]*\s)d\s*=|^\s*d\s*=(?=\s*\{?["']m[mlhvcsqtaz\d\s,.+-]*["']))\s*\{?\\?["'][^"'\\]*/gi;
 
-// A credential value, with the character before it, that is in full a CSS custom property name such as "--neutral-50": lowercase kebab-case words and short numbers.
-// Case-sensitive, and an unquoted name must end its line or list item, so mixed-case strings, long digit mixes and flags with a value stay flagged.
-// shortcut: a bare flag or a passphrase of lowercase words after "--" reads as a name; require a known token list if a real secret has that shape.
-const cssCustomPropertyValuePattern = /^(?:(["'])-(?:-(?:[a-z]{1,20}\d{0,2}|\d{1,4}[a-z]{0,2}))+\1|[\s:=]-(?:-(?:[a-z]{1,20}\d{0,2}|\d{1,4}[a-z]{0,2}))+(?=\s*(?:[,;)}\]]|$)))/;
+// A credential value, with the character before it, that is in full a CSS custom property name such as "--neutral-50": a lowercase word, then kebab-case words and short numbers.
+// Case-sensitive, and an unquoted name must end its line or list item, so mixed-case strings, digit or hex groups and flags with a value stay flagged.
+// shortcut: after "--", lowercase letters in groups of up to 20 (words or random) and short digit groups after a first word read as a name, and a value beside a bare
+// flag (a quoted flag, a comma, then the value) is no longer caught through the flag; require a known token list if a real secret has one of those shapes.
+const cssCustomPropertyValuePattern = /^(?:(["'])--[a-z]{1,20}(?:-(?:[a-z]{1,20}\d{0,2}|\d{1,4}[a-z]{0,2}))*\1(?!\s*[:=])|[\s:=]--[a-z]{1,20}(?:-(?:[a-z]{1,20}\d{0,2}|\d{1,4}[a-z]{0,2}))*(?=\s*(?:[,;)}\]]|$)))/;
 
 // Drops the diff marker so it cannot join the line's first token, such as a date read as "+2026-...".
 function addedLines(diff: string): string[] {
