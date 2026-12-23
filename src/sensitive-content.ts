@@ -24,6 +24,12 @@ const dottedVersionPattern = /^(?:\+?(?=[\d.]*\d{5})\d+(?:\.\d+){2,}|\d+\.0\.\d+
 // nor is a line of a multi-line tag that starts with d="..." holding only path data (an M command, then path commands, numbers, signs, commas and dots).
 const svgAttributePattern = /(?:viewBox\s*[=:]|(?<=<\w[^<>]*\s)d\s*=|^\s*d\s*=(?=\s*\{?["']m[mlhvcsqtaz\d\s,.+-]*["']))\s*\{?\\?["'][^"'\\]*/gi;
 
+// A credential value, with the character before it, that is in full a CSS custom property name such as "--neutral-50": a lowercase word, then kebab-case words and short numbers.
+// Case-sensitive, and an unquoted name must end its line or list item, so mixed-case strings, digit or hex groups and flags with a value stay flagged.
+// shortcut: after "--", lowercase letters in groups of up to 20 (words or random) and short digit groups after a first word read as a name, and a value beside a bare
+// flag (a quoted flag, a comma, then the value) is no longer caught through the flag; require a known token list if a real secret has one of those shapes.
+const cssCustomPropertyValuePattern = /^(?:(["'])--[a-z]{1,20}(?:-(?:[a-z]{1,20}\d{0,2}|\d{1,4}[a-z]{0,2}))*\1(?!\s*[:=])|[\s:=]--[a-z]{1,20}(?:-(?:[a-z]{1,20}\d{0,2}|\d{1,4}[a-z]{0,2}))*(?=\s*(?:[,;)}\]]|$)))/;
+
 // Drops the diff marker so it cannot join the line's first token, such as a date read as "+2026-...".
 function addedLines(diff: string): string[] {
   return diff.split("\n").filter((line) => line.startsWith("+") && !line.startsWith("+++")).map((line) => line.slice(1));
@@ -33,7 +39,8 @@ export function findSensitiveContent(diff: string): SensitiveContentFinding[] {
   const findings: SensitiveContentFinding[] = [];
   for (const line of addedLines(diff)) {
     if (privateKeyPattern.test(line)) findings.push({ kind: "private-key", match: "private key marker" });
-    const credential = line.match(credentialPattern);
+    const credential = [...line.matchAll(new RegExp(credentialPattern, "gi"))]
+      .find((match) => !cssCustomPropertyValuePattern.test(line.slice(match.index + match[0].length - match[1].length - 1)));
     if (credential) findings.push({ kind: "credential", match: credential[1] });
     const token = line.match(tokenPattern);
     if (token) findings.push({ kind: "credential", match: token[0] });
