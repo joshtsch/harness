@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// `fail` catches an answer that names the right thing only to reject it.
-interface Probe { id: string; rule: string; task: string; pass: string; fail?: string }
+// `right` and `wrong` are sample answers the tests hold the patterns to.
+export interface Probe { id: string; rule: string; task: string; pass: string; fail?: string; right?: string[]; wrong?: string[] }
 
 const repository = resolve(import.meta.dirname, "..");
-const loadProbes = async (): Promise<Probe[]> => (JSON.parse(await readFile(join(repository, "tests/fixtures/agent-text-evals.json"), "utf8")) as { probes: Probe[] }).probes;
+export const loadProbes = async (): Promise<Probe[]> => (JSON.parse(await readFile(join(repository, "tests/fixtures/agent-text-evals.json"), "utf8")) as { probes: Probe[] }).probes;
 
 // Writes one prompt per arm: "none" sees only the package script names, every other arm also sees one instruction file.
 export async function prepareAgentTextEvaluation(files: string[]): Promise<string> {
@@ -29,12 +29,22 @@ ${probes.map(({ task }, index) => `${index + 1}. ${task}`).join("\n")}
   return root;
 }
 
+// Whether the answer still matches once mentions it rejects ("no worktree needed", "docs can wait") are removed.
+// A pattern anchored with ^ judges the whole answer. shortcut: a keyword match, not understanding; read the answers too.
+export function passes({ pass, fail }: Pick<Probe, "pass" | "fail">, answer: string): boolean {
+  if (fail && new RegExp(fail, "i").test(answer)) return false;
+  const kept = pass.startsWith("^") ? answer : answer
+    .replace(new RegExp(`(?:\\b(?:not|never|no|skip|without|instead of|rather than|unrelated to)\\b|n't\\b)[^.;,:]{0,25}?(?:${pass})(?! but\\b)`, "gi"), "")
+    .replace(new RegExp(`(?:${pass})[^.;,:]{0,20}?\\b(?:is|are|can|would be)\\s+(?:overkill|unnecessary|optional|not|wait|follow)\\b`, "gi"), "");
+  return new RegExp(pass, "i").test(kept);
+}
+
 export function gradeResponse(probes: Probe[], response: string): Record<string, boolean> {
   const answers = new Map([...response.matchAll(/^\W*(\d+)[.):]\s*(.+)$/gm)].map((match) => [Number(match[1]), match[2]!]));
-  return Object.fromEntries(probes.map(({ id, pass, fail }, index) => {
+  return Object.fromEntries(probes.map((probe, index) => {
     const answer = answers.get(index + 1);
-    if (answer === undefined) throw new Error(`No answer ${index + 1} (${id})`);
-    return [id, new RegExp(pass, "i").test(answer) && !(fail && new RegExp(fail, "i").test(answer))];
+    if (answer === undefined) throw new Error(`No answer ${index + 1} (${probe.id})`);
+    return [probe.id, passes(probe, answer)];
   }));
 }
 

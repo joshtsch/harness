@@ -29,13 +29,22 @@ export function tokenizeCommand(command: string, keepRedirects = false): Token[]
   };
   for (let index = 0; index < command.length; index++) {
     const char = command[index]!;
-    if (char === "'" || char === '"') {
+    if (char === "'") {
       const end = command.indexOf(char, index + 1);
       const stop = end === -1 ? command.length : end;
       word = (word ?? "") + command.slice(index + 1, stop);
       index = stop;
+    } else if (char === '"') {
+      const quoted = /^(?:[^"\\]|\\[\s\S])*/.exec(command.slice(index + 1))![0];
+      word = (word ?? "") + quoted.replace(/\\([$`"\\\n])/g, (_, escaped: string) => escaped === "\n" ? "" : escaped);
+      index += quoted.length + 1;
+    } else if (char === "\\" && command[index + 1] === "\n") {
+      index++;
     } else if (char === "\\" && index + 1 < command.length) {
       word = (word ?? "") + command[++index];
+    } else if (char === "#" && word === undefined) {
+      // A comment runs to the end of the line; the newline still separates commands.
+      while (index + 1 < command.length && command[index + 1] !== "\n") index++;
     } else if (command.startsWith("<<", index) && command[index + 2] !== "<") {
       flush();
       const heredoc = /^<<-?\s*(['"]?)([A-Za-z0-9_]+)\1([^\n]*)\n?/.exec(command.slice(index));
@@ -96,6 +105,28 @@ function commitStages(args: string[]): boolean {
   return false;
 }
 
+// Shell keywords and programs that run the command after them, with their options that take a value.
+const wrappers: Record<string, string[]> = {
+  "{": [], "!": [], if: [], then: [], elif: [], else: [], while: [], until: [], do: [],
+  command: [], builtin: [], exec: ["-a"], nohup: [], time: ["-f", "-o"],
+  sudo: ["-u", "-g", "-h", "-p", "-C"], env: ["-u", "-C"], nice: ["-n"], timeout: ["-s", "-k"],
+};
+
+function withoutWrappers(segment: string[]): string[] {
+  let words = segment;
+  for (;;) {
+    if (words[0] !== undefined && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) { words = words.slice(1); continue; }
+    const name = words[0];
+    if (name === undefined || !Object.hasOwn(wrappers, name)) return words;
+    let start = 1;
+    while (words[start]?.startsWith("-")) start += wrappers[name]!.includes(words[start]!) ? 2 : 1;
+    words = words.slice(name === "timeout" ? start + 1 : start);
+  }
+}
+
+// The shell expands a leading ~ before the program sees the path.
+const expandHome = (path: string): string => path.replace(/^~(?=\/|$)/, homedir());
+
 // Yields each simple command's words, without leading variable assignments and
 // wrappers, with the directory it runs in after any preceding `cd`.
 function* commandSegments(command: string, cwd: string): Generator<{ words: string[]; directory: string }> {
@@ -106,10 +137,9 @@ function* commandSegments(command: string, cwd: string): Generator<{ words: stri
   }
   let directory = cwd;
   for (const segment of segments) {
-    const start = segment.findIndex((word) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(word) && word !== "sudo" && word !== "command");
-    if (start === -1) continue;
-    const words = segment.slice(start);
-    if (words[0] === "cd" && words[1]) directory = resolve(directory, words[1]);
+    const words = withoutWrappers(segment);
+    if (!words.length) continue;
+    if (words[0] === "cd" && words[1]) directory = resolve(directory, expandHome(words[1]));
     else yield { words, directory };
   }
 }
@@ -122,7 +152,7 @@ function gitSubcommand(words: string[], directory: string): { repository: string
   for (; index < words.length && words[index]!.startsWith("-"); index++) {
     const option = words[index]!;
     if (!gitValueOptions.has(option)) continue;
-    if (option === "-C" && words[index + 1]) repository = resolve(repository, words[index + 1]!);
+    if (option === "-C" && words[index + 1]) repository = resolve(repository, expandHome(words[index + 1]!));
     index++;
   }
   return { repository, subcommand: words[index], args: words.slice(index + 1) };
@@ -146,17 +176,39 @@ const protectedBranches = ["main", "master"];
 
 export interface PushInvocation {
   directory: string;
-  /** Protected branch a refspec names, or an option that pushes every branch. */
+  /** Protected branch a refspec names, or the option or refspec that pushes every branch. */
   target?: string;
+  /** Branch an earlier command checks out; `certain` is false when `git checkout <name>` may name a file. */
+  checkedOut?: { name: string; certain: boolean };
   /** No refspec, or HEAD: the checked-out branch decides. */
   pushesCurrentBranch: boolean;
+}
+
+// The branch a `git switch` or `git checkout` leaves checked out, or undefined when it changes none.
+function checkedOutBranch(subcommand: string, args: string[]): PushInvocation["checkedOut"] {
+  if (args.includes("--")) return undefined;
+  const create = args.findIndex((arg) => /^(?:-[bBcC]|--create|--force-create|--orphan)$/.test(arg));
+  if (create !== -1) return args[create + 1] ? { name: args[create + 1]!, certain: true } : undefined;
+  const names = args.filter((arg) => arg === "-" || !arg.startsWith("-"));
+  if (names.length !== 1) return undefined;
+  return names[0] === "-" ? { name: "@{-1}", certain: false } : { name: names[0]!, certain: subcommand === "switch" };
+}
+
+// Whether a push destination, possibly a wildcard, covers a branch. An empty one (`:`) pushes every matching branch.
+function covers(destination: string, branch: string): boolean {
+  return destination === "" || new RegExp(`^${destination.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`).test(branch);
 }
 
 // Best-effort parse of each `git push` a Bash command runs.
 export function parsePushInvocations(command: string, cwd: string): PushInvocation[] {
   const pushes: PushInvocation[] = [];
+  const checkedOut = new Map<string, PushInvocation["checkedOut"]>();
   for (const { words, directory } of commandSegments(command, cwd)) {
     const git = gitSubcommand(words, directory);
+    if (git?.subcommand === "switch" || git?.subcommand === "checkout") {
+      const branch = checkedOutBranch(git.subcommand, git.args);
+      if (branch) checkedOut.set(git.repository, branch);
+    }
     if (git?.subcommand !== "push") continue;
     const positional: string[] = [];
     let target: string | undefined;
@@ -167,35 +219,48 @@ export function parsePushInvocations(command: string, cwd: string): PushInvocati
       else if (!arg.startsWith("-")) positional.push(arg);
     }
     const refspecs = positional.slice(1).filter((refspec) => refspec !== "tag");
-    const destinations = refspecs.map((refspec) => refspec.replace(/^\+/, "").split(":").at(-1)!.replace(/^refs\/heads\//, ""));
-    target ??= destinations.find((destination) => protectedBranches.includes(destination));
-    pushes.push({ directory: git.repository, ...(target ? { target } : {}), pushesCurrentBranch: (refspecs.length === 0 && !git.args.includes("--tags")) || destinations.some((destination) => destination === "HEAD" || destination === "@") });
+    const destinations = refspecs.map((refspec) => refspec.replace(/^\+/, "").split(":").at(-1)!.replace(/^(?:refs\/)?heads\//, ""));
+    const hit = destinations.findIndex((destination) => protectedBranches.some((branch) => covers(destination, branch)));
+    if (hit !== -1) target ??= protectedBranches.includes(destinations[hit]!) ? destinations[hit]! : refspecs[hit]!;
+    const branch = checkedOut.get(git.repository);
+    // A shell expression such as "$(git branch --show-current)" is judged like HEAD.
+    const pushesCurrentBranch = (refspecs.length === 0 && !git.args.includes("--tags")) || destinations.some((destination) => destination === "HEAD" || destination === "@" || destination.includes("$"));
+    pushes.push({ directory: git.repository, ...(target !== undefined ? { target } : {}), ...(branch ? { checkedOut: branch } : {}), pushesCurrentBranch });
   }
   return pushes;
 }
 
 export function pushGuardViolation(push: PushInvocation, branch: string | undefined): string | undefined {
   const target = push.target ?? (push.pushesCurrentBranch && branch && protectedBranches.includes(branch) ? branch : undefined);
-  return target && `git push would update ${target.startsWith("--") ? `every branch (${target})` : target}; push a feature branch and open a change request`;
+  return target && `git push would update ${protectedBranches.includes(target) ? target : `every branch (${target})`}; push a feature branch and open a change request`;
 }
 
 // Issue labels that `gh issue create` may start from: intake, or a readiness state the user approved in chat.
 const entryLabels = ["needs-triage", "ready-for-agent", "ready-for-human", "ready-for-planning"];
 
-/** Why each `gh issue create` in a Bash command would file an issue without a workflow state. */
-export function issueCreationViolations(command: string, cwd: string): string[] {
-  const violations: string[] = [];
-  for (const { words } of commandSegments(command, cwd)) {
+export const issueLabelGuidance = "gh issue create needs a workflow label: --label needs-triage, or a ready label once the user approved its scope and acceptance criteria";
+
+/** Lowercase `owner/name` from a slug, `gh --repo` value or remote URL. */
+export function repositorySlug(reference: string): string {
+  return reference.trim().replace(/\.git$/, "").split(/[/:]/).slice(-2).join("/").toLowerCase();
+}
+
+/** Each `gh issue create` in a Bash command that sets no workflow label, with the repository it names. */
+export function unlabeledIssueCreations(command: string, cwd: string): { directory: string; repository?: string }[] {
+  const creations: { directory: string; repository?: string }[] = [];
+  for (const { words, directory } of commandSegments(command, cwd)) {
     if (words[0] !== "gh" || words.includes("--web") || words.includes("--help")) continue;
     const issue = words.indexOf("issue");
     if (issue === -1 || !["create", "new"].includes(words[issue + 1]!)) continue;
-    const labels = words.flatMap((word, index) => {
-      const inline = /^(?:--label=|-l=?)(.+)$/s.exec(word)?.[1];
-      return (inline ?? (word === "--label" || word === "-l" ? words[index + 1] ?? "" : "")).split(",");
-    }).map((label) => label.trim());
-    if (!labels.some((label) => entryLabels.includes(label))) violations.push(`gh issue create needs a workflow label: --label needs-triage, or a ready label once the user approved its scope and acceptance criteria`);
+    const values = (long: string, short: string) => words.flatMap((word, index) => {
+      if (word === long || word === short) return words[index + 1] ?? [];
+      return word.startsWith(`${long}=`) ? word.slice(long.length + 1) : /^-[^-]/.test(word) && word.startsWith(short) ? word.slice(2).replace(/^=/, "") : [];
+    });
+    if (values("--label", "-l").some((value) => value.split(",").some((label) => entryLabels.includes(label.trim())))) continue;
+    const repository = values("--repo", "-R").at(-1);
+    creations.push({ directory, ...(repository ? { repository } : {}) });
   }
-  return violations;
+  return creations;
 }
 
 // A `.env.op` references file (ADR-0021) is committed only when its staged content passes `referencesFileViolation`.
@@ -279,8 +344,7 @@ export function parsePublishBodies(command: string, cwd: string): PublishBody[] 
       if (value === undefined || !["--body", "-b", "--body-file", "-F"].includes(name)) continue;
       if (inline === undefined) index++;
       if (name === "--body" || name === "-b") bodies.push({ text: value });
-      // The shell expands a leading ~ before gh sees the path.
-      else bodies.push({ file: value === "-" ? value : resolve(directory, value.replace(/^~(?=\/|$)/, homedir())) });
+      else bodies.push({ file: value === "-" ? value : resolve(directory, expandHome(value)) });
     }
   }
   return bodies;

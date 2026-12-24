@@ -4,10 +4,11 @@
 // skip the open stack. Exit 2 blocks the call.
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
-import { posix } from "node:path";
+import { posix, resolve } from "node:path";
 import { promisify } from "node:util";
 import { describeTips, parallelKey, readParallelBranches, readWaitingWork, stackGuidance, stackTips } from "../src/change-request-stack.js";
-import { commitGuardViolations, parseChangeRequestCreations, issueCreationViolations, parseCommitInvocation, parsePublishBodies, parsePushInvocations, pushGuardViolation, publishBodyViolations, referencesFileName } from "../src/git-guard.js";
+import { commitGuardViolations, issueLabelGuidance, parseChangeRequestCreations, parseCommitInvocation, parsePublishBodies, parsePushInvocations, pushGuardViolation, publishBodyViolations, referencesFileName, repositorySlug, unlabeledIssueCreations } from "../src/git-guard.js";
+import { loadProjectsConfig } from "../src/project-config.js";
 
 const exec = promisify(execFile);
 let input = "";
@@ -16,7 +17,23 @@ const event = JSON.parse(input || "{}") as { cwd?: string; tool_input?: { comman
 const command = event.tool_input?.command ?? "";
 const cwd = event.cwd ?? process.cwd();
 
-const published = [...issueCreationViolations(command, cwd), ...(await Promise.all(parsePublishBodies(command, cwd).map(publishBodyViolations))).flat()];
+const attempt = (file: string, args: string[]) => exec(file, args).then(({ stdout }) => stdout.trim(), () => undefined);
+const originOf = (directory: string) => attempt("git", ["-C", directory, "remote", "get-url", "origin"]);
+
+// Workflow labels exist only in the harness and its configured projects. A target
+// that cannot be identified counts as one of them.
+const usesWorkflowLabels = async ({ directory, repository }: { directory: string; repository?: string }): Promise<boolean> => {
+  const reference = repository ?? await originOf(directory);
+  if (!reference) return true;
+  const root = resolve(import.meta.dirname, "..");
+  const [harness, projects] = await Promise.all([originOf(root), loadProjectsConfig(resolve(root, "projects.yml"), { resolveEnvironment: false }).catch(() => undefined)]);
+  if (!harness || !projects) return true;
+  const managed = [harness, ...Object.values(projects).flatMap((project) => [project.remote, project.issueTracker.repository])];
+  return managed.some((candidate) => candidate && repositorySlug(candidate) === repositorySlug(reference));
+};
+const unlabeled = await Promise.all(unlabeledIssueCreations(command, cwd).map(usesWorkflowLabels));
+
+const published = [...(unlabeled.includes(true) ? [issueLabelGuidance] : []), ...(await Promise.all(parsePublishBodies(command, cwd).map(publishBodyViolations))).flat()];
 if (published.length) {
   console.error("Harness publication guard blocked this gh call; fix it, then rerun:");
   for (const violation of published) console.error(`- ${violation}`);
@@ -55,8 +72,12 @@ for (const { directory, repository, base, head } of parseChangeRequestCreations(
 }
 
 for (const push of parsePushInvocations(command, cwd)) {
-  const branch = await exec("git", ["-C", push.directory, "symbolic-ref", "--short", "HEAD"]).then(({ stdout }) => stdout.trim(), () => undefined);
-  const violation = pushGuardViolation(push, branch);
+  const { checkedOut, directory } = push;
+  const git = (...args: string[]) => attempt("git", ["-C", directory, ...args]);
+  const named = checkedOut && (checkedOut.certain ? checkedOut.name : await git("rev-parse", "--abbrev-ref", "--verify", "--quiet", checkedOut.name) ?? (await git("rev-parse", "--verify", "--quiet", `refs/remotes/origin/${checkedOut.name}`) && checkedOut.name));
+  const branch = named || await git("symbolic-ref", "--short", "HEAD");
+  const violation = pushGuardViolation(push, branch)
+    ?? (push.pushesCurrentBranch && !existsSync(directory) ? `cannot find ${directory} to see which branch this pushes; use a literal path, since the guard does not expand shell variables` : undefined);
   if (violation) {
     console.error(`Harness push guard blocked this push:\n- ${violation}`);
     process.exit(2);
@@ -73,13 +94,16 @@ const git = async (...args: string[]): Promise<string | undefined> => {
     return undefined;
   }
 };
-const [branch, names, diff, whitespaceErrors] = await Promise.all([
+const [branch, names, diff, merging, whitespace] = await Promise.all([
   git("symbolic-ref", "--short", "HEAD"),
   git("diff", "--cached", "--name-only", "-z"),
   git("diff", "--cached", "--no-ext-diff", "--no-textconv", "--binary", "--unified=0"),
+  git("rev-parse", "--verify", "--quiet", "MERGE_HEAD"),
   // Exits nonzero when it finds something, with the findings on standard output.
   exec("git", ["-C", invocation.directory, "diff", "--cached", "--check"], { maxBuffer: 32 * 1024 * 1024 }).then(() => undefined, (error: { stdout?: string }) => error.stdout),
 ]);
+// A merge commit carries the other branch's whitespace; only leftover conflict markers are its own.
+const whitespaceErrors = merging ? whitespace?.split("\n").filter((line) => line.endsWith(": leftover conflict marker")).join("\n") : whitespace;
 // Not a repository or git failed: let git report its own error.
 if (names === undefined || diff === undefined) process.exit(0);
 

@@ -115,6 +115,7 @@ describe("documentation policy", () => {
       "broken reference: docs/b.md -> docs/a.md#not-a-heading",
       "broken reference: docs/b.md -> docs/b.md#missing",
     ]);
+    expect(check("docs/b.md", "[`x`](gone.md) [![i](a.md)](no.md) [t](a.md \"title\") [w](<bad one.md>)\n\n[ref]: lost.md\n[^1]: a note")).toEqual(["gone", "no", "bad one", "lost"].map((name) => `broken reference: docs/b.md -> docs/${name}.md`));
     expect(check("src/x.ts", 'throw new Error("see docs/a.md#same and docs/a.md#gone")')).toEqual(["broken reference: src/x.ts -> docs/a.md#gone"]);
   });
 });

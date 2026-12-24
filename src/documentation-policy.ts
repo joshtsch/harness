@@ -78,6 +78,14 @@ function markdownLinks(source: string): string[] {
   return [...source.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)].map((match) => match[1].trim());
 }
 
+// Every local link target: inline (also around an image, titled or in angle brackets) and reference-style definitions.
+function localTargets(source: string): string[] {
+  const prose = withoutCode(source);
+  return [...prose.matchAll(/\]\(\s*(<[^>\n]*>|[^)\s]+)[^)\n]*\)/g), ...prose.matchAll(/^ {0,3}\[[^\]^][^\]]*\]:\s*(<[^>\n]*>|\S+)/gm)]
+    .map((match) => match[1]!.replace(/^<|>$/g, ""))
+    .filter((target) => !/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target));
+}
+
 function wikiLinks(source: string): string[] {
   return [...source.matchAll(/\[\[([^\]|#]+)(?:\|[^\]]+)?\]\]/g)].map((match) => match[1].trim());
 }
@@ -107,7 +115,7 @@ function headingAnchors(source: string): Set<string> {
 
 function withoutCode(source: string, inline = true): string {
   const prose = source.replace(/^[ \t]*(```|~~~)[\s\S]*?^[ \t]*\1/gm, "");
-  return inline ? prose.replace(/`[^`\n]*`/g, "") : prose;
+  return inline ? prose.replace(/`[^`\n]*`/g, "code") : prose;
 }
 
 /** Local links, and `path.md#anchor` mentions in code, whose file or heading does not exist. */
@@ -121,7 +129,7 @@ export function brokenReferences(contents: Readonly<Record<string, string>>, pat
   };
   return Object.entries(contents).flatMap(([source, content]) => {
     const references = source.endsWith(".md")
-      ? markdownLinks(withoutCode(content)).filter((link) => !/^(?:[a-z][a-z+.-]*:|<)/i.test(link)).map((link) => {
+      ? localTargets(content).map((link) => {
         const [path, anchor] = link.split("#");
         return [path ? normalizedPath(posix.join(posix.dirname(source), path)) : source, anchor] as const;
       })

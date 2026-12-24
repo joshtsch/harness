@@ -128,7 +128,12 @@ or merge gates at run time.
 `pnpm evaluate:agent-text` tests whether always-loaded instruction text changes
 what an agent does. Before adding a line to `AGENTS.md`, add a probe to
 `tests/fixtures/agent-text-evals.json` and show that agents fail it without the
-line; see [Enforcement](documentation-strategy.md#enforcement).
+line; see [Enforcement](documentation-strategy.md#enforcement). Give each prompt to
+several fresh agents that do not load this repository's instructions, or the
+`none` arm already has them: start them outside the harness, or use Claude Code's
+`Explore` subagents, and first ask one which project instructions it can see. Save
+each reply as `responses/<arm>-<n>.md`. The grader matches patterns, so read the
+replies before relying on a score.
 
 ## Impeccable installation
 
@@ -183,9 +188,13 @@ sessions started in `projects/`.
   the `.secure-documents` symlink.
 - Claude Code loads `.claude/settings.json` only from a session's primary working
   directory. A session started in a project worktree gets deny rules only from
-  that repository or from the user's `~/.claude/settings.json`, which should deny
-  the same files. User settings ignore `!` carve-outs; read a template with
-  `git show HEAD:<path>`.
+  that repository or from the user's `~/.claude/settings.json`. Those user settings
+  must deny Read and Edit of the same files, and in every session of the CLI
+  credential files the tracked rules leave out: `~/.config/harness/op/*.token`,
+  `~/.terraform.d/credentials.tfrc.json`, `~/.aws/credentials`,
+  `~/.config/gh/hosts.yml`, Wrangler's `config/*.toml` and `~/.ssh/id_*`. The secret
+  guard sees only Bash, not the Read tool. User settings ignore `!` carve-outs;
+  read a template with `git show HEAD:<path>`.
 - **Git guard** (`src/git-guard.ts`) checks commits, pushes to `main` or `master`,
   `gh issue create` labels, and the bodies of `gh issue` and `gh pr` calls. A
   **stack guard** in the same hook stops a change request that skips

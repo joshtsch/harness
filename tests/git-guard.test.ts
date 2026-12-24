@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { commitGuardViolations, issueCreationViolations, parsePushInvocations, pushGuardViolation, forbiddenStagedPath, parseCommitInvocation, parsePublishBodies, publishBodyViolations, publishGuardViolations } from "../src/git-guard.js";
+import { commitGuardViolations, repositorySlug, unlabeledIssueCreations, parsePushInvocations, pushGuardViolation, forbiddenStagedPath, parseCommitInvocation, parsePublishBodies, publishBodyViolations, publishGuardViolations } from "../src/git-guard.js";
 
 const clean = { branch: "claude/1-change", stagedPaths: ["src/a.ts"], stagedDiff: "+const a = 1;\n", stagesChanges: false };
 
@@ -77,6 +77,21 @@ describe("git push guard", () => {
     "git push --all origin",
     "git push --mirror",
     "pnpm test && git push origin main",
+    "cd . && \\\n git push origin main",
+    "if true; then git push origin main; fi",
+    "for x in 1; do git push origin main; done",
+    "! git push origin main",
+    "{ git push origin main; }",
+    "time git push origin main",
+    "env -u FOO A=1 git push origin main",
+    "timeout -k 5 60 git push origin main",
+    "nohup git push origin main",
+    "sudo -u me git push origin main",
+    "git push origin :",
+    "git push origin 'refs/heads/*'",
+    "git push origin 'refs/heads/*:refs/heads/*'",
+    "git push origin HEAD:heads/main",
+    "# don't\ngit push origin main",
   ])("blocks %s", (command) => expect(verdict(command)).toEqual([true]));
 
   it.each([
@@ -86,6 +101,9 @@ describe("git push guard", () => {
     "git push origin --tags",
     "git push -o main origin claude/1-x",
     "git push",
+    "git push origin feat # rebased on main",
+    "git push origin 'refs/heads/claude/*'",
+    "git push origin 'refs/tags/*'",
   ])("allows %s from a feature branch", (command) => expect(verdict(command)).toEqual([false]));
 
   it("judges a push without a refspec by the checked-out branch", () => {
@@ -94,30 +112,82 @@ describe("git push guard", () => {
     expect(verdict("git push origin claude/1-x", "main")).toEqual([false]);
     expect(verdict("git push origin --tags", "main")).toEqual([false]);
     expect(verdict("git commit -m 'git push origin main'")).toEqual([]);
+    expect(verdict('git push origin "$(git branch --show-current)"', "main")).toEqual([true]);
     expect(parsePushInvocations("cd /work && git push", "/repo")[0]!.directory).toBe("/work");
+    expect(parsePushInvocations("cd ~/work && git push", "/repo")[0]!.directory).toBe(join(homedir(), "work"));
+  });
+
+  it("follows a branch the command checks out before pushing", () => {
+    const checkedOut = (command: string) => parsePushInvocations(command, "/repo")[0]!.checkedOut;
+    expect(checkedOut("git switch -c x && git push -u origin HEAD")).toEqual({ name: "x", certain: true });
+    expect(checkedOut("git switch main && git merge x && git push")).toEqual({ name: "main", certain: true });
+    expect(checkedOut("git checkout -b x main && git push")).toEqual({ name: "x", certain: true });
+    expect(checkedOut("git checkout x && git push")).toEqual({ name: "x", certain: false });
+    expect(checkedOut("git switch - && git push")).toEqual({ name: "@{-1}", certain: false });
+    expect(checkedOut("git checkout -- a.ts && git push")).toBeUndefined();
+    expect(checkedOut("git -C /other switch main; git push")).toBeUndefined();
   });
 });
 
 describe("git guard hook", () => {
+  const hook = (command: string, cwd: string) => {
+    const { status, stderr } = spawnSync(process.execPath, [resolve(import.meta.dirname, "../scripts/claude-hooks/git-guard.mjs")], { input: JSON.stringify({ cwd, tool_input: { command } }), encoding: "utf8" });
+    return { status, stderr };
+  };
+
+  it("judges pushes and merges by real repository state", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "git-guard-"));
+    const git = (...args: string[]) => {
+      const result = spawnSync("git", ["-c", "user.name=T", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd: directory, encoding: "utf8" });
+      if (result.status !== 0) throw new Error(result.stderr);
+    };
+    try {
+      git("init", "-q", "-b", "main");
+      await writeFile(join(directory, "a.md"), "a\n");
+      git("add", "."); git("commit", "-qm", "a"); git("switch", "-qc", "theirs");
+      await writeFile(join(directory, "b.md"), "trailing \n");
+      git("add", "."); git("commit", "-qm", "b"); git("switch", "-q", "main");
+      expect(hook("git switch -c x && git push -u origin HEAD", directory).status).toBe(0);
+      expect(hook("git checkout a.md && git push", directory).status).toBe(2);
+      expect(hook("git checkout theirs && git push", directory).status).toBe(0);
+      expect(hook('cd "$WT" && git push', directory).stderr).toContain("use a literal path");
+      git("switch", "-qc", "ours");
+      expect(hook("git switch main && git merge theirs && git push", directory).status).toBe(2);
+      git("merge", "-q", "--no-ff", "--no-commit", "theirs");
+      expect(hook("git commit -m merge", directory).status).toBe(0);
+      await writeFile(join(directory, "b.md"), "<<<<<<< ours\n");
+      git("add", ".");
+      expect(hook("git commit -m merge", directory).stderr).toContain("leftover conflict marker");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }, 30_000);
+
   it.each([
     ["git push origin main", 2, "push guard blocked"],
     ["gh issue create -t x -b hi", 2, "--label needs-triage"],
+    ["gh issue create -R upstream/tool -t x -b hi", 0, ""],
     ["git push -u origin claude/1-x", 0, ""],
   ])("runs the guard for %s", (command, status, message) => {
-    const result = spawnSync(process.execPath, [resolve(import.meta.dirname, "../scripts/claude-hooks/git-guard.mjs")], { input: JSON.stringify({ cwd: tmpdir(), tool_input: { command } }), encoding: "utf8" });
+    const result = hook(command, tmpdir());
     expect(result.status).toBe(status);
     expect(result.stderr).toContain(message);
-  });
+  }, 30_000);
 });
 
 describe("gh issue create guard", () => {
-  it("requires a workflow label", () => {
-    expect(issueCreationViolations("gh issue create --title T --body-file b.md", "/repo")[0]).toContain("--label needs-triage");
-    expect(issueCreationViolations("gh issue create -l bug -t T", "/repo")).toHaveLength(1);
-    for (const flags of ["--label needs-triage", "--label=enhancement,ready-for-agent", "-l bug -l ready-for-human", "-lneeds-triage"]) {
-      expect(issueCreationViolations(`gh -R o/r issue create ${flags} -t T`, "/repo")).toEqual([]);
+  it("finds issues filed without a workflow label", () => {
+    expect(unlabeledIssueCreations("gh issue create --title T --body-file b.md", "/repo")).toEqual([{ directory: "/repo" }]);
+    expect(unlabeledIssueCreations("gh issue create -l bug -t T -R o/r", "/repo")).toEqual([{ directory: "/repo", repository: "o/r" }]);
+    expect(unlabeledIssueCreations("if true; then gh issue create -t T; fi", "/repo")).toHaveLength(1);
+    for (const flags of ["--label needs-triage", "--label \\\n needs-triage", "--label=enhancement,ready-for-agent", "-l bug -l ready-for-human", "-lneeds-triage", '-t "say \\"hi\\"" --label needs-triage']) {
+      expect(unlabeledIssueCreations(`gh -R o/r issue create ${flags} -b B`, "/repo"), flags).toEqual([]);
     }
-    expect(issueCreationViolations("gh issue list && gh pr create -t 'issue create'", "/repo")).toEqual([]);
+    expect(unlabeledIssueCreations("gh issue list && gh pr create -t 'issue create'", "/repo")).toEqual([]);
+  });
+
+  it("compares repositories by owner and name", () => {
+    for (const reference of ["O/r", "github.com/o/r", "git@github.com:o/r.git", "https://github.com/o/r"]) expect(repositorySlug(reference)).toBe("o/r");
   });
 });
 
