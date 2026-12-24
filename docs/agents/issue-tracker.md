@@ -12,25 +12,9 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Close**: `gh issue close <number> --comment "..."`
 - **Claim, renew, release or check who holds an issue**: `pnpm claim <command> <owner/repo> <issue>`; see [issue claims](triage-labels.md#issue-claims).
 
-Run `pnpm check:triage` before treating open issues as ready. It queries open
-issues and fails when a ready issue lacks exactly one issue-type label
-(`bug`/`enhancement`), when readiness conflicts with `needs-triage`, or when an
-issue has neither intake nor a complete ready state. It also checks that
-`ready-for-planning` is used only with `epic`, that epics are not marked ready
-for deliverable work, that every ready epic has at least one child issue, and
-that every non-epic `ready-for-agent` issue has Gherkin acceptance criteria (a
-`Scenario:` with `Given`/`When`/`Then` lines). The checker reads GitHub
-sub-issues through the API when available;
-if GitHub returns 404, it counts issue references in task-list entries in the
-epic body instead.
-
-Session setup resolves every implementation session through the configured
-issue tracker. GitHub sessions require a numeric issue number and read it with
-`gh api repos/<repository>/issues/<number>` against the configured repository;
-missing issues, unavailable access, unsupported trackers, and malformed
-responses fail before cloning or worktree creation. Session setup rejects
-issues marked `epic` or `ready-for-planning`; start implementation from a
-deliverable issue instead. There is no exploratory implementation bypass.
+Run `pnpm check:triage` before treating open issues as ready; see
+[triage labels](triage-labels.md). Start implementation from a deliverable issue,
+never an epic. There is no exploratory implementation bypass.
 
 For session setup, use the repository configured under the selected project's
 issue tracker. Other repository-scoped `gh` commands may infer their repository

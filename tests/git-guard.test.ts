@@ -1,8 +1,9 @@
+import { spawnSync } from "node:child_process";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { commitGuardViolations, forbiddenStagedPath, parseCommitInvocation, parsePublishBodies, publishBodyViolations, publishGuardViolations } from "../src/git-guard.js";
+import { commitGuardViolations, issueCreationViolations, parsePushInvocations, pushGuardViolation, forbiddenStagedPath, parseCommitInvocation, parsePublishBodies, publishBodyViolations, publishGuardViolations } from "../src/git-guard.js";
 
 const clean = { branch: "claude/1-change", stagedPaths: ["src/a.ts"], stagedDiff: "+const a = 1;\n", stagesChanges: false };
 
@@ -58,7 +59,65 @@ describe("git commit guard", () => {
     expect(commitGuardViolations({ ...clean, branch: "main" })).toEqual(["commits on main are not allowed; create a feature branch"]);
     expect(commitGuardViolations({ ...clean, stagedPaths: [".env"] })).toEqual([".env must never be committed; unstage it"]);
     expect(commitGuardViolations({ ...clean, stagesChanges: true })[0]).toContain("separate command");
+    expect(commitGuardViolations({ ...clean, whitespaceErrors: "a.md:3: leftover conflict marker\n" })[0]).toContain("a.md:3: leftover conflict marker");
     expect(commitGuardViolations({ ...clean, stagedDiff: `+${["-----BEGIN OPENSSH", "PRIVATE KEY-----"].join(" ")}\n` })).toEqual(["likely private-key in the staged diff; inspect it locally and remove it"]);
+  });
+});
+
+describe("git push guard", () => {
+  const verdict = (command: string, branch = "claude/1-x") => parsePushInvocations(command, "/repo").map((push) => pushGuardViolation(push, branch) !== undefined);
+
+  it.each([
+    "git push origin main",
+    "git push origin HEAD:main",
+    "git push origin +claude/1-x:refs/heads/main",
+    "git -C /work push -u origin master",
+    "git push --force origin main",
+    "git push origin :main",
+    "git push --all origin",
+    "git push --mirror",
+    "pnpm test && git push origin main",
+  ])("blocks %s", (command) => expect(verdict(command)).toEqual([true]));
+
+  it.each([
+    "git push -u origin claude/1-x",
+    "git push origin main:claude/1-x",
+    "git push origin feature/main",
+    "git push origin --tags",
+    "git push -o main origin claude/1-x",
+    "git push",
+  ])("allows %s from a feature branch", (command) => expect(verdict(command)).toEqual([false]));
+
+  it("judges a push without a refspec by the checked-out branch", () => {
+    expect(verdict("git push", "main")).toEqual([true]);
+    expect(verdict("git push origin HEAD", "main")).toEqual([true]);
+    expect(verdict("git push origin claude/1-x", "main")).toEqual([false]);
+    expect(verdict("git push origin --tags", "main")).toEqual([false]);
+    expect(verdict("git commit -m 'git push origin main'")).toEqual([]);
+    expect(parsePushInvocations("cd /work && git push", "/repo")[0]!.directory).toBe("/work");
+  });
+});
+
+describe("git guard hook", () => {
+  it.each([
+    ["git push origin main", 2, "push guard blocked"],
+    ["gh issue create -t x -b hi", 2, "--label needs-triage"],
+    ["git push -u origin claude/1-x", 0, ""],
+  ])("runs the guard for %s", (command, status, message) => {
+    const result = spawnSync(process.execPath, [resolve(import.meta.dirname, "../scripts/claude-hooks/git-guard.mjs")], { input: JSON.stringify({ cwd: tmpdir(), tool_input: { command } }), encoding: "utf8" });
+    expect(result.status).toBe(status);
+    expect(result.stderr).toContain(message);
+  });
+});
+
+describe("gh issue create guard", () => {
+  it("requires a workflow label", () => {
+    expect(issueCreationViolations("gh issue create --title T --body-file b.md", "/repo")[0]).toContain("--label needs-triage");
+    expect(issueCreationViolations("gh issue create -l bug -t T", "/repo")).toHaveLength(1);
+    for (const flags of ["--label needs-triage", "--label=enhancement,ready-for-agent", "-l bug -l ready-for-human", "-lneeds-triage"]) {
+      expect(issueCreationViolations(`gh -R o/r issue create ${flags} -t T`, "/repo")).toEqual([]);
+    }
+    expect(issueCreationViolations("gh issue list && gh pr create -t 'issue create'", "/repo")).toEqual([]);
   });
 });
 

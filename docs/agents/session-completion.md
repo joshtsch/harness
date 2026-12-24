@@ -12,7 +12,6 @@ Use this workflow before reporting a harness or project session complete.
 ## 2. Commit intended work
 
 - Review the staged diff for secrets, PII, generated artifacts, and unrelated edits.
-- Run `git diff --check`.
 - Commit with the originating issue reference.
 - Push the branch used by the change request.
 
@@ -35,13 +34,8 @@ verifies it.
 
 ### UI stories
 
-A project has Storybook when any `package.json` has a `storybook` script or a
-`@storybook/*` dependency, or the repository has a `.storybook/` folder. A
-project has a user interface when any `package.json` depends on `react`,
-`react-native`, `next`, `vue` or `svelte`. `pnpm standards local` applies both
-rules and warns, as an optional failure, when a project has a user interface
-but no Storybook. `pnpm standards bootstrap` skips this check, because Storybook
-follows the first UI rather than the scaffold.
+`pnpm standards local` decides whether a project has a user interface and
+Storybook, and warns when it has the first without the second.
 
 When a project has Storybook, a change that adds or changes a UI element adds or
 updates stories that cover it and each of its states, pseudo-states and
@@ -142,34 +136,11 @@ This loop pairs an implementation session and a review session, as defined in
 [`paired-review` skill](../../harness-skills/paired-review/SKILL.md), which
 holds the review prompt.
 
-The review runs before the change request opens:
-
-1. The implementation session runs the change locally, commits it on the
-   feature branch, and then offers the user a paired review session against the
-   local branch. It starts the session only on the user's yes. If the user
-   declines, the implementation session runs the
-   [section 3](#3-verify-and-review) review gate itself, the change request
-   may open, and both the change request and the completion report note that
-   the paired review was declined.
-2. The review session runs the readiness review per
-   [Review routing](agent-roles.md#review-routing), which also satisfies the
-   [section 3](#3-verify-and-review) review gate. It adds the
-   [UI stories](#ui-stories) check with its Storybook review and, for UI
-   changes, the [UI critique](#ui-critique). It sends its findings in
-   `caveman-review` format to the originating implementation session without
-   asking the user, and states when none remain.
-3. The implementation session fixes or explicitly accepts each finding. After
-   each fix commit, it requests another review from the same review session and
-   sends the accepted findings with its reasons, so the review session treats
-   them as resolved.
-4. When the review session reports no unresolved findings, the implementation
-   session opens the change request with the
-   [`create-change-request` skill](../../harness-skills/create-change-request/SKILL.md)
-   and records the review outcome in it: clean, or the accepted findings with
-   their reasons.
-5. After any later push to an open change request, the implementation session
-   requests another review from the same review session and repeats steps 3–4,
-   updating the recorded outcome.
+The review runs before the change request opens, and again after every later push
+to it. The user may decline the paired review; the implementation session then
+runs the [section 3](#3-verify-and-review) gate itself and notes the decline in
+the change request and the completion report. The skill holds the steps for both
+sessions.
 
 When the provider cannot start or message sessions, give the user the review
 prompt and relay findings manually.

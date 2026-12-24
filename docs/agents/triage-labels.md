@@ -6,12 +6,10 @@ Triage adds exactly one issue-type label (`bug` or
 `enhancement`) and replaces `needs-triage` with exactly one readiness label when
 scope and verification are complete. An epic uses `epic` and the
 `ready-for-planning` state; deliverable issues use `ready-for-agent` or
-`ready-for-human`. `pnpm check:triage` checks label consistency and
-that a planning-ready epic has a child issue and that every `ready-for-agent`
-issue has Gherkin acceptance criteria. It uses GitHub sub-issues when the
-API is available; otherwise, add issue references as task-list items in the epic
-body (`- [ ] #123`). To check another repository from the harness root, set
-`GH_REPO=owner/name`; issues and sub-issues both resolve from it.
+`ready-for-human`. `pnpm check:triage` checks these rules; to check another
+repository from the harness root, set `GH_REPO=owner/name`. Where the sub-issues
+API is unavailable, list children as task-list items in the epic body
+(`- [ ] #123`).
 
 | Label | Meaning | Use |
 | --- | --- | --- |
@@ -24,24 +22,12 @@ body (`- [ ] #123`). To check another repository from the harness root, set
 | `epic` | Parent issue for a larger outcome. | Group related deliverable issues using GitHub sub-issues. |
 | `in-progress` | Someone is working on the issue. | Set by an [issue claim](#issue-claims), or added by hand. Not a readiness state. |
 
-Typical deliverable flow: new issue -> `needs-triage` -> `ready-for-agent` or
-`ready-for-human`. Epic flow: new issue -> `needs-triage` -> `epic` ->
-add at least one child issue -> `ready-for-planning`. An epic cannot be
-`ready-for-agent` or `ready-for-human`; start implementation sessions from its
-deliverable issues.
-`ready-for-planning` is valid only on epics. Keep `needs-triage` for unreviewed
-or ambiguous issues; it cannot coexist with any readiness label.
-
 Write epics around an outcome, why it matters, acceptance criteria, scope and
 non-goals, and known dependencies or risks. Write deliverable issues around one
 bounded result, its acceptance criteria, and how to verify it. A
 `ready-for-agent` issue states its acceptance criteria in Gherkin: at least one
-`Scenario:` (or `Scenario Outline:`) with `Given`, `When`, and `Then` steps,
-each step starting its own line, plain or as a heading, blockquote, bullet,
-numbered, or task-list item (a fenced `gherkin` block works).
-`pnpm check:triage` checks labels, parent-child structure, and the scenario's
-presence on `ready-for-agent` issues; [session setup](session-lifecycle.md) refuses to start work on any
-issue without one. Triage still judges its quality.
+`Scenario:` with `Given`, `When`, and `Then` steps, each on its own line. Triage
+still judges the quality; the check sees only presence.
 
 Use GitHub Projects to track initiatives that span multiple epics; a Project is
 a planning view, not an epic issue. Use milestones for releases or date-based
@@ -87,66 +73,26 @@ proposes without that approval, as `needs-triage`. One exception: an
 orchestrator auto run files a decision only the user can make as a
 `ready-for-human` sub-issue of its epic; see
 [auto mode](../../harness-skills/orchestrator/reference/mode-auto.md). Session setup and `pnpm
-worktree` reject a `needs-triage` issue, one that fails these label rules, a
-task filed from 2026-11-14 UTC with no parent epic, and a task with open
-subtasks.
+worktree` reject an issue that breaks these rules.
 
 ## Issue claims
 
-The owner and several agent sessions work the same repositories, and every agent
-signs in to GitHub as the owner, so an assignee cannot say which session holds an
-issue. A claim marks an issue as taken from the moment work starts until the
-session releases it after its change request merges, or it expires.
+Every agent signs in to GitHub as the owner, so an assignee cannot say which
+session holds an issue. A claim does: the `in-progress` label plus an expiring
+comment. Use `pnpm claim status|claim|renew|release|clear <owner/repo> <issue>`;
+run it without arguments for the options, and see `src/issue-claim.ts` for the
+protocol.
 
-A claim is the `in-progress` label plus one issue comment that carries a hidden
-`harness-claim` marker with the claim id, agent provider, branch and expiry, and
-a plain line for people. Only comments by the repository owner, members or
-collaborators count, so an outside commenter on a public repository cannot block
-work. `pnpm claim` reads and writes claims:
-
-| Command | Effect |
-| --- | --- |
-| `pnpm claim status <owner/repo> <issue>...` | Reports each issue as free, claimed (holder and expiry), claimed by hand, or stale. Add `--json` for one JSON line per issue. |
-| `pnpm claim claim <owner/repo> <issue> --branch <branch>` | Claims a free issue for 24 hours (`--hours` to change, at most 168). Creates the label where the repository lacks it. Refuses an issue that is claimed, claimed by hand, or stale. |
-| `pnpm claim renew <owner/repo> <issue>` | Extends this session's claim. Refuses when another session's live claim holds the issue. |
-| `pnpm claim release <owner/repo> <issue>` | Deletes this session's claim and removes the label when no live claim remains. Leaves other sessions' expired comments for `clear`. |
-| `pnpm claim clear <owner/repo> <issue>` | Deletes expired claims and the label. Refuses a live claim and a claim by hand. Run it only when the owner agrees the work is abandoned. |
-
-The provider comes from `--provider` or `HARNESS_AGENT_PROVIDER`. The claim id
-is kept in ignored `docs/.scratch/claims/` so renew and release on the same
-machine find it; elsewhere pass `--id`.
-
-How a claim reads:
-
-- The earliest unexpired claim comment holds the issue. A session posts its
-  comment before adding the label; when two sessions claim at once, the later
-  one deletes its own comment and fails. A marker counts only when it opens the
-  comment, so a quoted example is not a claim.
-- The label with no claim comment is a claim by hand: the owner working the
-  issue. It never expires; removing the label frees the issue.
-- The label with only expired claim comments is stale. Nothing takes over a
-  stale claim; report it so the owner can clear it.
-- Expired claim comments without the label are leftovers and leave the issue
-  free.
-
-A claim is about who is working, not whether an issue may be picked: readiness
-labels still decide eligibility and the board still decides order.
-
-Claims also show on the Portfolio Backlog board. Claiming an issue that is on
-the board sets its Status to `In Progress` and keeps the Status it replaced in
-the local claim record. Releasing a claim on an open issue that is still
-`In Progress` puts that Status back; a closed issue is left to the board's own
-automation, and another session's live claim keeps the issue `In Progress`. The
-board needs GraphQL and a `gh` token with the `project` scope
-(`gh auth refresh -s project`). Without them, as in cloud agent sessions, or
-when the issue is not on the board or the board has no `In Progress` option,
-the claim still succeeds and the command says why the board was not updated.
-Only a board that the signed-in account owns counts, so a public issue added
-to someone else's project of the same name changes nothing. A claim that
-expires, `pnpm claim clear`, and a release on a machine without the claim record
-leave the board `In Progress`; set the Status on the board by hand. Nothing adds
-issues to the board or creates board options. The label and claim comment stay
-the source of truth; the board only shows them.
+- Claims last 24 hours by default. Renew while work continues, and release after
+  the change request merges or the work is abandoned.
+- The label with no claim comment is the owner working by hand. Leave it alone.
+- Never take over a stale claim. Report it, and run `pnpm claim clear` only when
+  the owner agrees the work is abandoned.
+- A claim says who is working, not whether an issue may be picked: readiness
+  labels decide that, and the board decides order.
+- Claiming moves the issue to `In Progress` on the Portfolio Backlog board when
+  `gh` has the `project` scope; otherwise the command says why it did not. After
+  a claim expires or is cleared, set the board Status by hand.
 
 ## Priority and rank
 

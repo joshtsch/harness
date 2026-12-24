@@ -101,18 +101,10 @@ under Review, per [contributing](../../docs/agents/contributing.md).
 
 ## Publication guard
 
-The harness git guard checks `gh pr` and `gh issue` bodies before the call runs:
-
-- `--body-file` takes a literal, readable path that exists before the command
-  runs. Write the file in an earlier step; a heredoc in the same command, a
-  shell variable, or `-` (stdin) is rejected.
-- A line starting with `#123` reads as a heading; write `Closes #123` or put the
-  reference later in the line.
-- A list marker needs a following space, so a `---` divider is rejected. Use a
-  heading instead of a divider.
-- Close every code fence and every link or image parenthesis.
-- The sensitive-content scan rejects a body with likely secrets or PII; remove
-  them rather than rewording around the scan.
+The harness git guard checks `gh pr` and `gh issue` bodies and its message names each
+line to fix. Two things it cannot tell you in time: write the body file in an
+earlier command than the `gh` call, and remove likely secrets or PII rather than
+rewording around the scan.
 
 ## Screenshots
 

@@ -61,19 +61,8 @@ service work. Treat a sandbox failure as evidence about that execution context.
 ## Lean tool output
 
 Tool output stays in the context for the rest of the session. Start with the
-summary form and fetch full output only for what you need:
-
-- Git: run `git diff --stat` (or `--name-only`) before a full diff, then diff
-  only the files you need. Use `git log --oneline -n 20` and `git status -s`.
-- Search: list matching files first with `rg -l` or `grep -l`, or count matches
-  with `grep -c`, before printing matched lines.
-- Browser: read pages with `read_page`, `get_page_text`, or `find`. Take a
-  screenshot only to check layout or visuals, or to capture evidence. Use
-  `scale` (for example `0.5`) or `zoom` on a region when full resolution is not
-  needed.
-
-Full output is still right when the task needs it, such as a code review or
-reading a file slice before you edit it.
+summary form (`git diff --stat`, `rg -l`, a text page read) and fetch full output
+only for what you need, such as a code review or a file slice before you edit it.
 
 ## Current tools
 
@@ -138,14 +127,8 @@ Caveman's proxy is a separate, optional runtime and is not installed by this har
 
 ## Host prerequisites
 
-`pnpm check:prereqs` verifies the commands required by routine harness workflows:
-Git, Node.js, pnpm, npx, the selected agent CLI, and `age`. Use
-`--provider gemini` to select Gemini or `--provider claude` to select Claude
-Code; Codex is the default. It invokes only
-version commands.
-`pnpm init:harness` and `pnpm setup:session` run the same fast check before
-continuing. The checker reports installation guidance and never installs
-missing tools automatically.
+`pnpm check:prereqs [--provider codex|gemini|claude]` verifies the commands harness
+workflows need and prints installation guidance. It never installs anything.
 
 The Bitwarden CLI is needed only for explicit secure-record and key operations.
 Those commands report their own missing-tool errors when invoked; routine setup

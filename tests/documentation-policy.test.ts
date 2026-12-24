@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { documentationGaps, documentationViolations, legacyDocumentationPaths } from "../src/documentation-policy.js";
+import { brokenReferences, documentationGaps, documentationViolations, legacyDocumentationPaths } from "../src/documentation-policy.js";
 
 describe("documentation policy", () => {
   const historicalIndex = "docs/llm-wiki-harness/wiki/index.md";
@@ -103,5 +103,18 @@ describe("documentation policy", () => {
     expect(documentationViolations({ paths, contents, wikiOrphanAllowlist: new Set(["docs/llm-wiki-harness/wiki/standalone.md"]) })).not.toContain(
       "orphan wiki page: docs/llm-wiki-harness/wiki/standalone.md",
     );
+  });
+
+  it("reports links, anchors and documentation paths in code that do not resolve", () => {
+    const target = "# Title\n\n## 3a. Stop `it` & go\n\n## Same\n\n## Same\n\n```sh\n# not a heading\n```\n";
+    const check = (source: string, content: string) => brokenReferences({ "docs/a.md": target, [source]: content }, new Set(["docs/a.md", "docs", source]));
+    expect(check("docs/b.md", "[x](a.md#3a-stop-it--go) [y](a.md#same-1) [z](#here) [e](https://example.com/#q) `[c](gone.md)`\n\n# Here")).toEqual([]);
+    expect(check("docs/b.md", "[x](gone.md) [y](a.md#nope) [z](a.md#not-a-heading) [s](#missing)")).toEqual([
+      "broken reference: docs/b.md -> docs/gone.md",
+      "broken reference: docs/b.md -> docs/a.md#nope",
+      "broken reference: docs/b.md -> docs/a.md#not-a-heading",
+      "broken reference: docs/b.md -> docs/b.md#missing",
+    ]);
+    expect(check("src/x.ts", 'throw new Error("see docs/a.md#same and docs/a.md#gone")')).toEqual(["broken reference: src/x.ts -> docs/a.md#gone"]);
   });
 });

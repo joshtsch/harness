@@ -114,25 +114,88 @@ function* commandSegments(command: string, cwd: string): Generator<{ words: stri
   }
 }
 
+// Resolves a `git` segment's repository, subcommand and remaining arguments.
+function gitSubcommand(words: string[], directory: string): { repository: string; subcommand: string | undefined; args: string[] } | undefined {
+  if (words[0] !== "git") return undefined;
+  let repository = directory;
+  let index = 1;
+  for (; index < words.length && words[index]!.startsWith("-"); index++) {
+    const option = words[index]!;
+    if (!gitValueOptions.has(option)) continue;
+    if (option === "-C" && words[index + 1]) repository = resolve(repository, words[index + 1]!);
+    index++;
+  }
+  return { repository, subcommand: words[index], args: words.slice(index + 1) };
+}
+
 // Best-effort parse of the repository a Bash command commits in. Returns
 // undefined when the command runs no `git commit`.
 export function parseCommitInvocation(command: string, cwd: string): CommitInvocation | undefined {
   let staged = false;
   for (const { words, directory } of commandSegments(command, cwd)) {
-    if (words[0] !== "git") continue;
-    let repository = directory;
-    let index = 1;
-    for (; index < words.length && words[index]!.startsWith("-"); index++) {
-      const option = words[index]!;
-      if (!gitValueOptions.has(option)) continue;
-      if (option === "-C" && words[index + 1]) repository = resolve(repository, words[index + 1]!);
-      index++;
-    }
-    const subcommand = words[index];
-    if (subcommand === "add" || subcommand === "rm" || subcommand === "mv") staged = true;
-    if (subcommand === "commit") return { directory: repository, stagesChanges: staged || commitStages(words.slice(index + 1)) };
+    const git = gitSubcommand(words, directory);
+    if (!git) continue;
+    if (["add", "rm", "mv"].includes(git.subcommand!)) staged = true;
+    if (git.subcommand === "commit") return { directory: git.repository, stagesChanges: staged || commitStages(git.args) };
   }
   return undefined;
+}
+
+const pushValueOptions = new Set(["-o", "--push-option", "--receive-pack", "--exec", "--repo"]);
+const protectedBranches = ["main", "master"];
+
+export interface PushInvocation {
+  directory: string;
+  /** Protected branch a refspec names, or an option that pushes every branch. */
+  target?: string;
+  /** No refspec, or HEAD: the checked-out branch decides. */
+  pushesCurrentBranch: boolean;
+}
+
+// Best-effort parse of each `git push` a Bash command runs.
+export function parsePushInvocations(command: string, cwd: string): PushInvocation[] {
+  const pushes: PushInvocation[] = [];
+  for (const { words, directory } of commandSegments(command, cwd)) {
+    const git = gitSubcommand(words, directory);
+    if (git?.subcommand !== "push") continue;
+    const positional: string[] = [];
+    let target: string | undefined;
+    for (let index = 0; index < git.args.length; index++) {
+      const arg = git.args[index]!;
+      if (arg === "--all" || arg === "--branches" || arg === "--mirror") target = arg;
+      else if (pushValueOptions.has(arg)) index++;
+      else if (!arg.startsWith("-")) positional.push(arg);
+    }
+    const refspecs = positional.slice(1).filter((refspec) => refspec !== "tag");
+    const destinations = refspecs.map((refspec) => refspec.replace(/^\+/, "").split(":").at(-1)!.replace(/^refs\/heads\//, ""));
+    target ??= destinations.find((destination) => protectedBranches.includes(destination));
+    pushes.push({ directory: git.repository, ...(target ? { target } : {}), pushesCurrentBranch: (refspecs.length === 0 && !git.args.includes("--tags")) || destinations.some((destination) => destination === "HEAD" || destination === "@") });
+  }
+  return pushes;
+}
+
+export function pushGuardViolation(push: PushInvocation, branch: string | undefined): string | undefined {
+  const target = push.target ?? (push.pushesCurrentBranch && branch && protectedBranches.includes(branch) ? branch : undefined);
+  return target && `git push would update ${target.startsWith("--") ? `every branch (${target})` : target}; push a feature branch and open a change request`;
+}
+
+// Issue labels that `gh issue create` may start from: intake, or a readiness state the user approved in chat.
+const entryLabels = ["needs-triage", "ready-for-agent", "ready-for-human", "ready-for-planning"];
+
+/** Why each `gh issue create` in a Bash command would file an issue without a workflow state. */
+export function issueCreationViolations(command: string, cwd: string): string[] {
+  const violations: string[] = [];
+  for (const { words } of commandSegments(command, cwd)) {
+    if (words[0] !== "gh" || words.includes("--web") || words.includes("--help")) continue;
+    const issue = words.indexOf("issue");
+    if (issue === -1 || !["create", "new"].includes(words[issue + 1]!)) continue;
+    const labels = words.flatMap((word, index) => {
+      const inline = /^(?:--label=|-l=?)(.+)$/s.exec(word)?.[1];
+      return (inline ?? (word === "--label" || word === "-l" ? words[index + 1] ?? "" : "")).split(",");
+    }).map((label) => label.trim());
+    if (!labels.some((label) => entryLabels.includes(label))) violations.push(`gh issue create needs a workflow label: --label needs-triage, or a ready label once the user approved its scope and acceptance criteria`);
+  }
+  return violations;
 }
 
 // A `.env.op` references file (ADR-0021) is committed only when its staged content passes `referencesFileViolation`.
@@ -152,7 +215,7 @@ export function referencesFileViolation(path: string, stagedText: string | undef
   return undefined;
 }
 
-export function commitGuardViolations(input: { branch: string | undefined; stagedPaths: string[]; stagedDiff: string; stagesChanges: boolean; stagedReferences?: Record<string, string | undefined> }): string[] {
+export function commitGuardViolations(input: { branch: string | undefined; stagedPaths: string[]; stagedDiff: string; stagesChanges: boolean; whitespaceErrors?: string; stagedReferences?: Record<string, string | undefined> }): string[] {
   const violations: string[] = [];
   if (input.stagesChanges) violations.push("stage changes in a separate command, then commit without paths or -a/-i/-o, so the guard checks exactly what is committed");
   if (input.branch === "main" || input.branch === "master") violations.push(`commits on ${input.branch} are not allowed; create a feature branch`);
@@ -161,6 +224,7 @@ export function commitGuardViolations(input: { branch: string | undefined; stage
     const violation = referencesFileViolation(path, input.stagedReferences?.[path]);
     if (violation) violations.push(violation);
   }
+  if (input.whitespaceErrors) violations.push(`git diff --cached --check failed; fix and restage:\n${input.whitespaceErrors.trim().split("\n").slice(0, 10).join("\n")}`);
   for (const finding of findSensitiveContent(input.stagedDiff)) violations.push(`likely ${finding.kind} in the staged diff; inspect it locally and remove it`);
   return [...new Set(violations)];
 }

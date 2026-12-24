@@ -85,16 +85,6 @@ hooks as a side effect of ordinary design work.
 See [Impeccable installation](skills-and-plugins.md#impeccable-installation) for the
 launcher, hook-free operation, and fallback.
 
-## Project discovery routing
-
-When a task's owning project is unclear, route `project-discovery` and inspect
-`pnpm projects --json` before repository intake. Use
-`pnpm capabilities route codex project-discovery` (or `gemini` or `claude`) for the skill.
-It also decides where a new capability belongs: an existing or new project, or
-the harness as code, a skill, a plugin, or an automation. Discovery recommends ownership without registration
-or provisioning. Missing project metadata remains uncertainty, not a new-project
-signal.
-
 ## Session retrospective routing
 
 To review a finished session, or the agent setup before a new workflow, for
@@ -103,80 +93,17 @@ improvements to skills, instructions, checks, tools, or configuration, run
 retrospective. The `retro` skill bundled in the `mattpocock-skills` Claude
 plugin covers the same ground and is not routed; do not use it.
 
-## Backlog selection routing
-
-For requests to choose backlog work, select an epic, or recommend a parallel
-slice, run `pnpm capabilities route <provider> backlog-select` and read its
-[skill](../../harness-skills/backlog-select/SKILL.md). It accepts optional project
-and epic scope and returns an evidence-backed recommendation. Continue an
-explicit implementation request through the normal development workflow.
-
-## Flaky test routing
-
-When tests pass alone but fail under parallel load, fail at random, time out,
-or run slowly, in the harness or a registered project, run
-`pnpm capabilities route <provider> flaky-tests` and read its
-[skill](../../harness-skills/flaky-tests/SKILL.md). It runs suites locally in a
-harness-managed worktree and reports; fixing a reported test is separate work.
-Use it to find which tests in a suite are flaky or slow; once one known failure
-needs its cause, use [diagnosis](#diagnosis-routing).
-
 ## Interview routing
 
-Run `pnpm capabilities route <provider> interview` and read its
-[skill](../../harness-skills/interview/SKILL.md) when the user asks to be grilled,
-interviewed, or interrogated; when triaging an underspecified issue or request;
-or when work depends on two or more linked decisions only the user can make.
-When only one question is open, ask it directly. Look up facts rather than
-asking for them. `interview` is the only interview route. Upstream `grilling`
-stays installed only because `improve-codebase-architecture` calls it; never run
-it directly, including the `mattpocock-skills:grilling` copy that Claude Code
-lists from the plugin. Use `interview` instead.
+`interview` is the only interview route. Upstream `grilling` stays installed only
+because `improve-codebase-architecture` calls it; never run it directly, including
+the `mattpocock-skills:grilling` copy that Claude Code lists from the plugin.
 
-## Paired review routing
+## Claude Code only skills
 
-Before opening a change request, after pushing to an open one, and when acting
-as or hearing from a paired review session, run
-`pnpm capabilities route <provider> paired-review` and read its
-[skill](../../harness-skills/paired-review/SKILL.md). Codex and Gemini are
-degraded because they cannot start or message sessions; they relay the review
-prompt and findings through the user.
-
-## Change request routing
-
-When opening a change request, or updating its body after a later push, run
-`pnpm capabilities route <provider> create-change-request` and read its
-[skill](../../harness-skills/create-change-request/SKILL.md). It holds the body
-template, the before/after screenshots that UI changes require, and the
-publication guard rules for `gh pr` bodies.
-
-## Manual review routing
-
-Before merging any change request, when the user says they reviewed one, and
-after a push to a reviewed change request, run
-`pnpm capabilities route <provider> manual-review` and read its
-[skill](../../harness-skills/manual-review/SKILL.md).
-
-## Orchestrator routing
-
-When told to act as the orchestrator of a project's implementation and review
-sessions, asked to start an implementation session for an issue, asked to
-run an epic in auto mode, or asked to start a project and work on the user's
-feedback as they use it, run
-`pnpm capabilities route claude orchestrator` and read its
-[skill](../../harness-skills/orchestrator/SKILL.md). It is Claude Code only,
-because it starts, messages, previews and archives sessions; Codex and Gemini
-are unavailable.
-
-## Consolidation routing
-
-When the user is falling behind across parallel sessions, asks what needs
-them, or asks to consolidate or start fresh, run
-`pnpm capabilities route claude consolidate` and read its
-[skill](../../harness-skills/consolidate/SKILL.md). It writes one ranked
-handoff of a project's open sessions, archives them on the user's approval,
-and starts one fresh session from the handoff.
-It is Claude Code only for the same reason as the orchestrator.
+`orchestrator` and `consolidate` start, message and archive sessions, so Codex and
+Gemini cannot run them. `paired-review` is degraded there: relay the review prompt
+and findings through the user.
 
 ## Research destination routing
 
@@ -223,8 +150,8 @@ work-shape capability is `diagnosis`. Run its feedback-loop, reproduction,
 hypothesis, and instrumentation phases; run the fix and cleanup phases only
 when the task authorizes implementation, otherwise report the cause and proof.
 For a survey of which tests in a suite are flaky or slow, use
-[`flaky-tests`](#flaky-test-routing) instead; it reruns whole suites and reports
-rather than tracing one cause. `investigate-first` is no longer locked.
+`flaky-tests` instead; it reruns whole suites and reports
+rather than tracing one cause.
 
 ## Precedence
 
@@ -243,16 +170,8 @@ overlapping or unmatched intent; unsupported routes fail closed. Skills that
 overlap in purpose each keep a route only under the
 [overlapping skills](skills-and-plugins.md#overlapping-skills) rule.
 
-Bug-fix selection requires a requested repair action (`fix`, `patch`, `repair`,
-or `resolve`) at the start of the request, after optional polite wording, plus a
-failure signal. Mentioning a bug in a report or fixing a documentation typo does
-not select `surgical-patch`. Explicit typo, spelling, grammar, or wording
-corrections targeting docs, documentation, README, or Markdown stay unmatched
-even when their topic mentions bugs or errors. This selector recognizes bounded
-phrases; unmatched wording needs clarification or an explicitly selected route.
-In `capabilities.yml`, optional `actions` constrain a capability's leading request
-action while `triggers` identify its subject. Other capabilities retain their
-existing matching rules.
+The selector matches bounded phrases; `tests/capability-policy.test.ts` defines
+them. Unmatched wording needs clarification or an explicitly selected route.
 
 The provider value is `codex`, `gemini`, or `claude`. Run
 `pnpm capabilities record <provider> <capability>` after using a capability to
