@@ -246,7 +246,7 @@ hint_for() {
     household-finance/SUPABASE_ACCESS_TOKEN) note "Supabase → Account → Access Tokens. A new token replaces the stored one; that's fine." ;;
     household-finance/database_password) note "From your Bitwarden item for the household-finance database. It must match the project's real password." ;;
     household-finance/supabase_organization_id) note "Supabase → Organization → Settings → the organization slug." ;;
-    household-finance/site_url) note "The HTTPS origin the app will be served from (household-finance docs/hosted-supabase.md, step 1)." ;;
+    household-finance/site_url) note "The HTTPS origin the app will be served from (step 1 of the hosted-supabase guide in household-finance)." ;;
     household-finance/tailnet_site_url) note "https://<mac>.<tailnet>.ts.net, from tailscale status." ;;
     *) note "Find it in the custody that workspace's project docs name; HCP can't show a stored value." ;;
   esac

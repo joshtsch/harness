@@ -58,18 +58,8 @@ required, workflows default to optional. Commands run from the project worktree.
 
 Common defaults may be declared at the top level and overridden per project. Unknown fields and ambiguous project names should be rejected. Secrets and machine-specific values may come from environment variables; they should not be committed to configuration.
 
-During `pnpm setup:session`, `${ENV_VAR}` target references can resolve from the
-process environment or the ignored harness-root `.env` file. Process values take
-precedence. The `.env` values are scoped to configuration loading and are not
-added to the environment inherited by child project setup commands.
-
-`quality` contains one `lint` command and one non-mutating `format` check. Both
-are required checks; `required: false` is rejected. Keep commands native to the
-project's package manager and toolchain. A top-level `defaults.quality` is useful
-only when its commands apply to every project that inherits it. Otherwise set
-the commands per project. Session preparation and direct worktree creation run
-both checks as required verification before optional workflows; a missing
-quality configuration blocks either setup path.
+`quality` requires one `lint` command and one non-mutating `format` check, native
+to the project's toolchain. A missing or optional entry blocks setup.
 
 For example, a Python project using Ruff can configure:
 
@@ -83,23 +73,15 @@ quality:
     args: [run, ruff, format, --check, .]
 ```
 
-The `format` command must check formatting without modifying files. For other
-stacks, use the matching package manager and project-native tools; onboarding
-examples are listed in [repository intake](repository-intake.md#quality-and-formatting).
-
-The project owns the rule files, tool dependencies, setup behavior, and CI
-workflow. CI should run the same lint and format checks and make them required
-for changes to merge. The harness runs the configured commands in every session
-worktree, so local and agent changes receive the same checks.
+Other stacks are listed in
+[repository intake](repository-intake.md#quality-and-formatting). CI should
+require the same checks; the harness runs them in every session worktree.
 
 ## Project discovery
 
 Run `pnpm projects` for a readable inventory or `pnpm projects --json` for agent
-use. The command validates merged public/local configuration and includes every
-configured project, including projects without wikis. It does not resolve
-environment references, contact providers, run project commands, or create
-checkouts. Each `projectRoot` is the expected managed-clone path, not proof that
-it exists or has the configured identity.
+use. It reads configuration only: each `projectRoot` is the expected clone path,
+not proof that it exists.
 
 Optional project-level routing fields describe ownership independently of wikis:
 
@@ -112,19 +94,9 @@ projects:
     excludes: [billing, shared agent orchestration]
 ```
 
-`purpose` must be a non-empty string. `topics` and `excludes` must be lists of
-unique non-empty strings; empty lists can clear inherited public lists in the
-local overlay. These fields are project-specific and cannot be set in defaults.
-Existing entries without them remain valid. Local scalar overrides and list
-replacement follow the normal overlay rules. `excludes` describes work outside
-that project's ownership; it is not a filesystem ignore list or an access rule.
-
-The inventory returns only the logical name, expected checkout path, configured
-routing fields, and optional wiki metadata. It omits remotes, trackers, tool
-mappings, infrastructure identifiers, and executable commands. Its remaining
-metadata may still be private: use it only within the authorized task and do not
-copy local inventory into tracked artifacts or public issues. Parse failures
-produce a generic CLI error because YAML diagnostics can expose source values.
+`excludes` describes work outside that project's ownership; it is not a filesystem
+ignore list or an access rule. The inventory may be private: use it only within
+the authorized task, and do not copy it into tracked artifacts or public issues.
 
 Use the [project-discovery skill](../../harness-skills/project-discovery/SKILL.md)
 when ownership is unclear. It checks likely repository sources before selecting
@@ -182,40 +154,20 @@ its business lines' accounts plus personal accounts. Prefer an in-scope paid
 account; when choosing anything else, state why. Without `--project`, the
 command lists every account with its holder for harness-level work.
 
-To add or change an entry, run
-`pnpm accounts set <name> [--plan paid|free] [--categories a,b]
-[--business-line <line> | --personal] [--notes <text> | --clear-notes]`. It
-validates the merged configuration and prints the exact final entry without
-writing. Show that output to the user and rerun with `--write` only after they
-confirm in chat. A new account needs `--plan` and `--categories`; for an
-existing account, omitted flags keep their values and `--categories` replaces
-the list. `--write` keeps comments in `projects.local.yml` and then updates the
-encrypted backup. If the backup fails, the local change stays and the command
-exits non-zero; run `pnpm config:backup --replace`. `--skip-backup` writes the
-local file only. To remove an account, delete its entry and run the backup.
-Adding a category is a code change to the category list.
+To add or change an entry, run `pnpm accounts set <name>` with the flags its usage
+prints. It shows the final entry without writing; show that to the user and rerun
+with `--write` only after they confirm in chat. To remove an account, delete its
+entry and run `pnpm config:backup --replace`.
 
 ## Worktree root
 
 The location decision is recorded in [ADR-0002](../adr/0002-isolated-deterministic-worktrees.md#external-root-amendment--october-9-2026).
 
-`HARNESS_WORKTREE_ROOT` is an optional machine-local process environment setting.
-Unset or blank uses the sibling `<harness-folder>-worktrees/` of the physical
-harness directory. An absolute path is used directly; a relative path resolves
-from the physical harness root. The CLI does not load `.env` automatically.
-
-Both `pnpm worktree` and `pnpm setup:session` resolve this setting before
-preparing projects. Roots inside the harness, including the harness itself and
-symlink aliases, are rejected. Existing ancestors are resolved even when the
-target directory has not been created. Project-directory aliases into the
-harness are also rejected before worktree creation.
-
-Worktrees use `<root>/<project>/<issue-title>/`. Session manifests, setup
-environment (`HARNESS_WORKTREE_PATH`), and subsequent workflow commands use
-the actual external path. Creation records `harness.root` in the project clone's
-shared Git configuration; `git config --get harness.root` from a linked worktree
-finds its owning harness without walking parent directories. Relocating the
-harness requires rerunning creation/setup to refresh this pointer.
+`HARNESS_WORKTREE_ROOT` is an optional process environment setting; `.env` is not
+loaded for it. Unset, it is the sibling `<harness-folder>-worktrees/`. Roots
+inside the harness are rejected. Worktrees use `<root>/<project>/<issue-title>/`,
+and `git config --get harness.root` from one finds its owning harness. Rerun setup
+after relocating the harness.
 
 See [existing worktrees](session-lifecycle.md#existing-worktrees) for preservation,
 discovery, migration, and rollback. Listing and pruning commands are tracked in
@@ -237,22 +189,10 @@ env_files:
       - SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET
 ```
 
-Paths must be relative and stay inside their checkout; destinations must be
-unique. `variables` writes only those names, one single-quoted `NAME='value'`
-line each. Values containing a single quote or line break are refused.
-`env_files` is project-specific and cannot be set in defaults.
-
-The copy is the user's tooling acting on the user's files; agent read and edit
-deny rules for `.env` files stay in place. It never prints, logs, or records a
-value. Each entry reports `copied` or `skipped` with a reason in the command
-output, the `env-files` setup event, and the project's `envFiles` state in the
-session manifest:
-
-- A destination Git does not ignore in the worktree fails setup before writing.
-- A missing source file or missing named variable is `skipped`; setup continues.
-- An existing destination is kept and reported `skipped`. Pass
-  `--overwrite-env-files` to replace it.
-- Written files have mode `0600`.
+The copy never prints, logs, or records a value, and agent deny rules for `.env`
+files stay in place. Setup fails when Git does not ignore the destination, skips
+a missing source or variable with a reason, and keeps an existing destination
+unless you pass `--overwrite-env-files`.
 
 ## Run-time variables
 
@@ -266,24 +206,12 @@ inside `src/workload-secrets.ts`. The project names its references file:
 secret_references: .env.op   # relative to the checkout the command runs in
 ```
 
-The command runs in the directory `pnpm` was invoked from (`INIT_CWD`), so run
-it from the project checkout with `pnpm -C <harness root> secrets:run`. The
+Run it from the project checkout with `pnpm -C <harness root> secrets:run`. The
 references file holds only blank lines and `NAME=op://<vault>/runtime/NAME`
-lines, never values. The token comes from
-`~/.config/harness/op/<project>.token` and is set only for the provider's
-process; the command itself starts without it. Inherited `OP_*` variables are
-dropped. `SIGTERM` and `SIGHUP` are forwarded; Ctrl-C reaches the provider
-through the terminal's process group, and the wrapper waits for it to exit. The command refuses, before running anything, when:
-
-- the project is unknown or has no `secret_references`;
-- the token file is missing, accessible by group or others (fix with
-  `chmod 600`), or inside the harness tree;
-- the references file is missing or holds any other line; errors give line
-  numbers, not contents.
-
-Error messages never include the token. Each run spends requests from the
-account's shared daily service-account allowance, so do not call it in a tight
-loop. `secret_references` is project-specific and cannot be set in defaults.
+lines, never values. The command refuses to run, and says why, when the project,
+token file (`~/.config/harness/op/<project>.token`, mode 600) or references file
+is not set up. Each run spends requests from the account's shared daily
+allowance, so do not call it in a tight loop.
 
 ### Project 1Password resources
 
@@ -296,28 +224,17 @@ Every harness project whose app reads run-time variables follows one pattern:
    adds a `!.env.op` exception to its `.gitignore`; the commit guard allows the
    file only while every line is blank or such a reference.
 2. **Initialize.** The owner runs `pnpm -C <harness root> secrets:init <project>`
-   from the project checkout, in their own terminal. Each step creates what is
-   missing and skips what exists, so it is safe to rerun after adding a
-   variable:
-   - the vault;
-   - the read-only service account `<project>-read`, its token file at
-     `~/.config/harness/op/<project>.token` (mode 600) and the token's master
-     copy in the owner's Private vault, skipped when the token file exists;
-   - the `runtime` item, with an empty concealed field for each missing
-     variable;
-   - a check that the service account sees only that vault.
+   from the project checkout, in their own terminal. It creates the vault, the
+   read-only service account and token file, and an empty field per variable,
+   skips what exists, and is safe to rerun after adding a variable.
 3. **Fill.** The owner enters values in the 1Password app. No value passes
    through the command, its output or its arguments.
 4. **Run.** Agents and scripts use `pnpm secrets:run <project> -- …`.
 
 The secret guard blocks agent runs of `secrets:init`: it signs in as the owner
-and creates a token. `secrets:init` ignores inherited service account, Connect
-and session variables, and uses the account `OP_ACCOUNT` selects when you have
-several. If the token file cannot be written, it still saves the master copy
-and tells you where to copy the token from. It checks the master copy by title
-after saving it, and if the copy is missing, it says so and keeps the token file. To replace a lost token file,
-revoke the old service account in 1Password, then rerun. Project repositories never call the
-provider's CLI themselves; it stays in `src/workload-secrets.ts`.
+and creates a token. To replace a lost token file, the owner revokes the old
+service account in 1Password, then reruns it. Project repositories never call the
+provider's CLI themselves.
 
 ### Harness run-time variables
 
@@ -365,42 +282,16 @@ secret_sync:
   github: { repo: owner/name, environment: prod }   # repo required
 ```
 
-`--dry-run` checks the configuration and references file and prints the
-variable names and the target. It makes no 1Password request. A live sync
-resolves the workload variables with `op run` and sends them to the platform
-on standard input or in an HTTPS request body. The values stay out of
-arguments, files, and terminal output.
+`--dry-run` prints the variable names and target without a 1Password request, and
+is the only form agents may run. `src/workload-secrets.ts` and its tests define
+how values reach each platform without touching arguments, files, or output.
 
-| Target | Write |
-| --- | --- |
-| `workers` | `wrangler secret bulk` with a JSON object on stdin, run in the checkout; its `node_modules/.bin` is searched first |
-| `vercel` | `vercel env add NAME <environment> --force --yes` per variable, value on stdin |
-| `hcp` | HCP Terraform workspace variables API: updates or creates `env` variables with `sensitive = true`, using the owner's HCP Terraform user token and `TFE_ADDRESS` (default `https://app.terraform.io`) |
-| `github` | `gh secret set NAME --repo <repo> [--env <environment>]` per variable, value on stdin |
-
-`hcp` uses the project's `hcp_workspace`, in `hcp_organization`, else the
-project's own `TF_CLOUD_ORGANIZATION` when the references file declares it,
-else an exported `TF_VAR_tfe_organization`. HCP sync accepts the user token
-only from the `credential` field of the API Credential item titled
-`HCP Terraform` in your 1Password Private vault. It ignores exported
-`TFE_TOKEN` values. The sync process reads the token as you through the
-1Password app before `op run` resolves the workload variables. It preserves
-your `OP_ACCOUNT` selection and drops service account, Connect and session
-settings for that read. Only the workload values return through a process
-pipe. The owner token stays in the process that reads it and is sent only
-in the HCP request's `Authorization` header. A failed vault read stops the
-sync before workload resolution or any HCP request. Save the item in the 1Password app
-([ADR-0021](../adr/0021-1password-for-secrets.md#custody-tiers)). Name a
-variable `TF_VAR_<name>` to use it as a Terraform input. The platform tools run without the synced names in their
-environment, so a variable such as `GH_TOKEN` cannot change how they sign in.
-Vercel stores `production` and `preview` values as sensitive by default. Its
-`development` values stay readable in the dashboard. HCP sync reserves
-`TFE_TOKEN`, `TFE_ADDRESS` and `TF_VAR_tfe_organization`. Keep these names out of
-the workload references for an HCP sync. The first failing write stops the
-run. Each sync spends 1Password requests, so
-run it when a value changes, not on every deploy. Agents may run only
-`--dry-run`; the secret guard blocks the rest and sends the user to their own
-terminal.
+- `hcp` needs an API Credential item titled `HCP Terraform` in the owner's
+  1Password Private vault ([ADR-0021](../adr/0021-1password-for-secrets.md#custody-tiers)).
+  Name a variable `TF_VAR_<name>` to use it as a Terraform input. Keep
+  `TFE_TOKEN`, `TFE_ADDRESS` and `TF_VAR_tfe_organization` out of the references.
+- Vercel `development` values stay readable in the dashboard.
+- Sync when a value changes, not on every deploy.
 
 ## Starting a project's app
 
@@ -417,22 +308,10 @@ start:
     local: { command: pnpm, args: [dev] }
 ```
 
-Each mode is a `--<mode>` flag, so `pnpm start example --local`
-runs the `local` mode. Arguments after `--` are appended to the mode's command:
-`pnpm start <project> -- --some-flag`. Mode names are lowercase, and `default`
-must name a declared mode. Put the public defaults in `projects.yml`; put
-installation-specific modes, or a different `default`, in
-`projects.local.yml`, which merges over it. A project registered only in
-`projects.local.yml` declares its whole `start` block there. `start` cannot be
-set in defaults. A project with no `start` block fails with a message naming
-the missing field.
-
-Before starting, the command updates the clone only when it is on its default
-branch with a clean worktree: it runs `git pull --ff-only`, then `install`.
-Otherwise it prints a warning and starts what is checked out; a failed pull
-also warns and skips the install. It never stashes, resets, or switches
-branches. A failed install stops before starting. The project's own launcher
-reports missing local configuration, such as a git-ignored env file.
+Each mode is a `--<mode>` flag, and arguments after `--` go to its command. Put
+public defaults in `projects.yml` and installation-specific modes in
+`projects.local.yml`. The command updates the clone only when it is clean and on
+its default branch; otherwise it warns and starts what is checked out.
 
 ## Project setup contract
 
@@ -440,12 +319,8 @@ Every project owns `scripts/setup.sh` at its repository root. The script must be
 
 The harness owns worktree preparation and verification policy. Project setup remains project-owned so each repository can choose its own language, package manager, and tooling.
 
-Session startup owns default-clone synchronization before bootstrap. It fetches
-and fast-forwards only clean, safely comparable default branches; it records
-`updated`, `current`, or `skipped` and refuses setup when a participating clone
-is skipped. The explicit session goal and agent instructions are saved beside
-the session manifest. Project setup scripts do not need to rewrite `AGENTS.md`
-to receive session intent. See [session lifecycle](session-lifecycle.md#session-goal-and-agent-context).
+Project setup scripts do not rewrite `AGENTS.md` to receive session intent; see
+[session lifecycle](session-lifecycle.md#session-goal-and-agent-context).
 
 ### Projects with a user interface
 
@@ -467,8 +342,7 @@ rendering separable from data fetching so stories use the same code as the app.
 Every UI change follows the [UI stories](session-completion.md#ui-stories) check.
 Projects without a UI do not add Storybook. Railbird is the reference adopter.
 This applies to registered projects as well as new ones: `pnpm standards local
-<project> <path>` warns when a project has a user interface but no Storybook,
-using the detection rules in [UI stories](session-completion.md#ui-stories).
+<project> <path>` warns when a project has a user interface but no Storybook.
 
 ## Standards onboarding
 
