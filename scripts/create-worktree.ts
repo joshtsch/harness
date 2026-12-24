@@ -6,7 +6,7 @@ import { parseWorktreeArgs } from "../src/session/worktree-input.js";
 import { resolveIssue } from "../src/issue-tracker.js";
 
 const args = process.argv.slice(2);
-const { projectName, issueKey, ticketTitle, refresh, overwriteEnvFiles, branch, base } = parseWorktreeArgs(args);
+const { projectName, issueKey, ticketTitle, refresh, overwriteEnvFiles, branch, base, parallel } = parseWorktreeArgs(args);
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "session";
 
 const projects = await loadProjectsConfig(resolve("projects.yml"), { resolveEnvironment: false });
@@ -43,7 +43,7 @@ if (!configured) {
   await runProjectSetup(configured, "bootstrap", bootstrapOptions);
   const result = await createProjectWorktree({ name: configured.name, path: clone.path, defaultBranch: configured.defaultBranch }, {
     harnessRoot, worktreesDirectory, issueKey, ticketTitle,
-    refresh, branch, base,
+    refresh, branch, base, parallel,
     onRefresh: () => recordSetupEvent(bootstrapOptions, { type: "clone-refresh-requested", project: configured.name }),
     run,
   });
@@ -59,5 +59,5 @@ if (!configured) {
   };
   await runProjectSetup(configured, "worktree", setupOptions);
   await verifyPreparedProject({ project: configured, worktreePath: result.path, options: setupOptions });
-  console.log(`${result.action}: ${result.path}`);
+  console.log(`${result.action}: ${result.path} (base ${result.base})`);
 }

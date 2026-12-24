@@ -29,6 +29,8 @@ export interface WorktreePreparationOptions {
   worktreesDirectory: string;
   issueKey: string;
   ticketTitle: string;
+  base?: string;
+  parallel?: string;
   refresh?: boolean;
   onRefresh?: () => Promise<void>;
   run: (command: string, args: string[]) => Promise<{ code: number; stdout: string; stderr: string }>;
@@ -44,6 +46,8 @@ export interface SessionPreparationOptions {
   session: SessionContext;
   logDirectory: string;
   overwriteEnvFiles?: boolean;
+  base?: string;
+  parallel?: string;
   onProjectRefresh?: (project: string, result: ProjectRefreshResult) => void;
   run: SetupCommandRunner;
   writeManifest: (status: string, states: Record<string, PreparationProjectState>, failure?: PreparationFailure) => Promise<void>;
@@ -150,6 +154,8 @@ export async function prepareSession(options: SessionPreparationOptions, adapter
         harnessRoot: options.harnessRoot,
         issueKey: options.issueKey,
         ticketTitle: options.purpose,
+        ...(options.base ? { base: options.base } : {}),
+        ...(options.parallel ? { parallel: options.parallel } : {}),
         refresh: false,
         run: async (command, args) => options.run(command, args, { cwd: clone!.path, env: process.env }),
       });

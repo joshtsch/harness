@@ -5,11 +5,24 @@ export interface SessionInput {
   issueKey: string;
   goal: string;
   overwriteEnvFiles: boolean;
+  base?: string;
+  parallel?: string;
 }
 
-const usage = "Usage: pnpm setup:session [--refresh] [--overwrite-env-files] --goal <goal> <project-a,project-b> <issue-number>";
+const usage = "Usage: pnpm setup:session [--refresh] [--overwrite-env-files] [--base <origin-branch> | --parallel <reason>] --goal <goal> <project-a,project-b> <issue-number>";
 
-export function parseSessionArgs(args: string[]): SessionInput {
+export function parseSessionArgs(input: string[]): SessionInput {
+  const args = [...input];
+  const takeOption = (name: string): string | undefined => {
+    const index = args.indexOf(name);
+    if (index < 0) return undefined;
+    const [, value] = args.splice(index, 2);
+    if (!value || value.startsWith("-") || args.includes(name)) throw new Error(usage);
+    return value;
+  };
+  const base = takeOption("--base");
+  const parallel = takeOption("--parallel");
+  if (base && parallel) throw new Error(usage);
   if (args.filter((arg) => arg === "--refresh").length > 1) throw new Error(usage);
   if (args.filter((arg) => arg === "--overwrite-env-files").length > 1) throw new Error(usage);
   if (args.filter((arg) => arg === "--goal").length !== 1) throw new Error(usage);
@@ -23,7 +36,8 @@ export function parseSessionArgs(args: string[]): SessionInput {
   if (!projectList || !second || extra.length > 0) throw new Error(usage);
   if (second === "--exploratory") throw new Error("issue number required; open a tracker issue before implementation");
   if (third) throw new Error(usage);
+  if (base && projectList.includes(",")) throw new Error("--base names a branch of one project; set up each project separately");
   const issueNumber = Number(second);
   if (!/^\d+$/.test(second) || !Number.isSafeInteger(issueNumber) || issueNumber < 1 || String(issueNumber) !== second) throw new Error("issue key must be a canonical positive GitHub issue number");
-  return { projectList, issueKey: second, goal, overwriteEnvFiles: args.includes("--overwrite-env-files") };
+  return { projectList, issueKey: second, goal, overwriteEnvFiles: args.includes("--overwrite-env-files"), ...(base ? { base } : {}), ...(parallel ? { parallel } : {}) };
 }

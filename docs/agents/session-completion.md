@@ -21,8 +21,8 @@ Use this workflow before reporting a harness or project session complete.
 Run the relevant repository gates, including tests, typecheck, build,
 documentation, markdown, sensitive-content, prerequisite, and issue-tracker
 checks where available. Then run the required
-[readiness review](agent-roles.md#review-routing) against the current target
-`main`. The [paired review session](#5a-run-the-paired-review-loop)
+[readiness review](agent-roles.md#review-routing) against the current
+target: the branch it stacks on, or `main` when it is not stacked. The [paired review session](#5a-run-the-paired-review-loop)
 runs it; the implementation session runs it itself only when the user
 declines the paired review.
 

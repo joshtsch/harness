@@ -1,5 +1,6 @@
 import { mkdir, realpath as defaultRealpath, stat as defaultStat } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { describeTips, parallelKey, readProjectTips, stackGuidance } from "../change-request-stack.js";
 import { resolveWorktreeRoot } from "./worktree-root.js";
 
 export interface WorktreeProject {
@@ -24,6 +25,8 @@ interface WorktreeOptions {
   attempt?: number;
   branch?: string;
   base?: string;
+  /** Why this branch starts from the default branch instead of the open stack. */
+  parallel?: string;
   refresh?: boolean;
   onRefresh?: () => Promise<void>;
   run: CommandRunner;
@@ -85,14 +88,19 @@ async function hasRef(projectPath: string, ref: string, run: CommandRunner): Pro
   throw new Error(`failed to inspect ref ${ref}: ${result.stderr || result.stdout}`);
 }
 
-export async function readWorktreeBase(projectPath: string, branch: string, run: CommandRunner): Promise<string | undefined> {
+async function recordedWorktreeBase(projectPath: string, branch: string, run: CommandRunner): Promise<string | undefined> {
   const result = await run("git", ["-C", projectPath, "config", "--get", `branch.${branch}.harness-base`]);
   if (result.code === 1) return undefined;
   if (result.code !== 0 || !result.stdout.trim().startsWith("origin/")) throw new Error(`invalid or unreadable recorded base for ${branch}`);
   const base = result.stdout.trim();
   const valid = await run("git", ["check-ref-format", "--branch", base.slice("origin/".length)]);
   if (valid.code !== 0) throw new Error(`invalid recorded base for ${branch}`);
-  if (!await hasRef(projectPath, `refs/remotes/${base}`, run)) throw new Error(`recorded base ${base} is unavailable on origin; do not fall back to the default branch`);
+  return base;
+}
+
+export async function readWorktreeBase(projectPath: string, branch: string, run: CommandRunner): Promise<string | undefined> {
+  const base = await recordedWorktreeBase(projectPath, branch, run);
+  if (base && !await hasRef(projectPath, `refs/remotes/${base}`, run)) throw new Error(`recorded base ${base} is unavailable on origin; do not fall back to the default branch. If it merged, pass --base with the branch it merged into`);
   return base;
 }
 
@@ -101,7 +109,9 @@ export async function createProjectWorktree(project: WorktreeProject, options: W
   const directory = await resolveWorktreeRoot(options.harnessRoot, options.worktreesDirectory);
   const path = await resolveWorktreeRoot(options.harnessRoot, join(directory, project.name, name));
   const branch = options.branch ?? name;
-  const baseBranch = options.base?.replace(/^origin\//, "") ?? project.defaultBranch;
+  if (options.parallel && options.base) throw new Error("choose either a base or a parallel reason, not both");
+  const requestedBase = options.parallel ? project.defaultBranch : options.base?.replace(/^origin\//, "");
+  let baseBranch = requestedBase ?? project.defaultBranch;
   for (const value of [branch, baseBranch]) {
     const valid = await options.run("git", ["check-ref-format", "--branch", value]);
     if (valid.code !== 0 || value.startsWith("-") || value.includes("@{")) throw new Error(`invalid branch name: ${value}`);
@@ -109,8 +119,30 @@ export async function createProjectWorktree(project: WorktreeProject, options: W
   if (branch === baseBranch) throw new Error("worktree branch must differ from its base");
   if (branch === project.defaultBranch) throw new Error("worktree branch must not be the default branch");
   await verifyDefaultBranch(project, options.run, options.refresh, options.onRefresh);
-  const recordedBase = await readWorktreeBase(project.path, branch, options.run);
-  if (recordedBase && options.base && recordedBase !== `origin/${baseBranch}`) throw new Error(`requested base conflicts with recorded base ${recordedBase}`);
+  // An explicit base may replace a recorded one that is gone from origin, such as a stack's bottom branch after it merged.
+  const recorded = await recordedWorktreeBase(project.path, branch, options.run);
+  const replaced = recorded !== undefined && requestedBase !== undefined && !await hasRef(project.path, `refs/remotes/${recorded}`, options.run);
+  const recordedBase = replaced ? undefined : await readWorktreeBase(project.path, branch, options.run);
+  if (recordedBase && requestedBase && recordedBase !== `origin/${baseBranch}`) throw new Error(`requested base conflicts with recorded base ${recordedBase}`);
+  const localExists = await hasRef(project.path, `refs/heads/${branch}`, options.run);
+  const remoteExists = await hasRef(project.path, `refs/remotes/origin/${branch}`, options.run);
+  // A branch that already exists or replaces its base has its place; only a new one joins the open stack.
+  const isNew = recorded === undefined && !localExists && !remoteExists;
+  if (isNew && !options.parallel && baseBranch === project.defaultBranch) {
+    const tips = await readProjectTips(project, branch, options.run);
+    if (tips.length && requestedBase) {
+      throw new Error(`other work awaits review: ${describeTips(tips)}. Pass --base <branch> to stack on it, or --parallel "<reason>" instead of --base ${requestedBase} for a fix that must land first; see ${stackGuidance}`);
+    }
+    if (tips.length > 1) {
+      throw new Error(`more than one stack is open: ${describeTips(tips)}. Pass --base <branch> for the one this work builds on (the newest when none applies), or --parallel "<reason>" for a fix that must land first; see ${stackGuidance}`);
+    }
+    baseBranch = tips[0]?.branch ?? baseBranch;
+  }
+  if (!recordedBase && baseBranch !== project.defaultBranch) {
+    // A clone may fetch only some branches, so fetch the base by name; a cached copy may be behind.
+    const fetch = await options.run("git", ["-C", project.path, "fetch", "origin", `+refs/heads/${baseBranch}:refs/remotes/origin/${baseBranch}`]);
+    if (fetch.code !== 0) throw new Error(`base origin/${baseBranch} is unavailable on origin: ${fetch.stderr || fetch.stdout}`);
+  }
   const base = recordedBase ?? `origin/${baseBranch}`;
   if (base === `origin/${branch}`) throw new Error("worktree branch must differ from its recorded base");
   if (!await hasRef(project.path, `refs/remotes/${base}`, options.run)) throw new Error(`base ${base} is unavailable on origin`);
@@ -125,8 +157,6 @@ export async function createProjectWorktree(project: WorktreeProject, options: W
     exists = false;
   }
 
-  const localExists = await hasRef(project.path, `refs/heads/${branch}`, options.run);
-  const remoteExists = await hasRef(project.path, `refs/remotes/origin/${branch}`, options.run);
   if (exists) {
     const result = await options.run("git", ["-C", path, "rev-parse", "--show-toplevel"]);
     const current = await options.run("git", ["-C", path, "symbolic-ref", "--short", "HEAD"]);
@@ -163,5 +193,9 @@ export async function createProjectWorktree(project: WorktreeProject, options: W
   }
   const record = await options.run("git", ["-C", project.path, "config", `branch.${branch}.harness-base`, base]);
   if (record.code !== 0) throw new Error(`failed to record base for ${branch}: ${record.stderr || record.stdout}`);
+  if (options.parallel) {
+    const parallel = await options.run("git", ["-C", project.path, "config", parallelKey(branch), options.parallel]);
+    if (parallel.code !== 0) throw new Error(`failed to record the parallel reason for ${branch}: ${parallel.stderr || parallel.stdout}`);
+  }
   return { action: exists ? "existing" : "created", branch, name, path, base };
 }

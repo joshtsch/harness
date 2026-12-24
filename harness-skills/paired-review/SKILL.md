@@ -65,7 +65,7 @@ Fill every field; the review session starts cold.
 
 ```text
 Run $paired-review as the review session.
-Branch: <branch name> at <worktree path> (review with `git diff origin/main...HEAD` after `git fetch origin`)
+Branch: <branch name> at <worktree path> (review with `git diff <recorded base, such as origin/main or the branch below in the stack>...HEAD` after `git fetch origin`)
 Change request: <link, or "not opened yet">
 Originating issue: <link>
 Review with: the readiness review route (docs/agents/agent-roles.md#review-routing); findings in caveman-review format.
