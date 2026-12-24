@@ -29,7 +29,7 @@ if (!configured) {
     branch: branch ?? worktreeName(issueKey, ticketTitle),
     provider: process.env.HARNESS_AGENT_PROVIDER ?? "codex",
   }, run);
-  console.log(`Issue ${issue.repository}#${issue.number} ${claimed.action} until ${claimed.claim.expiresAt}.`);
+  console.log(`Issue ${issue.repository}#${issue.number} ${claimed.action} until ${claimed.claim.expiresAt}.${claimed.board ? ` ${claimed.board}` : ""}`);
   const worktreesDirectory = await resolveWorktreeRoot(harnessRoot);
   const clone = await ensureProjectClone(configured, { projectsDirectory: resolve("projects") });
   const bootstrapOptions = {

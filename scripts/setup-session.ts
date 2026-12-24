@@ -45,7 +45,7 @@ const claimed = await claimSessionIssue({
   branch: worktreeName(issueKey, title),
   provider: process.env.HARNESS_AGENT_PROVIDER ?? "codex",
 }, (command, commandArgs) => run(command, commandArgs, { cwd: harnessRoot, env: process.env }));
-console.log(`Issue ${issue.repository}#${issue.number} ${claimed.action} until ${claimed.claim.expiresAt}.`);
+console.log(`Issue ${issue.repository}#${issue.number} ${claimed.action} until ${claimed.claim.expiresAt}.${claimed.board ? ` ${claimed.board}` : ""}`);
 const sessionDirectory = resolve("docs/.scratch/setup", sessionId);
 await mkdir(sessionDirectory, { recursive: true });
 await writeFile(resolve(sessionDirectory, "AGENTS.md"), renderSessionInstructions({ issueKey, purpose: title, goal: input.goal }), "utf8");
