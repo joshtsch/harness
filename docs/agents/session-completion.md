@@ -184,6 +184,9 @@ prompt and relay findings manually.
 - For child projects, update the project main clone and keep harness worktrees
   isolated from it.
 - Re-run a lightweight status check after synchronization.
+- Release the [issue claim](triage-labels.md#issue-claims) with
+  `pnpm claim release <owner/repo> <issue>` once the change request merges, or
+  when the work is abandoned.
 
 ## 7. Report completion evidence
 

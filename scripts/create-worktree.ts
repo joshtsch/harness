@@ -1,7 +1,7 @@
 #!/usr/bin/env tsx
 import { resolve } from "node:path";
 import { loadProjectsConfig, requireProjectQuality } from "../src/project-config.js";
-import { ensureProjectClone, copyProjectEnvFiles, createProjectWorktree, formatEnvFileOutcome, recordSetupEvent, runProjectSetup, verifyPreparedProject, resolveWorktreeRoot } from "../src/session/index.js";
+import { claimSessionIssue, ensureProjectClone, copyProjectEnvFiles, createProjectWorktree, formatEnvFileOutcome, recordSetupEvent, runProjectSetup, verifyPreparedProject, resolveWorktreeRoot, worktreeName } from "../src/session/index.js";
 import { parseWorktreeArgs } from "../src/session/worktree-input.js";
 import { resolveIssue } from "../src/issue-tracker.js";
 
@@ -20,8 +20,16 @@ if (!configured) {
     const { execFile } = await import("node:child_process");
     return new Promise<{ code: number; stdout: string; stderr: string }>((resolveResult) => execFile(command, args, (error, stdout, stderr) => resolveResult({ code: error ? (typeof error.code === "number" ? error.code : 1) : 0, stdout, stderr })));
   };
-  await resolveIssue(configured.issueTracker, issueKey, run);
+  const issue = await resolveIssue(configured.issueTracker, issueKey, run);
   const harnessRoot = resolve(".");
+  const claimed = await claimSessionIssue({
+    harnessRoot,
+    repository: issue.repository,
+    issue: issue.number,
+    branch: branch ?? worktreeName(issueKey, ticketTitle),
+    provider: process.env.HARNESS_AGENT_PROVIDER ?? "codex",
+  }, run);
+  console.log(`Issue ${issue.repository}#${issue.number} ${claimed.action} until ${claimed.claim.expiresAt}.`);
   const worktreesDirectory = await resolveWorktreeRoot(harnessRoot);
   const clone = await ensureProjectClone(configured, { projectsDirectory: resolve("projects") });
   const bootstrapOptions = {
