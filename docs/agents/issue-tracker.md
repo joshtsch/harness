@@ -10,6 +10,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: `gh issue close <number> --comment "..."`
+- **Claim, renew, release or check who holds an issue**: `pnpm claim <command> <owner/repo> <issue>`; see [issue claims](triage-labels.md#issue-claims).
 
 Run `pnpm check:triage` before treating open issues as ready. It queries open
 issues and fails when a ready issue lacks exactly one issue-type label
