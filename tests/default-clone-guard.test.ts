@@ -23,6 +23,7 @@ describe("default-clone guard", () => {
   it("finds Bash redirection and tee targets", () => {
     expect(bashWriteTargets("echo x > README.md", "/h/projects/railbird")).toEqual(["/h/projects/railbird/README.md"]);
     expect(bashWriteTargets("cd railbird && cat <<'EOF' >> a.txt\nbody > b\nEOF", "/h/projects")).toEqual(["/h/projects/railbird/a.txt"]);
+    expect(bashWriteTargets('X="$(cd railbird && echo x > a.txt)"; echo y > b.txt', "/h/projects")).toEqual(["/h/projects/railbird/a.txt", "/h/projects/b.txt"]);
     expect(bashWriteTargets("ls 2>/dev/null | tee -a out.log 2>&1", "/w")).toEqual(["/w/out.log"]);
     expect(bashWriteTargets("git status && grep '>' a.ts", "/w")).toEqual([]);
     expect(bashWriteTargets("sort < in.txt > out.txt", "/w")).toEqual(["/w/out.txt"]);

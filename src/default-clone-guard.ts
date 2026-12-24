@@ -33,7 +33,8 @@ export function bashWriteTargets(command: string, cwd: string, home = homedir())
     words = [];
   };
   for (const token of tokenizeCommand(command, true)) {
-    if (token === separator) endSegment();
+    if (typeof token === "object") targets.push(...bashWriteTargets(token.substitution, directory, home));
+    else if (token === separator) endSegment();
     else if (token === redirect) redirected = true;
     else if (redirected) {
       redirected = false;

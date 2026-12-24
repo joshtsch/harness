@@ -13,10 +13,74 @@ export interface CommitInvocation {
 export const separator = Symbol("separator");
 // Precedes a redirection target when tokenizeCommand keeps redirections.
 export const redirect = Symbol("redirect");
-type Token = string | typeof separator | typeof redirect;
+// A command that runs inside a word, as `$(...)` or backticks; the word keeps its literal text.
+export interface Substitution { substitution: string }
+type Token = string | typeof separator | typeof redirect | Substitution;
 
-// Splits a shell command into words and command separators, honoring quotes and
-// skipping heredoc bodies and (unless keepRedirects) redirections. Not a full shell parser.
+const heredocPattern = /^<<-?\s*(['"]?)([A-Za-z0-9_]+)\1/;
+
+// Index just past a heredoc whose body starts at `bodyStart`.
+function heredocEnd(command: string, bodyStart: number, delimiter: string): number {
+  const lines = command.slice(bodyStart).split("\n");
+  const close = lines.findIndex((line) => line.trim() === delimiter);
+  return close === -1 ? command.length : bodyStart + lines.slice(0, close + 1).join("\n").length;
+}
+
+// Index of the double quote that closes a string whose content starts at `index`.
+function doubleQuoteEnd(command: string, index: number): number {
+  for (; index < command.length && command[index] !== '"'; index++) {
+    if (command[index] === "\\") index++;
+    else index = expansionAt(command, index)?.end ?? index;
+  }
+  return Math.min(index, command.length);
+}
+
+// Index of the parenthesis that closes a `$(` whose content starts at `start`.
+function substitutionEnd(command: string, start: number): number {
+  let depth = 1;
+  let heredoc: string | undefined;
+  for (let index = start; index < command.length; index++) {
+    const char = command[index]!;
+    const expansion = expansionAt(command, index);
+    if (expansion) index = expansion.end;
+    else if (char === "\\") index++;
+    else if (char === "'") { const end = command.indexOf(char, index + 1); index = end === -1 ? command.length : end; }
+    else if (char === '"') index = doubleQuoteEnd(command, index + 1);
+    else if (char === "#" && /[\s;&|(]/.test(command[index - 1]!)) while (index + 1 < command.length && command[index + 1] !== "\n") index++;
+    else if (command.startsWith("<<<", index)) index += 2;
+    else if (command.startsWith("<<", index)) {
+      const match = heredocPattern.exec(command.slice(index));
+      heredoc = match?.[2] ?? heredoc;
+      index += (match?.[0].length ?? 2) - 1;
+    } else if (char === "\n" && heredoc !== undefined) {
+      index = heredocEnd(command, index + 1, heredoc) - 1;
+      heredoc = undefined;
+    } else if (char === "(") depth++;
+    else if (char === ")" && --depth === 0) return index;
+  }
+  return command.length;
+}
+
+// The expansion that starts at `index`: its last character, and the command it runs unless it is arithmetic.
+function expansionAt(command: string, index: number): { end: number; body?: string } | undefined {
+  if (command[index] === "`") {
+    let end = index + 1;
+    while (end < command.length && command[end] !== "`") end += command[end] === "\\" ? 2 : 1;
+    return { end, body: command.slice(index + 1, end).replace(/\\([$`\\])/g, "$1") };
+  }
+  if (!command.startsWith("$(", index)) return undefined;
+  if (command.startsWith("$((", index)) {
+    const close = command.indexOf("))", index);
+    return { end: close === -1 ? command.length : close + 1 };
+  }
+  const end = substitutionEnd(command, index + 2);
+  return { end, body: command.slice(index + 2, end) };
+}
+
+// Splits a shell command into words, command separators and the commands substituted
+// into words, honoring quotes and skipping heredoc bodies and (unless keepRedirects)
+// redirections. Not a full shell parser.
+// shortcut: misses substitutions in heredoc bodies and commands passed as strings, such as `bash -c`; add them if agents push that way.
 export function tokenizeCommand(command: string, keepRedirects = false): Token[] {
   const tokens: Token[] = [];
   let word: string | undefined;
@@ -27,17 +91,30 @@ export function tokenizeCommand(command: string, keepRedirects = false): Token[]
     else tokens.push(word);
     word = undefined;
   };
+  // Adds an expansion's literal text to the word and returns its last index.
+  const expand = (index: number, { end, body }: { end: number; body?: string }) => {
+    word = (word ?? "") + command.slice(index, end + 1);
+    if (body) tokens.push({ substitution: body });
+    return end;
+  };
   for (let index = 0; index < command.length; index++) {
     const char = command[index]!;
-    if (char === "'") {
+    const expansion = expansionAt(command, index);
+    if (expansion) {
+      index = expand(index, expansion);
+    } else if (char === "'") {
       const end = command.indexOf(char, index + 1);
       const stop = end === -1 ? command.length : end;
       word = (word ?? "") + command.slice(index + 1, stop);
       index = stop;
     } else if (char === '"') {
-      const quoted = /^(?:[^"\\]|\\[\s\S])*/.exec(command.slice(index + 1))![0];
-      word = (word ?? "") + quoted.replace(/\\([$`"\\\n])/g, (_, escaped: string) => escaped === "\n" ? "" : escaped);
-      index += quoted.length + 1;
+      word ??= "";
+      for (index++; index < command.length && command[index] !== '"'; index++) {
+        const inner = expansionAt(command, index);
+        if (inner) index = expand(index, inner);
+        else if (command[index] === "\\" && /[$`"\\\n]/.test(command[index + 1] ?? "")) word += command[++index] === "\n" ? "" : command[index];
+        else word += command[index];
+      }
     } else if (char === "\\" && command[index + 1] === "\n") {
       index++;
     } else if (char === "\\" && index + 1 < command.length) {
@@ -47,14 +124,11 @@ export function tokenizeCommand(command: string, keepRedirects = false): Token[]
       while (index + 1 < command.length && command[index + 1] !== "\n") index++;
     } else if (command.startsWith("<<", index) && command[index + 2] !== "<") {
       flush();
-      const heredoc = /^<<-?\s*(['"]?)([A-Za-z0-9_]+)\1([^\n]*)\n?/.exec(command.slice(index));
+      const heredoc = new RegExp(`${heredocPattern.source}([^\\n]*)\\n?`).exec(command.slice(index));
       if (!heredoc) { index++; continue; }
       // The rest of the heredoc's first line, such as `> file` or `| cmd`, still belongs to the command.
       tokens.push(...tokenizeCommand(heredoc[3]!, keepRedirects));
-      const bodyStart = index + heredoc[0].length;
-      const lines = command.slice(bodyStart).split("\n");
-      const close = lines.findIndex((line) => line.trim() === heredoc[2]);
-      index = close === -1 ? command.length : bodyStart + lines.slice(0, close + 1).join("\n").length;
+      index = heredocEnd(command, index + heredoc[0].length, heredoc[2]!);
       tokens.push(separator);
     } else if (char === "<" || char === ">") {
       if (word !== undefined && /^\d+$/.test(word)) word = undefined;
@@ -128,16 +202,19 @@ function withoutWrappers(segment: string[]): string[] {
 const expandHome = (path: string): string => path.replace(/^~(?=\/|$)/, homedir());
 
 // Yields each simple command's words, without leading variable assignments and
-// wrappers, with the directory it runs in after any preceding `cd`.
+// wrappers, with the directory it runs in after any preceding `cd`. Substituted
+// commands come before the command that uses them, and their `cd` stays their own.
 function* commandSegments(command: string, cwd: string): Generator<{ words: string[]; directory: string }> {
-  const segments: string[][] = [[]];
+  const segments: { words: string[]; substitutions: string[] }[] = [{ words: [], substitutions: [] }];
   for (const token of tokenizeCommand(command)) {
-    if (token === separator) segments.push([]);
-    else if (typeof token === "string") segments.at(-1)!.push(token);
+    if (token === separator) segments.push({ words: [], substitutions: [] });
+    else if (typeof token === "string") segments.at(-1)!.words.push(token);
+    else if (typeof token === "object") segments.at(-1)!.substitutions.push(token.substitution);
   }
   let directory = cwd;
   for (const segment of segments) {
-    const words = withoutWrappers(segment);
+    for (const substitution of segment.substitutions) yield* commandSegments(substitution, directory);
+    const words = withoutWrappers(segment.words);
     if (!words.length) continue;
     if (words[0] === "cd" && words[1]) directory = resolve(directory, expandHome(words[1]));
     else yield { words, directory };

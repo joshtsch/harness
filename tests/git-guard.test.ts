@@ -92,6 +92,12 @@ describe("git push guard", () => {
     "git push origin 'refs/heads/*:refs/heads/*'",
     "git push origin HEAD:heads/main",
     "# don't\ngit push origin main",
+    'OUT="$(git push origin main 2>&1)"',
+    "OUT=$(git push origin main)",
+    'echo "a `git push origin main` b"',
+    'echo "$(echo "$(git push origin main)")"',
+    'echo "$(cat <<\'EOF\'\nit\'s ) "#1"\nEOF\n)"; git push origin main',
+    'echo "$((1 << 2))" && git push origin main',
   ])("blocks %s", (command) => expect(verdict(command)).toEqual([true]));
 
   it.each([
@@ -104,6 +110,7 @@ describe("git push guard", () => {
     "git push origin feat # rebased on main",
     "git push origin 'refs/heads/claude/*'",
     "git push origin 'refs/tags/*'",
+    "git push origin claude/1-x -o '$(git push origin main)'",
   ])("allows %s from a feature branch", (command) => expect(verdict(command)).toEqual([false]));
 
   it("judges a push without a refspec by the checked-out branch", () => {
@@ -114,6 +121,7 @@ describe("git push guard", () => {
     expect(verdict("git commit -m 'git push origin main'")).toEqual([]);
     expect(verdict('git push origin "$(git branch --show-current)"', "main")).toEqual([true]);
     expect(parsePushInvocations("cd /work && git push", "/repo")[0]!.directory).toBe("/work");
+    expect(parsePushInvocations('ROOT="$(cd /other && pwd)" && git push', "/repo")[0]!.directory).toBe("/repo");
     expect(parsePushInvocations("cd ~/work && git push", "/repo")[0]!.directory).toBe(join(homedir(), "work"));
   });
 
@@ -167,6 +175,7 @@ describe("git guard hook", () => {
     ["git push origin main", 2, "push guard blocked"],
     ["gh issue create -t x -b hi", 2, "--label needs-triage"],
     ["gh issue create -R upstream/tool -t x -b hi", 0, ""],
+    ['gh issue create -R "$REPO" -t x -b hi', 2, "--label needs-triage"],
     ["git push -u origin claude/1-x", 0, ""],
   ])("runs the guard for %s", (command, status, message) => {
     const result = hook(command, tmpdir());
@@ -180,7 +189,10 @@ describe("gh issue create guard", () => {
     expect(unlabeledIssueCreations("gh issue create --title T --body-file b.md", "/repo")).toEqual([{ directory: "/repo" }]);
     expect(unlabeledIssueCreations("gh issue create -l bug -t T -R o/r", "/repo")).toEqual([{ directory: "/repo", repository: "o/r" }]);
     expect(unlabeledIssueCreations("if true; then gh issue create -t T; fi", "/repo")).toHaveLength(1);
-    for (const flags of ["--label needs-triage", "--label \\\n needs-triage", "--label=enhancement,ready-for-agent", "-l bug -l ready-for-human", "-lneeds-triage", '-t "say \\"hi\\"" --label needs-triage']) {
+    expect(unlabeledIssueCreations('URL="$(gh issue create -t x -b hi)"', "/repo")).toHaveLength(1);
+    const body = `--body "$(cat <<'EOF'\nSay "see #12" (or don't).\nEOF\n)"`;
+    expect(parsePublishBodies(`gh issue create ${body} --label needs-triage`, "/repo")).toEqual([{ text: expect.stringContaining('Say "see #12" (or don\'t).') }]);
+    for (const flags of [`${body} --label needs-triage`, "--body $(cat b.md) --label needs-triage", "--label needs-triage", "--label \\\n needs-triage", "--label=enhancement,ready-for-agent", "-l bug -l ready-for-human", "-lneeds-triage", '-t "say \\"hi\\"" --label needs-triage']) {
       expect(unlabeledIssueCreations(`gh -R o/r issue create ${flags} -b B`, "/repo"), flags).toEqual([]);
     }
     expect(unlabeledIssueCreations("gh issue list && gh pr create -t 'issue create'", "/repo")).toEqual([]);

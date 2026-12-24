@@ -24,7 +24,8 @@ const originOf = (directory: string) => attempt("git", ["-C", directory, "remote
 // that cannot be identified counts as one of them.
 const usesWorkflowLabels = async ({ directory, repository }: { directory: string; repository?: string }): Promise<boolean> => {
   const reference = repository ?? await originOf(directory);
-  if (!reference) return true;
+  // The guard does not expand shell variables.
+  if (!reference || /[$`]/.test(reference)) return true;
   const root = resolve(import.meta.dirname, "..");
   const [harness, projects] = await Promise.all([originOf(root), loadProjectsConfig(resolve(root, "projects.yml"), { resolveEnvironment: false }).catch(() => undefined)]);
   if (!harness || !projects) return true;
