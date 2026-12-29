@@ -11,6 +11,8 @@ const tokenPattern = /\bsb_secret_[A-Za-z0-9_-]{16,}\b|\b(?:ghp|github_pat|xox[b
 const emailPattern = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi;
 // Whole domains reserved for documentation and testing (RFC 2606, RFC 6761) can never receive mail.
 const reservedEmailDomainPattern = /(?:^|\.)(?:example\.(?:com|net|org)|example|test|invalid|localhost)$/i;
+// What follows the "@" in a pnpm package patch filename: a full version, with an optional prerelease, then ".patch", which is not a real top-level domain.
+const patchFilenamePattern = /^\d+\.\d+\.\d+(?:-[\da-z.-]+)?\.patch$/;
 const phonePattern = /(?<![\w-])(?:\+?\d[\d .()-]{8,}\d)(?![\w-])/g;
 // Dates (YYYY-MM-DD, DD-MM-YYYY or MM-DD-YYYY with - or /), 14-digit migration timestamps, 13-digit epoch-millisecond timestamps (2001-2286) and UUIDs are not phone numbers.
 const notPhonePattern = /(?<![\w-])(?:1\d{12}|\d{4}-\d{2}-\d{2}|(?:0?[1-9]|[12]\d|3[01])([-/])(?:0?[1-9]|[12]\d|3[01])\1(?:19|20)\d{2}|(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?:[01]\d|2[0-3])[0-5]\d[0-5]\d|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?![\w-])/gi;
@@ -46,7 +48,8 @@ export function findSensitiveContent(diff: string): SensitiveContentFinding[] {
     if (token) findings.push({ kind: "credential", match: token[0] });
     for (const email of line.matchAll(emailPattern)) {
       const address = email[0].toLowerCase();
-      if (address !== "git@github.com" && !reservedEmailDomainPattern.test(address.slice(address.indexOf("@") + 1))) findings.push({ kind: "email", match: email[0] });
+      const domain = address.slice(address.indexOf("@") + 1);
+      if (address !== "git@github.com" && !reservedEmailDomainPattern.test(domain) && !patchFilenamePattern.test(domain)) findings.push({ kind: "email", match: email[0] });
     }
     for (const phone of line.replace(svgAttributePattern, "").replace(notPhonePattern, "_").replace(decimalPattern, "_").matchAll(phonePattern)) {
       if (!dottedVersionPattern.test(phone[0])) findings.push({ kind: "phone", match: phone[0] });

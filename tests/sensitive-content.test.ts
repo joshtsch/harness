@@ -33,6 +33,17 @@ describe("findSensitiveContent", () => {
     expect(findSensitiveContent(lookalikes.map(at).join("\n")).map(({ kind }) => kind)).toEqual(lookalikes.map(() => "email"));
   });
 
+  it("allows package patch filenames, but not lookalike domains or an address beside one", () => {
+    const at = (domain: string) => ["some-package", domain].join("@");
+    const filenames = ["15.5.31.patch", "1.0.0-rc.1.patch", "2.0.0-beta-3.patch"].map(at);
+    const lookalikes = ["15.5.31.patch.io", "mail.15.5.31.patch", "15.5.patch", "15.5.31.dispatch", "15.5.31.com", "patch.io", "acme.patch"].map(at);
+    const address = ["jane.doe", "acme-mail.io"].join("@");
+
+    expect(findSensitiveContent(filenames.map((name) => `+  path: patches/${name}`).join("\n"))).toEqual([]);
+    expect(findSensitiveContent(lookalikes.map((email) => `+${email}`).join("\n"))).toEqual(lookalikes.map((match) => ({ kind: "email", match })));
+    expect(findSensitiveContent(`+${filenames[0]} by ${address}, ${filenames[1]}`)).toEqual([{ kind: "email", match: address }]);
+  });
+
   it("does not treat ISO dates as phone numbers", () => {
     const date = (day: string) => ["2026", "03", day].join("-");
     const findings = findSensitiveContent([
