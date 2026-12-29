@@ -49,7 +49,9 @@ export function findSensitiveContent(diff: string): SensitiveContentFinding[] {
     for (const email of line.matchAll(emailPattern)) {
       const address = email[0].toLowerCase();
       const domain = address.slice(address.indexOf("@") + 1);
-      if (address !== "git@github.com" && !reservedEmailDomainPattern.test(domain) && !patchFilenamePattern.test(domain)) findings.push({ kind: "email", match: email[0] });
+      // A second "@" right after the filename means the match swallowed the start of a real address.
+      const patchFilename = patchFilenamePattern.test(domain) && line[email.index + email[0].length] !== "@";
+      if (address !== "git@github.com" && !reservedEmailDomainPattern.test(domain) && !patchFilename) findings.push({ kind: "email", match: email[0] });
     }
     for (const phone of line.replace(svgAttributePattern, "").replace(notPhonePattern, "_").replace(decimalPattern, "_").matchAll(phonePattern)) {
       if (!dottedVersionPattern.test(phone[0])) findings.push({ kind: "phone", match: phone[0] });

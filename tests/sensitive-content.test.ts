@@ -42,6 +42,7 @@ describe("findSensitiveContent", () => {
     expect(findSensitiveContent(filenames.map((name) => `+  path: patches/${name}`).join("\n"))).toEqual([]);
     expect(findSensitiveContent(lookalikes.map((email) => `+${email}`).join("\n"))).toEqual(lookalikes.map((match) => ({ kind: "email", match })));
     expect(findSensitiveContent(`+${filenames[0]} by ${address}, ${filenames[1]}`)).toEqual([{ kind: "email", match: address }]);
+    expect(findSensitiveContent(`+${["some-package", "1.2.3-jane.patch", "acme-mail.io"].join("@")}`)).toHaveLength(1);
   });
 
   it("does not treat ISO dates as phone numbers", () => {
