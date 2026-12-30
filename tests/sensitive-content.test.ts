@@ -209,6 +209,8 @@ describe("findSensitiveContent", () => {
       `+const startedAt = ${arithmetic("60")};`,
       `+const startedAt = ${arithmetic("3600")};`,
       `+check(${arithmetic("3600")}, ${arithmetic("60")});`,
+      `+const minutes = (${arithmetic("60")}) / 60;`,
+      `+const left = (items[0] % ${["1000)", "60"].join(" - ")};`,
     ].join("\n"));
 
     expect(findings).toEqual([]);
@@ -230,11 +232,28 @@ describe("findSensitiveContent", () => {
     expect(findings.map(({ match }) => match)).toEqual(phones.map((phone) => phone.replace(/^\(/, "")));
   });
 
-  it("flags a phone number after a slash inside brackets", () => {
-    const phones = [["415)", "555", "0172"].join(" - "), ["415)", "5550172"].join(" - "), `${["415)", "555"].join(" - ")} 0172`, `${["415)", "555"].join(" - ")}-0172`];
-    const findings = findSensitiveContent(phones.map((phone) => `+(home / ${phone}`).join("\n"));
+  it("flags phone numbers with a slash inside brackets or after a marker", () => {
+    const cases = [
+      ["(home / ", "415)", ["555", "0172"].join(" - ")],
+      ["(home / ", "415)", "5550172"],
+      ["(home / ", "415)", "555 0172"],
+      ["(home / ", "415)", "555-0172"],
+      ["(home / ", "415)", "555", "/0172"],
+      ["(home / ", "415)", "555", " / 0172"],
+      ["(home / ", "415)", "555", "–0172"],
+      ["(home / ", "030)", "123456"],
+      ["(415 / ", "555)", "0172"],
+      ["(415 / ", "555)", "1720"],
+      ["(+49 / ", "30)", "123456"],
+      ["((+49) / ", "30)", "123456"],
+      ["(0 / ", "30)", "123456"],
+      ["* ", "030)", "123456"],
+      ["* ", "415)", "123456"],
+      ["// ", "030)", "123456"],
+    ];
+    const findings = findSensitiveContent(cases.map(([before, area, local, after = ""]) => `+${before}${[area, local].join(" - ")}${after}`).join("\n"));
 
-    expect(findings.map(({ match }) => match)).toEqual(phones);
+    expect(findings.map(({ match }) => match)).toEqual(cases.map(([, area, local]) => [area, local].join(" - ")));
   });
 
   it("flags only the phone number beside bracketed arithmetic", () => {
