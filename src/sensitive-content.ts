@@ -19,6 +19,11 @@ const notPhonePattern = /(?<![\w-])(?:1\d{12}|\d{4}-\d{2}-\d{2}|(?:0?[1-9]|[12]\
 // Decimals with one dot, no leading-zero integer part and 4+ fraction digits (such as exact crypto quantities) are not phone
 // numbers; the lookbehind keeps "+", dotted groups and a number after a dotless digit group or ")" flagged.
 const decimalPattern = /(?<![\w+.()-]|(?<![\d.])\d+ |\) )-?(?:0|[1-9]\d*)\.\d{4,}(?![\w-]|\.\d)/g;
+// Code such as "x / N) - M", with N and M whole numbers of up to 6 digits, is arithmetic. A name, "]" or a ")" that does not close a number must come before the
+// sign, which keeps slashed phone numbers and comment or bullet markers flagged; so do a leading zero in either number and a further digit group after M.
+// shortcut: all-number arithmetic, a bracket that ends in an addition or subtraction, and a second operation right after M are still flagged; allow those if real code
+// needs them. A word, a slash, then an area code without its leading zero and a local number of up to 6 digits is missed; shorten the limit if one turns up.
+const bracketedArithmeticPattern = /(?<=(?:[A-Za-z_$\]]|[^\d]\)) [*/%] )[1-9]\d{0,5}\) - [1-9]\d{0,5}(?![\w-]|[ .()-]*\d| ?[/–] ?\d)/g;
 // Versions of 3+ dot-only segments, one of 5+ digits (caniuse-lite lockfile versions), and Chrome-style X.0.Y-N prereleases without a leading "+" are not phone numbers.
 // shortcut: a bare dotted phone whose second group is 0 and that has an extension is missed; add context (such as a preceding "@") if one turns up.
 const dottedVersionPattern = /^(?:\+?(?=[\d.]*\d{5})\d+(?:\.\d+){2,}|\d+\.0\.\d+-\d+(?:\.\d+)*)$/;
@@ -53,7 +58,7 @@ export function findSensitiveContent(diff: string): SensitiveContentFinding[] {
       const patchFilename = patchFilenamePattern.test(domain) && line[email.index + email[0].length] !== "@";
       if (address !== "git@github.com" && !reservedEmailDomainPattern.test(domain) && !patchFilename) findings.push({ kind: "email", match: email[0] });
     }
-    for (const phone of line.replace(svgAttributePattern, "").replace(notPhonePattern, "_").replace(decimalPattern, "_").matchAll(phonePattern)) {
+    for (const phone of line.replace(svgAttributePattern, "").replace(notPhonePattern, "_").replace(decimalPattern, "_").replace(bracketedArithmeticPattern, "_").matchAll(phonePattern)) {
       if (!dottedVersionPattern.test(phone[0])) findings.push({ kind: "phone", match: phone[0] });
     }
   }
