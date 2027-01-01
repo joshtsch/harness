@@ -123,6 +123,7 @@ try {
       `project_workspace_names = ${JSON.stringify(names)}`,
       `project_workspace_organizations = ${JSON.stringify(inventory.workspaceOrganizations)}`,
       `project_organization_names = ${JSON.stringify(inventory.organizationNames)}`,
+      `project_workspace_vcs = ${hclLiteral(inventory.workspaceVcs)}`,
       ...(contactMap === undefined ? [] : [`project_organization_admin_emails = ${hclLiteral(contactMap)}`]),
       ...(providerCredential ? [`tfe_provider_token = ${hclLiteral(providerCredential)}`] : []),
       ...(projectVariables === undefined ? [] : [`project_workspace_variables = ${hclLiteral(projectVariables)}`]),

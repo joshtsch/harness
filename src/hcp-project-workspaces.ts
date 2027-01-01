@@ -2,6 +2,13 @@ import type { ProjectDefinition } from "./project-config.js";
 
 const validName = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,89}$/;
 
+/** What HCP Terraform needs to plan a workspace's pull requests; the keys are Terraform's. */
+export interface WorkspaceVcs {
+  identifier: string;
+  branch: string;
+  working_directory: string;
+}
+
 export function projectWorkspaceNames(projects: Record<string, ProjectDefinition>): string[] {
   return projectWorkspaceInventory(projects).workspaceNames;
 }
@@ -10,10 +17,12 @@ export function projectWorkspaceInventory(projects: Record<string, ProjectDefini
   workspaceNames: string[];
   workspaceOrganizations: Record<string, string>;
   organizationNames: string[];
+  workspaceVcs: Record<string, WorkspaceVcs>;
 } {
   const owners = new Map<string, string>();
   const workspaceOrganizations: Record<string, string> = {};
   const organizationNames = new Set<string>();
+  const workspaceVcs: Record<string, WorkspaceVcs> = {};
   for (const project of Object.values(projects)) {
     const workspace = project.hcpWorkspace;
     if (project.hcpOrganization && !workspace) {
@@ -21,6 +30,9 @@ export function projectWorkspaceInventory(projects: Record<string, ProjectDefini
     }
     if (project.hcpOrganization && !validName.test(project.hcpOrganization)) {
       throw new Error(`projects.${project.name}.hcp_organization is not a valid HCP organization name`);
+    }
+    if (project.hcpVcsDirectory && !workspace) {
+      throw new Error(`projects.${project.name}.hcp_vcs_directory requires hcp_workspace`);
     }
     if (!workspace) continue;
     if (!validName.test(workspace) || workspace === "platform-bootstrap" || workspace === "harness") {
@@ -33,11 +45,20 @@ export function projectWorkspaceInventory(projects: Record<string, ProjectDefini
       workspaceOrganizations[workspace] = project.hcpOrganization;
       organizationNames.add(project.hcpOrganization);
     }
+    if (project.hcpVcsDirectory) {
+      const identifier = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(project.remote)?.[1];
+      if (!identifier) throw new Error(`projects.${project.name}.hcp_vcs_directory requires a GitHub remote`);
+      if (!/^[\w-][\w.-]*(\/[\w-][\w.-]*)*$/.test(project.hcpVcsDirectory)) {
+        throw new Error(`projects.${project.name}.hcp_vcs_directory must name a directory inside the repository, such as infrastructure`);
+      }
+      workspaceVcs[workspace] = { identifier, branch: project.defaultBranch, working_directory: project.hcpVcsDirectory };
+    }
   }
   return {
     workspaceNames: [...owners.keys()].sort(),
     workspaceOrganizations,
     organizationNames: [...organizationNames].sort(),
+    workspaceVcs,
   };
 }
 

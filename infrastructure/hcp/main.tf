@@ -20,6 +20,22 @@ resource "tfe_workspace" "project" {
   description  = "Repository infrastructure state managed by the shared control plane."
   depends_on   = [tfe_organization.project]
 
+  # Without a connection these are the values the workspace already has, so it plans no change.
+  auto_apply          = contains(keys(var.project_workspace_vcs), each.key) ? false : null
+  speculative_enabled = true
+  # Only changes in the working directory start a run.
+  file_triggers_enabled = true
+  working_directory     = try(var.project_workspace_vcs[each.key].working_directory, "")
+
+  dynamic "vcs_repo" {
+    for_each = [for workspace, vcs in var.project_workspace_vcs : vcs if workspace == each.key]
+    content {
+      identifier                 = vcs_repo.value.identifier
+      branch                     = vcs_repo.value.branch
+      github_app_installation_id = data.tfe_github_app_installation.project[split("/", vcs_repo.value.identifier)[0]].id
+    }
+  }
+
   lifecycle {
     prevent_destroy = true
     precondition {
@@ -27,6 +43,12 @@ resource "tfe_workspace" "project" {
       error_message = "Project workspaces cannot reuse the harness or control-plane workspace."
     }
   }
+}
+
+# HCP's GitHub App, which the owner of each connected repository installs in a browser.
+data "tfe_github_app_installation" "project" {
+  for_each = toset([for vcs in values(var.project_workspace_vcs) : split("/", vcs.identifier)[0]])
+  name     = each.value
 }
 
 resource "tfe_organization" "project" {
@@ -60,6 +82,10 @@ data "tfe_workspace" "platform_bootstrap" {
       error_message = "Dedicated organization mappings must reference configured project workspaces and managed project organizations."
     }
     precondition {
+      condition     = alltrue([for workspace in keys(var.project_workspace_vcs) : contains(var.project_workspace_names, workspace)])
+      error_message = "GitHub connections must reference registered project workspaces."
+    }
+    precondition {
       condition     = !contains(var.project_organization_names, var.tfe_organization)
       error_message = "Project organizations must be distinct from the existing control-plane organization."
     }
@@ -87,6 +113,17 @@ resource "tfe_variable" "project_workspace_organizations" {
   category     = "terraform"
   hcl          = true
   description  = "Project workspace to dedicated HCP organization mapping. Managed by project onboarding."
+}
+
+# Exists only while a workspace is connected, so an installation without connections plans no change.
+resource "tfe_variable" "project_workspace_vcs" {
+  count        = length(var.project_workspace_vcs) > 0 ? 1 : 0
+  workspace_id = data.tfe_workspace.platform_bootstrap.id
+  key          = "project_workspace_vcs"
+  value        = jsonencode(var.project_workspace_vcs)
+  category     = "terraform"
+  hcl          = true
+  description  = "Project workspaces connected to their GitHub repository. Managed by project onboarding."
 }
 
 resource "tfe_variable" "project_organization_names" {

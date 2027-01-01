@@ -47,7 +47,25 @@ describe("projectWorkspaceNames", () => {
       workspaceNames: ["finance-state", "shared-state", "tax-state"],
       workspaceOrganizations: { "finance-state": "finance-org", "tax-state": "finance-org" },
       organizationNames: ["finance-org"],
+      workspaceVcs: {},
     });
+  });
+
+  it("connects a workspace to its project's GitHub repository and default branch", () => {
+    const app = { ...project("app", "app-state"), hcpVcsDirectory: "infrastructure" };
+    const other = project("other", "other-state");
+    const connection = { "app-state": { identifier: "example/app", branch: "main", working_directory: "infrastructure" } };
+    expect(projectWorkspaceInventory({ app, other }).workspaceVcs).toEqual(connection);
+    expect(projectWorkspaceInventory({ app: { ...app, remote: "https://github.com/example/app" } }).workspaceVcs).toEqual(connection);
+  });
+
+  it("rejects a connection without a workspace, a GitHub remote or a real directory", () => {
+    const app = { ...project("app", "app-state"), hcpVcsDirectory: "infrastructure" };
+    expect(() => projectWorkspaceInventory({ app: { ...app, hcpWorkspace: undefined } })).toThrow(/requires hcp_workspace/);
+    expect(() => projectWorkspaceInventory({ app: { ...app, remote: "https://gitlab.com/example/app.git" } })).toThrow(/requires a GitHub remote/);
+    for (const hcpVcsDirectory of [".", "./infrastructure", "infrastructure/"]) {
+      expect(() => projectWorkspaceInventory({ app: { ...app, hcpVcsDirectory } })).toThrow(/directory inside the repository/);
+    }
   });
 
   it("rejects organizations without workspaces and invalid names", () => {
