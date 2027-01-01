@@ -196,6 +196,10 @@ all generated content for publication suitability. Commands must use scripts or
 environment references rather than credentials or GitHub expressions. Existing
 custom workflows remain intact; adapt onboarding explicitly when the generated
 contract does not fit. No framework or tool is installed by this command.
+Every run also checks that each tracked `.env.op` holds only 1Password
+references, and pull requests run gitleaks over their own commits; see
+[secret checks in CI](data-safety.md#rules). Add a `.gitleaks.toml` or
+`.gitleaksignore` at the project root for reviewed false positives.
 It runs on pushes to the default branch and on pull requests, once per commit:
 a newer push to a pull request branch cancels its older run. Each
 default-branch commit gets its own concurrency group, so its run is never
@@ -220,7 +224,7 @@ issue, and use normal issue-bound sessions and external worktrees.
 
 `remote` is read-only. It verifies the current integration commit's exact remote
 workflow against current project commands, a successful push run and required
-steps, and strict branch protection requiring `Project standards`, including
+steps (including `References files`), and strict branch protection requiring `Project standards`, including
 administrators. YAML alone, old successful runs, missing protection, skipped
 checks, permission failures, or service failures cannot establish enforcement.
 Only `remotely-enforced` confirms these checks; other results exit nonzero with
@@ -324,7 +328,8 @@ SHA. The commit SHA fixes the tree, so any new commit needs a new attestation.
 The generated `standards.yml` starts with a `Local standards proof` step. On a
 same-repository pull request in an opted-in repository it reads the head commit's combined
 status, retrying for about 15 seconds because the status lands just after the
-push. A `success` skips setup and every check, and the `Project standards` job
+push. A `success` skips setup and every check except the references check and
+the secret scan, which always run, and the `Project standards` job
 still reports success to branch protection. A missing, failed, or unreadable
 status, or a network error, runs every check. Fork pull requests always run
 every check. Pushes to the default branch always run every check, so

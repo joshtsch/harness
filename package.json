@@ -10,6 +10,7 @@
     "build": "tsc -p tsconfig.json",
     "capabilities": "node --import tsx scripts/capabilities.ts",
     "check:sensitive": "node --import tsx scripts/check-sensitive-content.ts",
+    "check:references": "node --import tsx scripts/check-references.ts",
     "check:markdown": "node --import tsx scripts/check-markdown.ts",
     "check:prereqs": "node --import tsx scripts/check-prereqs.ts",
     "check:triage": "node --import tsx scripts/check-triage-labels.ts",

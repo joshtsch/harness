@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { posix, resolve } from "node:path";
 import { markdownViolations } from "./markdown-policy.js";
 import { findSensitiveContent, findSensitiveText } from "./sensitive-content.js";
-import { badRuntimeReferenceLines } from "./workload-secrets.js";
+import { badRuntimeReferenceLines, referencesFileName } from "./workload-secrets.js";
 
 export interface CommitInvocation {
   directory: string;
@@ -136,7 +136,7 @@ export function parseCommitInvocation(command: string, cwd: string): CommitInvoc
 }
 
 // A `.env.op` references file (ADR-0021) is committed only when its staged content passes `referencesFileViolation`.
-export const referencesFileName = ".env.op";
+export { referencesFileName };
 
 export function forbiddenStagedPath(path: string): boolean {
   const name = posix.basename(path);
