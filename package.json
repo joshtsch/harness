@@ -16,6 +16,7 @@
     "claim": "node --import tsx scripts/claim-issue.ts",
     "check:docs": "node --import tsx scripts/check-documentation.ts",
     "decision-memory": "node --import tsx scripts/decision-memory.ts",
+    "evaluate:agent-text": "node --import tsx scripts/evaluate-agent-text.ts",
     "evaluate:code-graph": "node --import tsx scripts/evaluate-code-graph.ts",
     "evaluate:enforcement-routing": "node --import tsx scripts/evaluate-routing-skill.ts enforcement-routing",
     "evaluate:knowledge-routing": "node --import tsx scripts/evaluate-routing-skill.ts knowledge-routing",

@@ -1,6 +1,6 @@
 import { access, readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { documentationViolations } from "../src/documentation-policy.js";
+import { brokenReferences, documentationViolations } from "../src/documentation-policy.js";
 
 const repoRoot = resolve(import.meta.dirname, "..");
 
@@ -23,6 +23,9 @@ async function run(): Promise<void> {
   const contents: Record<string, string> = {};
   for (const path of paths.filter((candidate) => candidate.endsWith(".md"))) contents[path] = await readFile(resolve(repoRoot, path), "utf8");
   const violations = documentationViolations({ paths, contents });
+  const code: Record<string, string> = {};
+  for (const path of paths.filter((candidate) => /^(?:src|scripts)\/.*\.(?:ts|mjs|sh)$/.test(candidate) && !candidate.includes("__tests__"))) code[path] = await readFile(resolve(repoRoot, path), "utf8");
+  violations.push(...brokenReferences({ ...contents, ...code }, new Set([...paths, ...await repositoryFiles(resolve(repoRoot, ".codex"), ".codex/")])));
   if (violations.length > 0) throw new Error(violations.join("\n"));
   console.log("Documentation structure passes policy checks.");
 }

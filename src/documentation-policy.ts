@@ -78,6 +78,14 @@ function markdownLinks(source: string): string[] {
   return [...source.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)].map((match) => match[1].trim());
 }
 
+// Every local link target: inline (also around an image, titled or in angle brackets) and reference-style definitions.
+function localTargets(source: string): string[] {
+  const prose = withoutCode(source);
+  return [...prose.matchAll(/\]\(\s*(<[^>\n]*>|[^)\s]+)[^)\n]*\)/g), ...prose.matchAll(/^ {0,3}\[[^\]^][^\]]*\]:\s*(<[^>\n]*>|\S+)/gm)]
+    .map((match) => match[1]!.replace(/^<|>$/g, ""))
+    .filter((target) => !/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target));
+}
+
 function wikiLinks(source: string): string[] {
   return [...source.matchAll(/\[\[([^\]|#]+)(?:\|[^\]]+)?\]\]/g)].map((match) => match[1].trim());
 }
@@ -91,6 +99,43 @@ function localLinkTarget(sourcePath: string, link: string, wikiRoot: string, isW
   if (target === "" || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(target)) return undefined;
   if (isWikiLink) return normalizedPath(posix.join(wikiRoot, target.endsWith(".md") ? target : `${target}.md`));
   return normalizedPath(posix.normalize(posix.join(posix.dirname(sourcePath), target)));
+}
+
+// GitHub's heading anchors: lowercase, punctuation dropped, spaces to hyphens, repeats numbered.
+function headingAnchors(source: string): Set<string> {
+  const anchors = new Set<string>();
+  for (const [, heading] of withoutCode(source, false).matchAll(/^#{1,6}\s+(.+?)\s*#*$/gm)) {
+    const slug = heading!.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").toLowerCase().replace(/[^\p{L}\p{N}_\- ]/gu, "").replaceAll(" ", "-");
+    let anchor = slug;
+    for (let count = 1; anchors.has(anchor); count++) anchor = `${slug}-${count}`;
+    anchors.add(anchor);
+  }
+  return anchors;
+}
+
+function withoutCode(source: string, inline = true): string {
+  const prose = source.replace(/^[ \t]*(```|~~~)[\s\S]*?^[ \t]*\1/gm, "");
+  return inline ? prose.replace(/`[^`\n]*`/g, "code") : prose;
+}
+
+/** Local links, and `path.md#anchor` mentions in code, whose file or heading does not exist. */
+export function brokenReferences(contents: Readonly<Record<string, string>>, paths: ReadonlySet<string>): string[] {
+  const anchors = new Map<string, Set<string>>();
+  const broken = (target: string, anchor: string | undefined) => {
+    if (!paths.has(target)) return true;
+    if (!anchor || contents[target] === undefined || !target.endsWith(".md")) return false;
+    if (!anchors.has(target)) anchors.set(target, headingAnchors(contents[target]!));
+    return !anchors.get(target)!.has(anchor);
+  };
+  return Object.entries(contents).flatMap(([source, content]) => {
+    const references = source.endsWith(".md")
+      ? localTargets(content).map((link) => {
+        const [path, anchor] = link.split("#");
+        return [path ? normalizedPath(posix.join(posix.dirname(source), path)) : source, anchor] as const;
+      })
+      : [...content.matchAll(/\b((?:docs|harness-skills|infrastructure)\/[\w./-]+\.md)(?:#([\w-]+))?/g)].map((match) => [match[1]!, match[2]] as const);
+    return references.filter(([target, anchor]) => broken(target, anchor)).map(([target, anchor]) => `broken reference: ${source} -> ${target}${anchor ? `#${anchor}` : ""}`);
+  });
 }
 
 export function documentationViolations(input: DocumentationPolicyInput): string[] {

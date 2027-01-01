@@ -80,14 +80,15 @@ without widening any source's grants or authorizing writes between them.
 
 ## Enforcement
 
-`pnpm check:docs` verifies the required documentation surfaces and rejects the removed
-legacy root wiki paths. Retained in-harness wiki pages must declare their historical
-status and point to registered-vault discovery. Their local links and reachability
-remain checked; public CI does not require a private vault checkout.
+`pnpm check:docs` verifies the documentation layout and every local link, heading
+anchor, and documentation path named in code.
 For harness changes, the [`knowledge-routing` review](contributing.md) checks new decision-bearing files against this
 strategy and reports misplaced, duplicated, or missing documentation.
 
 When a hook, CLI check, or CI job enforces a rule, keep one line stating the
 rule and link to the enforcement. The block message, not the documentation,
 explains how to recover. Use the [`enforcement-routing` skill](../../harness-skills/enforcement-routing/SKILL.md) to choose the mechanism. Keep fuller guidance only where enforcement has gaps
-or covers some providers but not others, such as Claude Code-only hooks.
+or covers some providers but not others, such as Claude Code-only hooks. A line in
+`AGENTS.md` costs context in every session, so it needs a failing probe first:
+`pnpm evaluate:agent-text` compares agents with and without it. Costly safety
+boundaries may stay without one.
