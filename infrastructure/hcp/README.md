@@ -166,9 +166,10 @@ The owner does this in order, in a terminal outside any agent session:
    HCP refuses one while the workspace is connected.
 2. Authorize HCP's GitHub App, and install it for that repository only. Neither the
    provider nor the API can do this. In the workspace's **Settings > Version Control**,
-   choose GitHub.com and complete GitHub's pages. Then leave without saving: a
-   connection made there is undone by the next `pnpm hcp:projects apply`. See the
-   [GitHub App guide](https://developer.hashicorp.com/terraform/cloud-docs/vcs/github-app#authorizing).
+   choose GitHub.com and complete GitHub's pages. If none asks which repositories, the
+   app isn't installed yet: choose **Add another organization** in the account menu.
+   Then leave without saving: a connection made there is undone by the next
+   `pnpm hcp:projects apply`. See the [GitHub App guide](https://developer.hashicorp.com/terraform/cloud-docs/vcs/github-app#authorizing).
    The [stored provider token](#protected-provider-authentication) must be a user token
    of the person who authorized it. Organization and team tokens can't make the connection.
 3. In the settings of `platform-bootstrap`, check that its remote state isn't shared
@@ -187,9 +188,18 @@ The owner does this in order, in a terminal outside any agent session:
    add or update `tfe_variable.project_workspace_vcs`. Then run `pnpm hcp:projects apply`.
 7. Start the first run by hand in HCP, and check that it plans what you expect.
 
-To disconnect, remove the field, then plan and apply again. The workspace keeps its
-state and variables. The merged configuration is the complete list of connections, so
-running the command where the field is missing also disconnects: read the plan.
+**To disconnect,** remove the field, then run `pnpm hcp:projects plan` and `apply`
+again, not a setup wizard: the wizards refuse a plan that destroys anything. The plan
+must change only that workspace, in place, and `tfe_variable.project_workspace_vcs[0]`:
+destroyed if no other workspace is connected, otherwise updated. The workspace keeps
+its state and variables. The merged configuration is the complete list of connections,
+so running the command where the field is missing also disconnects: read the plan.
+
+**If every plan fails with "no Github App Installation found",** the app was
+uninstalled, the stored provider token belongs to someone who hasn't authorized it, or
+the owner in the project's `remote` isn't written exactly as on GitHub, including upper
+and lower case. While any workspace is connected, this stops every run of the command,
+credential changes too. Fix the cause, or remove the field to get past it.
 
 Checked 1 January 2027 against `hashicorp/tfe` 0.81.0: `tfe_workspace` covers the
 connection, and `tfe_github_app_installation` finds the installation by the
