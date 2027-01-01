@@ -21,6 +21,7 @@ Each project entry should identify:
 - optional project purpose, topics, and exclusions for task discovery;
 - `hcp_workspace` when the repository uses Terraform and needs its own HCP Terraform state;
 - `hcp_organization` when that project needs a dedicated HCP Terraform organization;
+- `hcp_vcs_directory` when HCP Terraform plans the repository's pull requests;
 - its issue-tracker type and project key;
 - its optional CRM provider;
 - its optional business-line memberships and project-level tool mappings;
@@ -51,6 +52,13 @@ Organization names are private account metadata and belong only in the local
 overlay and encrypted user-level record. The required administrative contact
 email belongs in the protected `platform-bootstrap` Terraform variables, never
 in project metadata.
+
+`hcp_vcs_directory` is optional and requires `hcp_workspace` and a GitHub `remote`.
+It names the directory that holds the repository's Terraform. Setting it connects
+the workspace to that repository and its `default_branch`, so a pull request's
+unreviewed code runs with the workspace's credentials. Only the owner decides to
+set it. Keep it in `projects.local.yml`, and read
+[Plans on pull requests](../../infrastructure/hcp/README.md#plans-on-pull-requests) first.
 
 Verification commands use `verification`, and optional commands use `workflows`.
 Each entry has `command`, `args`, and optional `required`; verification defaults to

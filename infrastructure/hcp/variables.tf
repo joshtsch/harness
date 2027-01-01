@@ -31,6 +31,22 @@ variable "project_workspace_organizations" {
   default     = {}
 }
 
+variable "project_workspace_vcs" {
+  description = "Project workspaces that plan their GitHub repository's pull requests; omitted workspaces stay disconnected."
+  type = map(object({
+    identifier        = string
+    branch            = string
+    working_directory = string
+  }))
+  default = {}
+  validation {
+    condition = alltrue([for vcs in values(var.project_workspace_vcs) :
+      can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", vcs.identifier)) && length(vcs.branch) > 0 && length(vcs.working_directory) > 0
+    ])
+    error_message = "Each connection needs a GitHub owner/repository, a branch, and the directory that holds its Terraform."
+  }
+}
+
 variable "project_organization_names" {
   description = "HCP Terraform organizations explicitly managed for projects."
   type        = set(string)

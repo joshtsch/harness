@@ -33,6 +33,18 @@ describe("findSensitiveContent", () => {
     expect(findSensitiveContent(lookalikes.map(at).join("\n")).map(({ kind }) => kind)).toEqual(lookalikes.map(() => "email"));
   });
 
+  it("allows package patch filenames, but not lookalike domains or an address beside one", () => {
+    const at = (domain: string) => ["some-package", domain].join("@");
+    const filenames = ["15.5.31.patch", "1.0.0-rc.1.patch", "2.0.0-beta-3.patch"].map(at);
+    const lookalikes = ["15.5.31.patch.io", "mail.15.5.31.patch", "15.5.patch", "15.5.31.dispatch", "15.5.31.com", "patch.io", "acme.patch"].map(at);
+    const address = ["jane.doe", "acme-mail.io"].join("@");
+
+    expect(findSensitiveContent(filenames.map((name) => `+  path: patches/${name}`).join("\n"))).toEqual([]);
+    expect(findSensitiveContent(lookalikes.map((email) => `+${email}`).join("\n"))).toEqual(lookalikes.map((match) => ({ kind: "email", match })));
+    expect(findSensitiveContent(`+${filenames[0]} by ${address}, ${filenames[1]}`)).toEqual([{ kind: "email", match: address }]);
+    expect(findSensitiveContent(`+${["some-package", "1.2.3-jane.patch", "acme-mail.io"].join("@")}`)).toHaveLength(1);
+  });
+
   it("does not treat ISO dates as phone numbers", () => {
     const date = (day: string) => ["2026", "03", day].join("-");
     const findings = findSensitiveContent([
@@ -187,6 +199,73 @@ describe("findSensitiveContent", () => {
     const findings = findSensitiveContent(phones.map((phone) => `+call ${phone}.`).join("\n"));
 
     expect(findings.map(({ match }) => match)).toEqual(phones);
+  });
+
+  // The subtraction is joined here so this file's own diff passes the scan.
+  const arithmetic = (subtrahend: string) => `Math.floor(Date.now() / ${["1000)", subtrahend].join(" - ")}`;
+
+  it("does not treat subtracting from a bracketed expression as a phone number", () => {
+    const findings = findSensitiveContent([
+      `+const startedAt = ${arithmetic("60")};`,
+      `+const startedAt = ${arithmetic("3600")};`,
+      `+check(${arithmetic("3600")}, ${arithmetic("60")});`,
+      `+const minutes = (${arithmetic("60")}) / 60;`,
+      `+const left = (items[0] % ${["1000)", "60"].join(" - ")};`,
+    ].join("\n"));
+
+    expect(findings).toEqual([]);
+  });
+
+  it("flags phone numbers with a bracketed area code or spaced hyphens", () => {
+    const phones = [
+      `(415) ${["555", "0172"].join("-")}`,
+      ["(415)", "555", "0172"].join(" - "),
+      ["(415)", "5550172"].join(" - "),
+      `+1 ${["(415)", "555", "0172"].join(" - ")}`,
+      `+1 (415) ${["555", "0172"].join("-")}`,
+      `1${["(415)", "555", "0172"].join(" - ")}`,
+      ["415", "555", "0172"].join(" - "),
+    ];
+    const findings = findSensitiveContent(phones.map((phone) => `+call ${phone}.`).join("\n"));
+
+    // The match starts at the first digit, so "(415) ..." is reported without its "(".
+    expect(findings.map(({ match }) => match)).toEqual(phones.map((phone) => phone.replace(/^\(/, "")));
+  });
+
+  it("flags phone numbers with a slash inside brackets or after a marker", () => {
+    const cases = [
+      ["(home / ", "415)", ["555", "0172"].join(" - ")],
+      ["(home / ", "415)", "5550172"],
+      ["(home / ", "415)", "555 0172"],
+      ["(home / ", "415)", "555-0172"],
+      ["(home / ", "415)", "555", "/0172"],
+      ["(home / ", "415)", "555", " / 0172"],
+      ["(home / ", "415)", "555", "–0172"],
+      ["(home / ", "030)", "123456"],
+      ["(415 / ", "555)", "0172"],
+      ["(415 / ", "555)", "1720"],
+      ["(+49 / ", "30)", "123456"],
+      ["((+49) / ", "30)", "123456"],
+      ["(0 / ", "30)", "123456"],
+      ["* ", "030)", "123456"],
+      ["* ", "415)", "123456"],
+      ["// ", "030)", "123456"],
+    ];
+    const findings = findSensitiveContent(cases.map(([before, area, local, after = ""]) => `+${before}${[area, local].join(" - ")}${after}`).join("\n"));
+
+    expect(findings.map(({ match }) => match)).toEqual(cases.map(([, area, local]) => [area, local].join(" - ")));
+  });
+
+  it("flags only the phone number beside bracketed arithmetic", () => {
+    const phone = ["415", "555", "0172"].join("-");
+    const bracketed = `(415) ${["555", "0172"].join("-")}`;
+    const findings = findSensitiveContent([
+      `+const startedAt = ${arithmetic("60")}; // call ${phone}`,
+      `+call("${phone}", ${arithmetic("3600")});`,
+      `+const startedAt = ${arithmetic("60")}; // call ${bracketed}`,
+    ].join("\n"));
+
+    expect(findings.map(({ kind, match }) => [kind, match])).toEqual([["phone", phone], ["phone", phone], ["phone", bracketed.slice(1)]]);
   });
 
   it("does not treat CSS custom property names as credentials", () => {

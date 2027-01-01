@@ -45,12 +45,13 @@ async function forgetConfirmed(store: LocalJsonDecisionMemoryStore, id: string) 
 
 describe("decision memory resolution", () => {
   const query = { category: "worktree-location", scope: { user: "local", businessLine: "harness", project: "harness", environment: "development" } };
+  const beforeReview = new Date("2026-06-01T00:00:00.000Z");
 
   it("uses the narrowest applicable preference and reports an undocumented project deviation", () => {
     const result = resolveDecisionMemory(query, [
       record("global", "~/worktrees"),
       record("project", "~/projects/harness-worktrees", { businessLine: "harness", project: "harness" }),
-    ], { project: { actualProjectValue: "~/legacy-worktrees" } });
+    ], { now: beforeReview, project: { actualProjectValue: "~/legacy-worktrees" } });
 
     expect(result.status).toBe("available");
     expect(result.preference?.id).toBe("project");
@@ -58,7 +59,7 @@ describe("decision memory resolution", () => {
   });
 
   it("marks a project deviation documented only when a decision record is supplied", () => {
-    const result = resolveDecisionMemory(query, [record("global", "~/worktrees")], { project: {
+    const result = resolveDecisionMemory(query, [record("global", "~/worktrees")], { now: beforeReview, project: {
       actualProjectValue: "~/legacy-worktrees",
       decisionRecord: { path: "/repo/docs/decisions/worktree-location.md", verified: true },
     } });
