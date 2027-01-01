@@ -80,6 +80,10 @@ The control plane manages those sensitive `tfe_variable` resources and persists
 their complete input inventory for subsequent runs. Application resources remain
 in the owning repository's workspace.
 
+To have HCP Terraform plan a repository's infrastructure pull requests, connect its
+workspace through the control plane, never on HCP's website: see
+[Plans on pull requests](../../infrastructure/hcp/README.md#plans-on-pull-requests).
+
 ## Static hosting default
 
 Deploy static sites and single-page apps with no server runtime to Cloudflare

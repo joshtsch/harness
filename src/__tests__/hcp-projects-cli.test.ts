@@ -97,6 +97,22 @@ describe("pnpm hcp:projects retirements", () => {
   });
 });
 
+describe("pnpm hcp:projects GitHub connections", () => {
+  const connections = () => /^project_workspace_vcs = (.*)$/m.exec(readFileSync(join(directory, "tfvars.txt"), "utf8"))?.[1];
+
+  it("passes the connections from project configuration, and none without the field", () => {
+    const run = harness([]);
+    expect(run("", null).status).toBe(0);
+    expect(connections()).toBe("{}");
+    writeFileSync(join(directory, "projects.local.yml"), "projects:\n  example:\n    hcp_vcs_directory: infrastructure\n");
+    const result = run("", null);
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(connections()!)).toEqual({
+      "example-state": { identifier: "example/example", branch: "main", working_directory: "infrastructure" },
+    });
+  });
+});
+
 describe("pnpm hcp:projects --variables-file", () => {
   const map = '{"example-state":{"terraform":{"piped":"from-a-note"}}}';
 

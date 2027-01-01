@@ -140,6 +140,61 @@ imported into its corresponding resource address before apply. Configure
 before planning any new organization. Its keys must cover every organization
 being created.
 
+### Plans on pull requests
+
+`hcp_vcs_directory` in a project's entry connects its workspace to the project's
+GitHub repository. HCP Terraform then plans each pull request into the default
+branch that changes that directory, and plans again after the merge. That plan
+waits for someone to confirm it in HCP: the control plane turns automatic apply off.
+Without the field, a workspace stays as it is.
+
+**Decide this first: a pull request's plan runs its code with the workspace's
+credentials before anyone has reviewed it.** Terraform code can run programs while
+it plans, and a run's token can read and overwrite the workspace's state. HCP gives
+a workspace's plans and applies the same variables, and separate plan credentials
+exist only for
+[some providers](https://developer.hashicorp.com/terraform/cloud-docs/dynamic-provider-credentials).
+So connect a repository only when everyone who can push to it is trusted with those
+credentials. HCP never plans pull requests from forks.
+
+Such code could also send the credentials out. Disconnecting doesn't undo that: after
+a plan you don't trust, replace every credential the workspace holds.
+
+The owner does this in order, in a terminal outside any agent session:
+
+1. Finish every `terraform apply` of that repository that still runs from a terminal.
+   HCP refuses one while the workspace is connected.
+2. Authorize HCP's GitHub App, and install it for that repository only. Neither the
+   provider nor the API can do this. In the workspace's **Settings > Version Control**,
+   choose GitHub.com and complete GitHub's pages. Then leave without saving: a
+   connection made there is undone by the next `pnpm hcp:projects apply`. See the
+   [GitHub App guide](https://developer.hashicorp.com/terraform/cloud-docs/vcs/github-app#authorizing).
+   The [stored provider token](#protected-provider-authentication) must be a user token
+   of the person who authorized it. Organization and team tokens can't make the connection.
+3. In the settings of `platform-bootstrap`, check that its remote state isn't shared
+   with that workspace or the whole organization. Its state holds the stored provider
+   token, and a plan that can read it can confirm runs.
+4. Give the repository a `.terraformignore` at its root that keeps out everything but
+   its Terraform. Once the workspace has a working directory, `terraform plan` in a
+   terminal uploads the whole checkout, local `.env` files included.
+5. Add the field to the project's entry in `projects.local.yml`:
+
+   ```yaml
+   hcp_vcs_directory: infrastructure
+   ```
+
+6. Run `pnpm hcp:projects plan`. It must change only that workspace, in place, and
+   add or update `tfe_variable.project_workspace_vcs`. Then run `pnpm hcp:projects apply`.
+7. Start the first run by hand in HCP, and check that it plans what you expect.
+
+To disconnect, remove the field, then plan and apply again. The workspace keeps its
+state and variables. The merged configuration is the complete list of connections, so
+running the command where the field is missing also disconnects: read the plan.
+
+Checked 1 January 2027 against `hashicorp/tfe` 0.81.0: `tfe_workspace` covers the
+connection, and `tfe_github_app_installation` finds the installation by the
+repository owner's name.
+
 ### Protected provider authentication
 
 CLI authentication and the remote provider credential are separate. A local

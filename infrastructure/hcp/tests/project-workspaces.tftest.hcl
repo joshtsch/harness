@@ -5,6 +5,11 @@ override_data {
   values = { id = "ws-1234567890123456" }
 }
 
+override_data {
+  target = data.tfe_github_app_installation.project
+  values = { id = "ghain-synthetic" }
+}
+
 variables {
   tfe_organization = "synthetic-organization"
 }
@@ -49,6 +54,64 @@ run "isolated_repository_workspaces" {
     condition     = tfe_variable.project_workspace_names.key == "project_workspace_names" && tfe_variable.project_workspace_names.hcl && tfe_variable.project_workspace_names.workspace_id == data.tfe_workspace.platform_bootstrap.id && jsondecode(tfe_variable.project_workspace_names.value) == ["second-project", "synthetic-project"]
     error_message = "The complete project list must persist in the bootstrap workspace after apply."
   }
+}
+
+run "workspaces_stay_disconnected_by_default" {
+  command = plan
+  variables {
+    project_workspace_names = ["synthetic-project"]
+  }
+  assert {
+    condition     = length(tfe_workspace.project["synthetic-project"].vcs_repo) == 0 && tfe_workspace.project["synthetic-project"].working_directory == "" && length(tfe_variable.project_workspace_vcs) == 0 && length(data.tfe_github_app_installation.project) == 0
+    error_message = "Without a connection, a workspace must keep its settings and nothing else may be added."
+  }
+}
+
+run "connected_workspace_plans_pull_requests" {
+  command = plan
+  variables {
+    project_workspace_names = ["second-project", "synthetic-project"]
+    project_workspace_vcs = {
+      "synthetic-project" = { identifier = "example/synthetic-project", branch = "main", working_directory = "infrastructure" }
+    }
+  }
+  assert {
+    condition     = tfe_workspace.project["synthetic-project"].vcs_repo[0].identifier == "example/synthetic-project" && tfe_workspace.project["synthetic-project"].vcs_repo[0].branch == "main" && tfe_workspace.project["synthetic-project"].vcs_repo[0].github_app_installation_id == "ghain-synthetic"
+    error_message = "The workspace must use its repository's default branch through the owner's GitHub App installation."
+  }
+  assert {
+    condition     = tfe_workspace.project["synthetic-project"].speculative_enabled && !tfe_workspace.project["synthetic-project"].auto_apply && tfe_workspace.project["synthetic-project"].file_triggers_enabled && tfe_workspace.project["synthetic-project"].working_directory == "infrastructure"
+    error_message = "Pull requests that change the directory must get plans, and nothing may apply by itself."
+  }
+  assert {
+    condition     = length(tfe_workspace.project["second-project"].vcs_repo) == 0 && tfe_workspace.project["second-project"].working_directory == ""
+    error_message = "Connecting one workspace must leave the others alone."
+  }
+  assert {
+    condition     = tfe_variable.project_workspace_vcs[0].key == "project_workspace_vcs" && tfe_variable.project_workspace_vcs[0].hcl && jsondecode(tfe_variable.project_workspace_vcs[0].value)["synthetic-project"].identifier == "example/synthetic-project"
+    error_message = "The connections must persist for later remote runs."
+  }
+}
+
+run "reject_connection_to_unknown_workspace" {
+  command = plan
+  variables {
+    project_workspace_vcs = {
+      "missing-project" = { identifier = "example/missing-project", branch = "main", working_directory = "infrastructure" }
+    }
+  }
+  expect_failures = [data.tfe_workspace.platform_bootstrap]
+}
+
+run "reject_incomplete_connection" {
+  command = plan
+  variables {
+    project_workspace_names = ["synthetic-project"]
+    project_workspace_vcs = {
+      "synthetic-project" = { identifier = "synthetic-project", branch = "main", working_directory = "infrastructure" }
+    }
+  }
+  expect_failures = [var.project_workspace_vcs]
 }
 
 run "dedicated_organizations" {
