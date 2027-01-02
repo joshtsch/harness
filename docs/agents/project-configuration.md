@@ -33,6 +33,7 @@ Each project entry should identify:
 - optional `secret_references` for `pnpm secrets:run` (see [run-time variables](#run-time-variables));
 - optional `secret_sync` targets for `pnpm secrets:sync` (see [hosted copies](#hosted-copies));
 - an optional `start` block for `pnpm start` (see [starting a project's app](#starting-a-projects-app));
+- an optional `preview` block for preview apps (see [preview deploys](#preview-deploys));
 - verification and other optional workflow commands.
 
 `hcp_workspace` is an optional, unique HCP workspace name. Set it only for a
@@ -320,6 +321,75 @@ Each mode is a `--<mode>` flag, and arguments after `--` go to its command. Put
 public defaults in `projects.yml` and installation-specific modes in
 `projects.local.yml`. The command updates the clone only when it is clean and on
 its default branch; otherwise it warns and starts what is checked out.
+
+## Preview deploys
+
+A project whose host does not deploy previews itself can get a preview app for
+each pushed branch. Set it up with the
+[`preview-setup` skill](../../harness-skills/preview-setup/SKILL.md), which checks
+that the project needs it and that a preview is safe.
+
+```yaml
+preview:
+  install: { command: pnpm, args: [install, --frozen-lockfile] }  # optional
+  deploy: { command: pnpm, args: [preview:deploy] }
+  remove: { command: pnpm, args: [preview:remove] }
+```
+
+- `pnpm preview:install <project>` adds a `pre-push` hook to the shared hooks
+  folder of the project's main clone, which covers all its worktrees. Pushing any
+  branch except the default one queues the branch and commit, as refs under
+  `refs/harness-previews/` in that clone. Queueing never stops a push. The
+  project's own `pre-push` hook still runs first, as `pre-push.project`. A project
+  that sets `core.hooksPath` is refused and left as it is.
+- `pnpm preview:process <project>` watches that queue until stopped. It deploys
+  a queued commit while it is the newest on its remote branch, drops one that has
+  not been for ten minutes, and removes the preview of each branch that has left
+  the remote. `--once` stops when nothing is left to do, so it leaves commits
+  a newer push replaced for a watching run to drop. `--dry-run` prints the
+  commands without running them. Failed work is retried only after a restart.
+  A commit that reaches the branch without a push from this clone, such as through
+  GitHub's **Update branch**, gets no preview until the next push from it.
+
+### Command contract
+
+The processor runs one command at a time, without a shell, a terminal or a time
+limit. Each runs in its own temporary checkout of the remote's newest default
+branch, never of the pushed branch.
+
+- `deploy` gets the branch and the full commit as two extra arguments. That commit
+  is already in the checkout's Git objects. On success it exits 0 and prints the
+  preview's `http(s)` address as its last line of stdout. Progress and errors go to
+  stderr.
+- `remove` gets the branch as one extra argument, and runs only once the branch
+  has left the remote. It succeeds when there is nothing to remove, because every
+  deploy that branch had may have failed.
+- **No branch code on this machine:** neither command builds or runs the pushed
+  branch's code here, even with the key removed from its environment, because a
+  process can read the environment of the same user's other processes. The build
+  runs elsewhere without the key, such as in a hosted CI job, and `deploy` uploads
+  its output with code from the default branch.
+- Both treat the branch name as untrusted input, and refuse any target that is not
+  a preview.
+- Each branch gets its own target: `feature/a` and `feature-a` must not share one,
+  or removing the first deletes the second's preview.
+- The key stays out of their output.
+
+### The deploy key
+
+The owner starts the processor in their own terminal through their own secrets
+command and approves the key there. The key lives only in that process's
+environment while it runs. Keep it where only the owner can approve its use,
+never in the project's run-time vault: agents may run `pnpm secrets:run`, which
+reads that vault without asking.
+
+Only `deploy` and `remove` receive the processor's environment; Git and `install`
+get a short list of ordinary variables. One processor serves one project, so no
+project sees another's key.
+
+The processor refuses to run without a terminal, and the secret guard blocks
+Claude Code from starting it; agents may use `--dry-run`. Both catch mistakes, not
+an agent set on evading them. The owner's approval is what protects the key.
 
 ## Project setup contract
 

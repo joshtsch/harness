@@ -3,11 +3,13 @@
 // hcp:projects runs, which take the protected project inputs map. It also blocks
 // Secrets Manager CLI reads (`bws secret …`), which print tier 3 values; `bws run`
 // injects them into a child process instead (ADR-0020). The 1Password CLI (`op`) is
-// held to the same rule (ADR-0021), and `secrets:sync` may only dry-run. Exit 2 blocks.
+// held to the same rule (ADR-0021), and `secrets:sync` and
+// `preview:process` may only dry-run. Exit 2 blocks.
 // shortcut: matches command text, not a shell parse. A command word is one at the
 // start, after a separator, `$(`, a backtick or a quote (so `sh -c "bw …"` is
 // caught), or after env/sudo-style prefixes and VAR=value assignments. A quoted
-// mention that starts with `bw` is blocked too, which fails closed.
+// mention that starts with `bw` is blocked too, which fails closed. `script` and
+// `unbuffer` count as prefixes because they supply the terminal `preview:process` asks for.
 
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
@@ -16,7 +18,7 @@ const command = JSON.parse(input || "{}").tool_input?.command ?? "";
 // A backtick always starts a command. After a quote the command must start at once
 // (`'x' path` is an argument), unless the quote follows -c (`sh -c " bw …"`).
 // ` -- ` starts one too, so `op run -- op read …` cannot hide a read in the child command.
-const commandWord = String.raw`(?:(?:^|[\n;&|(\x60])\s*|\s--\s+|-c\s+["']\s*|["'])(?:(?:\S*/)?(?:env|command|sudo|exec|eval|xargs|nohup|time|nice)\s+|timeout\s+\S+\s+)*(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\$\([^)]*\)|\S)*\s+)*`;
+const commandWord = String.raw`(?:(?:^|[\n;&|(\x60])\s*|\s--\s+|-c\s+["']\s*|["'])(?:(?:\S*/)?(?:env|command|sudo|exec|eval|xargs|nohup|time|nice|unbuffer)\s+|timeout\s+\S+\s+|(?:\S*/)?script(?:\s+-\S+(?:\s+\d+)?)*\s+[^-\s;&|]\S*\s+)*(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\$\([^)]*\)|\S)*\s+)*`;
 const bitwarden = new RegExp(String.raw`${commandWord}(?:\S*/)?bw(?=$|[\s;&|)"'\x60])(?:\s+([^\s;&|)"'\x60]+))?`, "g");
 const blocked = [];
 for (const match of command.matchAll(bitwarden)) {
@@ -47,15 +49,22 @@ if (new RegExp(String.raw`${commandWord}(?:pnpm|npm|yarn)\s+(?:-\S+(?:\s+[^-\s]\
 if (new RegExp(String.raw`${commandWord}(?:pnpm|npm|yarn)\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*(?:run\s+)?secrets:init(?=$|[\s;&|)"'\x60])|\b(?:node|tsx)\b[^;&|\n]*secrets-init\.ts\b`).test(command)) {
   blocked.push("`secrets:init`, which creates 1Password resources as the owner");
 }
-// `secrets:sync` copies workload values to hosting platforms (ADR-0021); only its dry run, which prints names, is the agent's.
-const secretsSync = new RegExp(String.raw`${commandWord}(?<runner>pnpm|npm|yarn|bun)\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*(?:run(?:-script)?\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*)?secrets:sync(?=$|[\s;&|)"'\x60])(?<args>[^;&|\n#]*)|\b(?:tsx|node|bun)\s[^;&|\n#]*?secrets-sync\.ts\b(?<direct>[^;&|\n#]*)`, "g");
-for (const match of command.matchAll(secretsSync)) {
-  let args = match.groups.args ?? match.groups.direct;
-  // npm keeps flags before ` -- ` for itself, so only what follows reaches the script.
-  if (match.groups.runner === "npm") args = args.includes(" -- ") ? args.slice(args.indexOf(" -- ") + 4) : "";
-  // Substitutions and quotes can hide or drop the flag; fail closed rather than parse them.
-  const plain = !/[$\x60"'\\]/.test(args);
-  if (!plain || !/(?:^|\s)--dry-run(?=$|\s)/.test(args)) blocked.push("`secrets:sync` without `--dry-run`, which copies values to hosting platforms");
+// `secrets:sync` copies workload values to hosting platforms (ADR-0021) and `preview:process` holds the
+// owner's deploy key; only their dry runs, which print names, are the agent's.
+const dryRunOnly = [
+  ["secrets:sync", String.raw`secrets-sync\.ts\b`, "which copies values to hosting platforms"],
+  ["preview:process", String.raw`project-preview\.ts\b(?!\s+install\b)`, "which deploys with the owner's key"],
+];
+for (const [script, file, effect] of dryRunOnly) {
+  const pattern = new RegExp(String.raw`${commandWord}(?<runner>pnpm|npm|yarn|bun)\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*(?:run(?:-script)?\s+(?:-\S+(?:\s+[^-\s]\S*)?\s+)*)?${script}(?=$|[\s;&|)"'\x60])(?<args>[^;&|\n#]*)|\b(?:tsx|node|bun)\s[^;&|\n#]*?${file}(?<direct>[^;&|\n#]*)`, "g");
+  for (const match of command.matchAll(pattern)) {
+    let args = match.groups.args ?? match.groups.direct;
+    // npm keeps flags before ` -- ` for itself, so only what follows reaches the script.
+    if (match.groups.runner === "npm") args = args.includes(" -- ") ? args.slice(args.indexOf(" -- ") + 4) : "";
+    // Substitutions and quotes can hide or drop the flag; fail closed rather than parse them.
+    const plain = !/[$\x60"'\\]/.test(args);
+    if (!plain || !/(?:^|\s)--dry-run(?=$|\s)/.test(args)) blocked.push(`\`${script}\` without \`--dry-run\`, ${effect}`);
+  }
 }
 if (new RegExp(String.raw`${commandWord}(?:bash\s+|sh\s+)?(?:[\w.~/-]*/)?hcp-inputs-note-wizard\.sh(?=$|[\s;&|)"'\x60])`).test(command)) {
   blocked.push("the project inputs note wizard");

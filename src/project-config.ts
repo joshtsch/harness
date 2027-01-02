@@ -39,6 +39,15 @@ export interface ProjectStart {
   modes: Record<string, WorkflowCommand>;
 }
 
+/** Commands `pnpm preview:process` runs from a clean checkout of the default branch. */
+export interface ProjectPreview {
+  install?: WorkflowCommand;
+  /** Gets the branch and full commit as two extra arguments. */
+  deploy: WorkflowCommand;
+  /** Gets the branch as an extra argument. */
+  remove: WorkflowCommand;
+}
+
 export interface ProjectWiki {
   description: string;
   topics: string[];
@@ -71,6 +80,7 @@ export interface ProjectDefinition {
   /** Platforms `pnpm secrets:sync` may copy the run-time variables to. */
   secretSync?: SecretSyncTargets;
   start?: ProjectStart;
+  preview?: ProjectPreview;
   verification: WorkflowCommand[];
   workflows: WorkflowCommand[];
 }
@@ -127,6 +137,7 @@ interface RawProject {
   secret_references?: unknown;
   secret_sync?: unknown;
   start?: unknown;
+  preview?: unknown;
   verification?: unknown;
   workflows?: unknown;
 }
@@ -144,7 +155,7 @@ export interface LoadProjectsConfigOptions {
   environment?: Record<string, string | undefined>;
 }
 
-const rawProjectFields = new Set(["purpose", "topics", "excludes", "remote", "hcp_workspace", "hcp_organization", "hcp_vcs_directory", "default_branch", "setup_script", "issue_tracker", "crm", "wiki", "business_lines", "tool_mappings", "quality", "env_files", "secret_references", "secret_sync", "start", "verification", "workflows"]);
+const rawProjectFields = new Set(["purpose", "topics", "excludes", "remote", "hcp_workspace", "hcp_organization", "hcp_vcs_directory", "default_branch", "setup_script", "issue_tracker", "crm", "wiki", "business_lines", "tool_mappings", "quality", "env_files", "secret_references", "secret_sync", "start", "preview", "verification", "workflows"]);
 const defaultFields = new Set(["default_branch", "setup_script", "issue_tracker", "crm", "quality", "verification", "workflows"]);
 const businessLineFields = new Set(["display_name", "tool_mappings"]);
 const providerAccountFields = new Set(["plan", "categories", "business_line", "notes"]);
@@ -155,6 +166,7 @@ const workflowCommandFields = new Set(["command", "args", "required"]);
 const qualityFields = new Set(["lint", "format"]);
 const envFileFields = new Set(["source", "destination", "variables"]);
 const startFields = new Set(["install", "default", "modes"]);
+const previewFields = new Set(["install", "deploy", "remove"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -332,6 +344,16 @@ function parseStart(value: unknown, label: string): ProjectStart {
   };
 }
 
+function parsePreview(value: unknown, label: string): ProjectPreview {
+  assertKnownFields(value, previewFields, label);
+  const command = (field: "install" | "deploy" | "remove") => parseCommands([value[field]], `${label}.${field}`, true)[0]!;
+  return {
+    ...(value.install === undefined ? {} : { install: command("install") }),
+    deploy: command("deploy"),
+    remove: command("remove"),
+  };
+}
+
 function parseProviderAccounts(value: unknown, businessLines: Record<string, BusinessLine>): ProviderAccount[] {
   if (value === undefined) return [];
   if (!isRecord(value)) throw new Error("provider_accounts must be a mapping");
@@ -455,6 +477,7 @@ export async function loadHarnessConfig(filePath: string, options: LoadProjectsC
         ...(definition.secret_references === undefined ? {} : { secretReferences: relativePath(definition.secret_references, `projects.${name}.secret_references`) }),
         ...(definition.secret_sync === undefined ? {} : { secretSync: parseSecretSync(definition.secret_sync, `projects.${name}.secret_sync`, definition.hcp_workspace === undefined ? undefined : String(definition.hcp_workspace)) }),
         ...(definition.start === undefined ? {} : { start: parseStart(definition.start, `projects.${name}.start`) }),
+        ...(definition.preview === undefined ? {} : { preview: parsePreview(definition.preview, `projects.${name}.preview`) }),
         verification: parseCommands(definition.verification ?? defaults.verification, `projects.${name}.verification`, true),
         workflows: parseCommands(definition.workflows ?? defaults.workflows, `projects.${name}.workflows`, false),
       } satisfies ProjectDefinition];

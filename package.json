@@ -40,6 +40,8 @@
     "verify": "node --import tsx scripts/verify-project.ts",
     "init:harness": "node --import tsx scripts/init.ts",
     "start": "node --import tsx scripts/start-project.ts",
+    "preview:install": "node --import tsx scripts/project-preview.ts install",
+    "preview:process": "node --import tsx scripts/project-preview.ts process",
     "projects": "node --import tsx scripts/list-projects.ts",
     "accounts": "node --import tsx scripts/list-accounts.ts",
     "wikis": "node --import tsx scripts/list-wikis.ts",
