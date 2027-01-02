@@ -116,6 +116,20 @@ describe("preview push hook", () => {
     expect(await f.refs("queued")).toBe(`feature/a ${sha}`);
   });
 
+  it("does not loop when a project hook chains to an older copy of this one", async () => {
+    const f = await fixture();
+    const hook = join(f.clone, ".git/hooks/pre-push");
+    await installPreviewHook(f.clone, "main");
+    // An installer moves our hook aside and chains to it, then the owner reinstalls ours on top.
+    await exec("mv", [hook, `${hook}.legacy`]);
+    await writeFile(hook, `#!/bin/sh\necho call >> '${f.dir}/chain'\n[ "$(wc -l < '${f.dir}/chain')" -lt 5 ] || exit 1\nexec "$(dirname "$0")/pre-push.legacy" "$@"\n`, { mode: 0o755 });
+    await installPreviewHook(f.clone, "main");
+    const sha = await f.commit("first");
+    await f.git(f.worktree, "push", "-q", "origin", "feature/a");
+    expect(await readFile(join(f.dir, "chain"), "utf8")).toBe("call\n");
+    expect(await f.refs("queued")).toBe(`feature/a ${sha}`);
+  });
+
   it("notices when a project installer replaced the hook, and refuses to lose either project hook", async () => {
     const f = await fixture();
     const hook = join(f.clone, ".git/hooks/pre-push");
@@ -194,6 +208,20 @@ describe("preview processor", () => {
     await f.git(join(f.dir, "merge"), "commit", "-q", "--allow-empty", "-m", "merged meanwhile");
     expect(await f.processor()()).toBe(true);
     expect((await readFile(join(f.dir, "heads"), "utf8")).trim().split("\n")).toEqual([sha, await f.git(join(f.dir, "merge"), "rev-parse", "HEAD")]);
+  });
+
+  it("starts over when the default branch moves during the install", async () => {
+    const f = await fixture();
+    const sha = await f.git(f.clone, "rev-parse", "HEAD");
+    await f.git(f.clone, "push", "-q", "origin", "HEAD:refs/heads/a");
+    await f.queue("a", sha);
+    const merge = join(f.dir, "merge");
+    await exec("git", ["clone", "-q", f.remote, merge]);
+    await f.git(merge, "commit", "-q", "--allow-empty", "-m", "merged meanwhile");
+    f.project.preview.install = { command: "git", args: ["-C", merge, "push", "-q", "origin", "HEAD:main"], required: true };
+    f.project.preview.deploy = { command: "sh", args: ["-c", `git rev-parse HEAD >> '${f.dir}/heads'; echo https://preview.example.test`, "sh"], required: true };
+    expect(await f.processor()()).toBe(true);
+    expect(await readFile(join(f.dir, "heads"), "utf8")).toBe(`${await f.git(merge, "rev-parse", "HEAD")}\n`);
   });
 
   it("waits for the remote to have the commit, then drops one that never arrives", async () => {

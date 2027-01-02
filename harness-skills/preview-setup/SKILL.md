@@ -38,6 +38,11 @@ for what they don't show.
 3. **Who holds the key?** Name the key the deploy command needs, without reading
    its value, and everything that key can reach. If it can also reach live data
    or the live app, tell the owner so plainly, and require the refusal in step 3.
+   Then ask the owner to confirm the key is stored
+   [where only they can approve its use](../../docs/agents/project-configuration.md#the-deploy-key).
+   Stop if the project's documented run-time variables include it. Where the
+   project has a `secret_sync` target, `pnpm secrets:sync <project> --to <target> --dry-run`
+   lists their names without values.
 
 Done when all three have an answer the owner has seen.
 
@@ -46,8 +51,10 @@ Done when all three have an answer the owner has seen.
 Read the project's deploy and remove code against the
 [command contract](../../docs/agents/project-configuration.md#command-contract).
 Point to the line that meets each rule, including the refusal of any target that
-isn't a preview. If a command is missing or breaks a rule, stop: propose an issue
-in the project's tracker, and resume once the fix is on the default branch.
+isn't a preview. If a command is missing or breaks a rule, stop: say what is
+missing, propose an issue in the project's tracker, and resume once the fix is on
+the default branch. A project that can only build its branches on this machine
+stops here too: it first needs a build that runs elsewhere without the key.
 
 ## 4. Configure and install
 

@@ -8,7 +8,8 @@
 // shortcut: matches command text, not a shell parse. A command word is one at the
 // start, after a separator, `$(`, a backtick or a quote (so `sh -c "bw …"` is
 // caught), or after env/sudo-style prefixes and VAR=value assignments. A quoted
-// mention that starts with `bw` is blocked too, which fails closed.
+// mention that starts with `bw` is blocked too, which fails closed. `script` and
+// `unbuffer` count as prefixes because they supply the terminal `preview:process` asks for.
 
 let input = "";
 for await (const chunk of process.stdin) input += chunk;
@@ -17,7 +18,7 @@ const command = JSON.parse(input || "{}").tool_input?.command ?? "";
 // A backtick always starts a command. After a quote the command must start at once
 // (`'x' path` is an argument), unless the quote follows -c (`sh -c " bw …"`).
 // ` -- ` starts one too, so `op run -- op read …` cannot hide a read in the child command.
-const commandWord = String.raw`(?:(?:^|[\n;&|(\x60])\s*|\s--\s+|-c\s+["']\s*|["'])(?:(?:\S*/)?(?:env|command|sudo|exec|eval|xargs|nohup|time|nice)\s+|timeout\s+\S+\s+)*(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\$\([^)]*\)|\S)*\s+)*`;
+const commandWord = String.raw`(?:(?:^|[\n;&|(\x60])\s*|\s--\s+|-c\s+["']\s*|["'])(?:(?:\S*/)?(?:env|command|sudo|exec|eval|xargs|nohup|time|nice|unbuffer)\s+|timeout\s+\S+\s+|(?:\S*/)?script\s+(?:[^\s;&|]+\s+){1,6}?)*(?:[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|\$\([^)]*\)|\S)*\s+)*`;
 const bitwarden = new RegExp(String.raw`${commandWord}(?:\S*/)?bw(?=$|[\s;&|)"'\x60])(?:\s+([^\s;&|)"'\x60]+))?`, "g");
 const blocked = [];
 for (const match of command.matchAll(bitwarden)) {

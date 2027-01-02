@@ -38,6 +38,10 @@ ${hookMarker}: queues pushed branches for preview deploys and never stops a push
 default_branch='${defaultBranch.replaceAll("'", `'\\''`)}'
 pushed=$(cat; echo x)
 pushed=\${pushed%x}
+# A project hook that chains to an older copy of this one would call it forever, so stop at the same push.
+push_id=$(printf '%s' "$pushed" | git hash-object --stdin)
+[ "\${HARNESS_PREVIEW_PUSH-}" = "$push_id" ] && exit 0
+export HARNESS_PREVIEW_PUSH="$push_id"
 project_hook="$(dirname "$0")/pre-push.project"
 if [ -x "$project_hook" ]; then
   printf '%s' "$pushed" | "$project_hook" "$@" || exit $?
@@ -178,7 +182,7 @@ export function createPreviewProcessor(project: PreviewProject, { clone, dryRun 
           waitingSince.set(name, now());
           log(`Waiting for the remote to have ${branch} at ${sha}.`);
         } else if (!dryRun && now() - waitingSince.get(name)! > waitLimitMs) {
-          log(`Dropped ${branch} at ${sha}: it is not the newest commit on the remote.`);
+          log(`Dropped ${branch} at ${sha}: the remote has ${branches.get(branch) ?? "no such branch"}.`);
           waitingSince.delete(name);
           await drop(`${queuedRefs}${name}`);
         }
@@ -206,6 +210,11 @@ export function createPreviewProcessor(project: PreviewProject, { clone, dryRun 
       await git(clone, "fetch", "--quiet", "--no-tags", "--no-write-fetch-head", remote, `refs/heads/${defaultBranch}`);
       await git(clone, "worktree", "add", "--quiet", "--detach", checkout, defaultSha);
       if (preview.install && (await run(preview.install, [], checkout, keylessEnvironment())) === undefined) return fail("the install command failed");
+      // A merge during a slow install would hand the key to outdated commands; the next step starts over.
+      if ((await readRemoteBranches(clone, remote)).get(defaultBranch) !== defaultSha) {
+        log(`Starting over for ${branch}: ${defaultBranch} moved during the install.`);
+        return "done";
+      }
       if (action === "remove") {
         if ((await run(preview.remove, [branch], checkout, process.env)) === undefined) return fail("the remove command failed");
         await drop(`${deployedRefs}${branch}`);
