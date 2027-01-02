@@ -68,7 +68,8 @@ read the queue from the harness root:
 ```sh
 git -C projects/<project> push --dry-run origin HEAD:refs/heads/preview-setup-check
 pnpm preview:process <project> --dry-run
-git -C projects/<project> update-ref -d refs/harness-previews/queued/preview-setup-check
+git -C projects/<project> update-ref -d \
+  refs/harness-previews/queued/$(git -C projects/<project> rev-parse HEAD)/preview-setup-check
 ```
 
 Done when the dry run prints `Waiting for the remote to have

@@ -44,26 +44,37 @@ async function fixture() {
     },
   };
   const logs: string[] = [];
-  const processor = (options: { dryRun?: boolean; now?: () => number } = {}) => createPreviewProcessor(project, { clone, log: (message) => logs.push(message), ...options });
+  // Steps until idle, as the command does; false when any step failed.
+  const processor = (options: { dryRun?: boolean; now?: () => number } = {}) => {
+    const step = createPreviewProcessor(project, { clone, log: (message) => logs.push(message), ...options });
+    return async () => {
+      for (let ok = true; ; ) {
+        const result = await step();
+        if (result === "idle") return ok;
+        if (result === "failed") ok = false;
+      }
+    };
+  };
   const commit = async (message: string) => {
     await git(worktree, "commit", "-q", "--allow-empty", "-m", message);
     return git(worktree, "rev-parse", "HEAD");
   };
-  const refs = (kind: "queued" | "deployed") => git(clone, "for-each-ref", "--format=%(refname:lstrip=3) %(objectname)", `refs/harness-previews/${kind}`);
+  const refs = (kind: "queued" | "deployed") => git(clone, "for-each-ref", `--format=%(refname:lstrip=${kind === "queued" ? 4 : 3}) %(objectname)`, `refs/harness-previews/${kind}`);
+  const queue = (branch: string, sha: string) => git(clone, "update-ref", `refs/harness-previews/queued/${sha}/${branch}`, sha);
   const readCalls = async () => (existsSync(calls) ? (await readFile(calls, "utf8")).trim().split("\n") : []);
-  return { dir, remote, clone, worktree, git, project, logs, processor, commit, refs, readCalls };
+  return { dir, remote, clone, worktree, git, project, logs, processor, commit, refs, queue, readCalls };
 }
 
 describe("preview push hook", () => {
-  it("queues the newest pushed commit of a branch from any worktree", async () => {
+  it("queues each pushed commit from any worktree", async () => {
     const f = await fixture();
     await installPreviewHook(f.clone, "main");
     expect(await previewHookInstalled(f.clone)).toBe(true);
-    await f.commit("first");
+    const first = await f.commit("first");
     await f.git(f.worktree, "push", "-q", "origin", "feature/a");
     const second = await f.commit("second");
     await f.git(f.worktree, "push", "-q", "origin", "feature/a");
-    expect(await f.refs("queued")).toBe(`feature/a ${second}`);
+    expect((await f.refs("queued")).split("\n").sort()).toEqual([`feature/a ${first}`, `feature/a ${second}`].sort());
   });
 
   it("skips the default branch, tags and branch deletions", async () => {
@@ -80,9 +91,9 @@ describe("preview push hook", () => {
   it("lets the push through when queueing fails", async () => {
     const f = await fixture();
     await installPreviewHook(f.clone, "main");
-    // A queued `feature` ref makes `feature/a` impossible to store.
-    await f.git(f.clone, "update-ref", "refs/harness-previews/queued/feature", "main");
     const sha = await f.commit("first");
+    // A file where Git needs a folder makes the queue impossible to write.
+    await writeFile(join(f.clone, ".git/refs/harness-previews"), "");
     await f.git(f.worktree, "push", "-q", "origin", "feature/a");
     expect(await f.git(f.remote, "rev-parse", "feature/a")).toBe(sha);
   });
@@ -149,18 +160,46 @@ describe("preview processor", () => {
     const branch = "x;touch${IFS}pwned;$(id)'\"";
     await f.git(f.clone, "push", "-q", "origin", `HEAD:refs/heads/${branch}`, "HEAD:refs/heads/--prod");
     const sha = await f.git(f.clone, "rev-parse", "HEAD");
-    await f.git(f.clone, "update-ref", `refs/harness-previews/queued/${branch}`, sha);
-    await f.git(f.clone, "update-ref", "refs/harness-previews/queued/--prod", sha);
-    await f.git(f.clone, "update-ref", "refs/harness-previews/queued/main", sha);
+    await f.queue(branch, sha);
+    await f.queue("--prod", sha);
+    await f.queue("main", sha);
     expect(await f.processor()()).toBe(true);
     expect((await f.readCalls()).slice(1)).toEqual(["deploy main key=", branch, sha]);
     expect(await f.refs("queued")).toBe("");
   });
 
+  it("deploys only the newest pushed commit, and an older one when the remote refused the newer push", async () => {
+    const f = await fixture();
+    await installPreviewHook(f.clone, "main");
+    await f.commit("first");
+    await f.git(f.worktree, "push", "-q", "origin", "feature/a");
+    const second = await f.commit("second");
+    await f.git(f.worktree, "push", "-q", "origin", "feature/a");
+    await writeFile(join(f.remote, "hooks/pre-receive"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    await f.commit("third");
+    await expect(f.git(f.worktree, "push", "-q", "origin", "feature/a")).rejects.toThrow();
+    expect(await f.processor()()).toBe(true);
+    expect((await f.readCalls()).slice(1)).toEqual(["deploy main key=", "feature/a", second]);
+  });
+
+  it("starts each deploy from the default branch as it is then", async () => {
+    const f = await fixture();
+    const sha = await f.git(f.clone, "rev-parse", "HEAD");
+    await f.git(f.clone, "push", "-q", "origin", "HEAD:refs/heads/a", "HEAD:refs/heads/b");
+    await f.queue("a", sha);
+    await f.queue("b", sha);
+    // The first deploy moves the remote's default branch, as a merge during a long deploy would.
+    f.project.preview.deploy = { command: "sh", args: ["-c", `git rev-parse HEAD >> '${f.dir}/heads'; git -C '${f.dir}/merge' push -q origin HEAD:main; echo https://preview.example.test`, "sh"], required: true };
+    await exec("git", ["clone", "-q", f.remote, join(f.dir, "merge")]);
+    await f.git(join(f.dir, "merge"), "commit", "-q", "--allow-empty", "-m", "merged meanwhile");
+    expect(await f.processor()()).toBe(true);
+    expect((await readFile(join(f.dir, "heads"), "utf8")).trim().split("\n")).toEqual([sha, await f.git(join(f.dir, "merge"), "rev-parse", "HEAD")]);
+  });
+
   it("waits for the remote to have the commit, then drops one that never arrives", async () => {
     const f = await fixture();
     const sha = await f.commit("unpushed");
-    await f.git(f.clone, "update-ref", "refs/harness-previews/queued/feature/a", sha);
+    await f.queue("feature/a", sha);
     let now = 0;
     const pass = f.processor({ now: () => now });
     await pass();

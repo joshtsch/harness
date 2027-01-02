@@ -343,19 +343,21 @@ preview:
   project's own `pre-push` hook still runs first, as `pre-push.project`. A project
   that sets `core.hooksPath` is refused and left as it is.
 - `pnpm preview:process <project>` watches that queue until stopped. It deploys
-  the newest queued commit of each branch once the remote has it, and removes
-  the preview of each branch that has left the remote. `--once` makes one pass
-  and `--dry-run` prints the commands without running them. Failed work stays
-  queued until a restart or a new push.
+  a queued commit while it is the newest on its remote branch, drops one that has
+  not been for ten minutes, and removes the preview of each branch that has left
+  the remote. `--once` stops when nothing is left to do, and `--dry-run` prints
+  the commands without running them. Failed work is retried only after a restart.
 
 ### Command contract
 
-The processor runs the commands in a temporary checkout of the remote's default
-branch, never of the pushed branch, without a shell.
+The processor runs one command at a time, without a shell, a terminal or a time
+limit. Each runs in its own temporary checkout of the remote's newest default
+branch, never of the pushed branch.
 
 - `deploy` gets the branch and the full commit as two extra arguments. That commit
   is already in the checkout's Git objects. On success it exits 0 and prints the
-  preview's `http(s)` address as its last line of stdout.
+  preview's `http(s)` address as its last line of stdout. Progress and errors go to
+  stderr.
 - `remove` gets the branch as one extra argument. It succeeds when there is
   nothing to remove, because it also runs after a deploy that failed.
 - Both treat the branch name as untrusted input, and refuse any target that is not

@@ -40,21 +40,20 @@ if (action === "install") {
   // The processor holds the deploy key, so a person starts it; the secret guard stops Claude sooner, this covers other agents and background jobs.
   if (!dryRun && !process.stdin.isTTY) fail("pnpm preview:process runs only in the owner's own terminal. Agents may add --dry-run.");
   if (!(await previewHookInstalled(clone))) console.warn(`warning: the preview hook is not active in ${clone}, so pushes queue nothing; run pnpm preview:install ${name}.`);
-  const pass = createPreviewProcessor({ ...project, preview }, { clone, dryRun });
-  const attempt = () => pass().catch((error: unknown) => {
-    console.error(`Preview pass failed: ${describe(error)}`);
-    return false;
-  });
-  if (dryRun || flags.includes("--once")) {
-    if (!(await attempt())) process.exitCode = 1;
-  } else {
-    // The first Ctrl-C lets the current command end and its checkout be removed; a second one exits at once.
-    const stop = new AbortController();
-    process.once("SIGINT", () => stop.abort());
-    console.log(`Watching for pushes to ${name}. Press Ctrl-C to stop.`);
-    while (!stop.signal.aborted) {
-      await attempt();
-      await sleep(30_000, undefined, { signal: stop.signal }).catch(() => undefined);
-    }
+  const step = createPreviewProcessor({ ...project, preview }, { clone, dryRun });
+  // Ctrl-C also reaches the running command; this lets its checkout be removed. A second one exits at once.
+  const stop = new AbortController();
+  process.once("SIGINT", () => stop.abort());
+  const once = dryRun || flags.includes("--once");
+  if (!once) console.log(`Watching for pushes to ${name}. Press Ctrl-C to stop.`);
+  while (!stop.signal.aborted) {
+    const result = await step().catch((error: unknown) => {
+      console.error(`Preview check failed: ${describe(error)}`);
+      return "error" as const;
+    });
+    if (once && (result === "failed" || result === "error")) process.exitCode = 1;
+    if (result === "done" || result === "failed") continue;
+    if (once) break;
+    await sleep(30_000, undefined, { signal: stop.signal }).catch(() => undefined);
   }
 }
