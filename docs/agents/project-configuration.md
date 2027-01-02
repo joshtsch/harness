@@ -33,6 +33,7 @@ Each project entry should identify:
 - optional `secret_references` for `pnpm secrets:run` (see [run-time variables](#run-time-variables));
 - optional `secret_sync` targets for `pnpm secrets:sync` (see [hosted copies](#hosted-copies));
 - an optional `start` block for `pnpm start` (see [starting a project's app](#starting-a-projects-app));
+- an optional `preview` block for preview apps (see [preview deploys](#preview-deploys));
 - verification and other optional workflow commands.
 
 `hcp_workspace` is an optional, unique HCP workspace name. Set it only for a
@@ -320,6 +321,61 @@ Each mode is a `--<mode>` flag, and arguments after `--` go to its command. Put
 public defaults in `projects.yml` and installation-specific modes in
 `projects.local.yml`. The command updates the clone only when it is clean and on
 its default branch; otherwise it warns and starts what is checked out.
+
+## Preview deploys
+
+A project whose host does not deploy previews itself can get a preview app for
+each pushed branch. Set it up with the
+[`preview-setup` skill](../../harness-skills/preview-setup/SKILL.md), which checks
+that the project needs it and that a preview is safe.
+
+```yaml
+preview:
+  install: { command: pnpm, args: [install, --frozen-lockfile] }  # optional
+  deploy: { command: pnpm, args: [preview:deploy] }
+  remove: { command: pnpm, args: [preview:remove] }
+```
+
+- `pnpm preview:install <project>` adds a `pre-push` hook to the shared hooks
+  folder of the project's main clone, which covers all its worktrees. Pushing any
+  branch except the default one queues the branch and commit, as refs under
+  `refs/harness-previews/` in that clone. Queueing never stops a push. The
+  project's own `pre-push` hook still runs first, as `pre-push.project`. A project
+  that sets `core.hooksPath` is refused and left as it is.
+- `pnpm preview:process <project>` watches that queue until stopped. It deploys
+  the newest queued commit of each branch once the remote has it, and removes
+  the preview of each branch that has left the remote. `--once` makes one pass
+  and `--dry-run` prints the commands without running them. Failed work stays
+  queued until a restart or a new push.
+
+### Command contract
+
+The processor runs the commands in a temporary checkout of the remote's default
+branch, never of the pushed branch, without a shell.
+
+- `deploy` gets the branch and the full commit as two extra arguments. That commit
+  is already in the checkout's Git objects. On success it exits 0 and prints the
+  preview's `http(s)` address as its last line of stdout.
+- `remove` gets the branch as one extra argument. It succeeds when there is
+  nothing to remove, because it also runs after a deploy that failed.
+- Both treat the branch name as untrusted input, and refuse any target that is not
+  a preview.
+- Building the branch runs its code, so `deploy` removes the key from the
+  environment of every build step and keeps the key out of its output.
+
+### The deploy key
+
+The owner starts the processor in their own terminal through their secrets
+command, so the key lives only in that process's environment while it runs:
+
+```sh
+op run --env-file <references file> -- pnpm preview:process <project>
+```
+
+Only `deploy` and `remove` receive that environment; Git and `install` get a
+short list of ordinary variables. One processor serves one project, so no
+project sees another's key. The processor refuses to run without a terminal, and
+the secret guard blocks Claude Code from starting it; agents may use `--dry-run`.
 
 ## Project setup contract
 

@@ -20,6 +20,7 @@ Attio and Granola workflows default to their public APIs; see [API access and fa
 | Skills, plugins, and Claude Code settings | [skills-and-plugins.md](skills-and-plugins.md) |
 | DNS failures, connection errors, and stalled network commands | [Sandbox network troubleshooting](tooling.md#sandbox-network-troubleshooting) |
 | Git, search, and screenshot output size | [Lean tool output](tooling.md#lean-tool-output) |
+| Preview apps for pushed branches | [`preview-setup` skill](../../harness-skills/preview-setup/SKILL.md) and [preview deploys](project-configuration.md#preview-deploys) |
 | Application deployment | [tooling.md](tooling.md#deployment) |
 | User-scoped decision memory | [decision-memory.md](decision-memory.md) |
 | Vault operations, repository access, promotion, and migration | [harness-memory.md](harness-memory.md) and [`harness-memory` skill](../../harness-skills/harness-memory/SKILL.md) |

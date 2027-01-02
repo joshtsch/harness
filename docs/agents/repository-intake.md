@@ -96,6 +96,17 @@ hold credentials that need rotation. The check never edits the repository. Add
 the missing lines in the project's issue-bound worktree and land them through
 its change request. `standards prepare` writes these lines into new scaffolds.
 
+### Preview apps
+
+Once the project's managed clone exists, run the
+[`preview-setup` skill](../../harness-skills/preview-setup/SKILL.md). A project
+with nothing to deploy, such as a wiki or library, or one whose host already
+deploys previews, needs no setup: record which in the intake notes and continue.
+When the app or its deploy command does not exist yet, file an issue in the
+project's tracker to run the skill once it does.
+
+### Clone and remote state
+
 Choose the path from observed state:
 
 | State | Next action |

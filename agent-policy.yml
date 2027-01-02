@@ -38,6 +38,7 @@ skills:
   migration: { capability: migration, state: canonical, codex: supported, gemini: supported, claude: supported }
   safe-refactor: { capability: safe-refactor, state: canonical, codex: supported, gemini: supported, claude: supported }
   save: { capability: session-save, state: canonical, codex: supported, gemini: supported, claude: supported }
+  preview-setup: { capability: preview-setup, state: canonical, codex: supported, gemini: supported, claude: supported }
   project-discovery: { capability: project-discovery, state: canonical, codex: supported, gemini: supported, claude: supported }
   surgical-patch: { capability: surgical-patch, state: canonical, codex: supported, gemini: supported, claude: supported }
   verify-and-stop: { capability: verify-and-stop, state: canonical, codex: supported, gemini: supported, claude: supported }
