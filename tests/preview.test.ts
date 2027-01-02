@@ -268,6 +268,38 @@ describe("preview processor", () => {
     expect(await f.refs("deployed")).toBe("");
   });
 
+  it("does not repeat finished work when its ref cannot be cleared", async () => {
+    const f = await fixture();
+    await installPreviewHook(f.clone, "main");
+    await f.commit("first");
+    await f.git(f.worktree, "push", "-q", "origin", "feature/a");
+    // Git needs this lock to delete a ref, but not to create one.
+    const lock = join(f.clone, ".git/packed-refs.lock");
+    await writeFile(lock, "");
+    const deploy = f.processor();
+    expect(await deploy()).toBe(false);
+    expect(await deploy()).toBe(true);
+    expect((await f.readCalls()).filter((line) => line.startsWith("deploy"))).toHaveLength(1);
+    expect(f.logs.at(-1)).toContain("Could not clear refs/harness-previews/queued/");
+
+    await exec("rm", [lock]);
+    await f.git(f.worktree, "push", "-q", "origin", "--delete", "feature/a");
+    await writeFile(lock, "");
+    const remove = f.processor();
+    expect(await remove()).toBe(false);
+    expect(await remove()).toBe(true);
+    expect((await f.readCalls()).filter((line) => line === "remove")).toHaveLength(1);
+  });
+
+  it("clears a queue entry whose name does not match its commit", async () => {
+    const f = await fixture();
+    const sha = await f.git(f.clone, "rev-parse", "HEAD");
+    await f.git(f.clone, "push", "-q", "origin", "HEAD:refs/heads/a");
+    await f.git(f.clone, "update-ref", "refs/harness-previews/queued/0123/a", sha);
+    expect(await f.processor()()).toBe(true);
+    expect(await f.refs("queued")).toBe("");
+  });
+
   it("removes nothing when the remote cannot be read or shows no default branch", async () => {
     const f = await fixture();
     await f.git(f.clone, "update-ref", "refs/harness-previews/deployed/gone", "main");

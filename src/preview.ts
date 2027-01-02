@@ -148,11 +148,14 @@ export interface PreviewProcessorOptions {
 
 /** Returns a function that does at most one deploy or removal, so each one starts from the remote's newest state. */
 export function createPreviewProcessor(project: PreviewProject, { clone, dryRun = false, log = console.log, now = Date.now }: PreviewProcessorOptions): () => Promise<"idle" | "done" | "failed"> {
-  // Failed work stays queued but is not repeated until the processor restarts or a new commit arrives.
-  const failed = new Set<string>();
+  // Failed work, and finished work whose ref could not be cleared, is not repeated until the processor restarts or a new commit arrives.
+  const settled = new Set<string>();
   const waitingSince = new Map<string, number>();
   const { preview, defaultBranch, remote } = project;
-  const drop = (ref: string) => git(clone, "update-ref", "-d", ref).catch(() => undefined);
+  const drop = (ref: string) => git(clone, "update-ref", "-d", ref).then(() => true, () => {
+    log(`Could not clear ${ref}; check the clone for a leftover .lock file.`);
+    return false;
+  });
 
   // shortcut: nothing stops two processors for one project from deploying the same commit; add a lock if that happens.
   return async () => {
@@ -167,8 +170,8 @@ export function createPreviewProcessor(project: PreviewProject, { clone, dryRun 
     // Without this, a remote that answers with no branches would remove every preview.
     if (!defaultSha) throw new Error(`the remote has no ${defaultBranch} branch`);
 
-    const removals = [...deployed].filter(([branch, sha]) => !branch.startsWith("-") && !branches.has(branch) && !failed.has(`remove ${branch} ${sha}`));
-    const deploys: Array<[string, string]> = [];
+    const removals = [...deployed].filter(([branch, sha]) => !branch.startsWith("-") && !branches.has(branch) && !settled.has(`remove ${branch} ${sha}`));
+    const deploys: Array<[branch: string, sha: string, ref: string]> = [];
     for (const [name, sha] of queued) {
       const branch = name.slice(name.indexOf("/") + 1);
       // Anyone who can write to the clone can queue a ref, so check what the hook would have checked.
@@ -176,7 +179,7 @@ export function createPreviewProcessor(project: PreviewProject, { clone, dryRun 
         log(`Refused ${branch}: ${branch === defaultBranch ? "the default branch gets no preview" : "a name starting with - would read as an option"}.`);
         if (!dryRun) await drop(`${queuedRefs}${name}`);
       } else if (branches.get(branch) === sha) {
-        if (!failed.has(`deploy ${branch} ${sha}`)) deploys.push([branch, sha]);
+        if (!settled.has(`deploy ${branch} ${sha}`)) deploys.push([branch, sha, `${queuedRefs}${name}`]);
       } else {
         if (!waitingSince.has(name)) {
           waitingSince.set(name, now());
@@ -191,15 +194,21 @@ export function createPreviewProcessor(project: PreviewProject, { clone, dryRun 
     if (dryRun) {
       const show = ({ command, args }: WorkflowCommand, extra: string[]) => log(`Would run: ${JSON.stringify([command, ...args, ...extra])}`);
       for (const [branch] of removals) show(preview.remove, [branch]);
-      for (const entry of deploys) show(preview.deploy, entry);
+      for (const [branch, sha] of deploys) show(preview.deploy, [branch, sha]);
       return "idle";
     }
     const action = removals.length > 0 ? "remove" : "deploy";
     const next = removals[0] ?? deploys[0];
     if (!next) return "idle";
     const [branch, sha] = next;
+    const work = `${action} ${branch} ${sha}`;
+    const finish = async (ref: string) => {
+      if (await drop(ref)) return "done" as const;
+      settled.add(work);
+      return "failed" as const;
+    };
     const fail = (reason: string) => {
-      failed.add(`${action} ${branch} ${sha}`);
+      settled.add(work);
       log(`Could not ${action} the preview for ${branch} at ${sha}: ${reason}. Restart the processor to retry.`);
       return "failed" as const;
     };
@@ -217,9 +226,8 @@ export function createPreviewProcessor(project: PreviewProject, { clone, dryRun 
       }
       if (action === "remove") {
         if ((await run(preview.remove, [branch], checkout, process.env)) === undefined) return fail("the remove command failed");
-        await drop(`${deployedRefs}${branch}`);
         log(`Removed the preview for ${branch}.`);
-        return "done";
+        return await finish(`${deployedRefs}${branch}`);
       }
       // Recorded first: a deploy that fails halfway can still leave something to remove.
       if ((await git(clone, "update-ref", `${deployedRefs}${branch}`, sha).catch(() => undefined)) === undefined) return fail("its cleanup record could not be written");
@@ -227,9 +235,8 @@ export function createPreviewProcessor(project: PreviewProject, { clone, dryRun 
       if (stdout === undefined) return fail("the deploy command failed");
       const address = previewAddress(stdout);
       if (!address) return fail("the last line of its output is not an http(s) address");
-      await drop(`${queuedRefs}${sha}/${branch}`);
       log(`Preview for ${branch} at ${sha}: ${address}`);
-      return "done";
+      return await finish(deploys[0]![2]);
     } finally {
       await git(clone, "worktree", "remove", "--force", checkout).catch(() => undefined);
       await rm(temporary, { recursive: true, force: true });

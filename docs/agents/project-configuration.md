@@ -345,8 +345,9 @@ preview:
 - `pnpm preview:process <project>` watches that queue until stopped. It deploys
   a queued commit while it is the newest on its remote branch, drops one that has
   not been for ten minutes, and removes the preview of each branch that has left
-  the remote. `--once` stops when nothing is left to do, and `--dry-run` prints
-  the commands without running them. Failed work is retried only after a restart.
+  the remote. `--once` stops when nothing is left to do, so it leaves commits
+  a newer push replaced for a watching run to drop. `--dry-run` prints the
+  commands without running them. Failed work is retried only after a restart.
   A commit that reaches the branch without a push from this clone, such as through
   GitHub's **Update branch**, gets no preview until the next push from it.
 
