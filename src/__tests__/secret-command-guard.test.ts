@@ -144,6 +144,7 @@ describe("secret command guard", () => {
     "bw status",
     "bw --help",
     "git commit -m 'bwrap'",
+    'git commit -m "script and docs for the bw rule"',
     "git commit -m 'feat: block bw (except status) and hcp:projects'",
     "echo bw get",
     "pnpm hcp:projects-docs",
